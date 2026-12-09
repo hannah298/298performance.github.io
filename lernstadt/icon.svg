@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#68aee6"/>
+      <stop offset=".55" stop-color="#9ea0db"/>
+      <stop offset="1" stop-color="#c4a3d4"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#sky)"/>
+  <!-- Sterne / Punkte -->
+  <g fill="#fff" opacity=".7">
+    <circle cx="88" cy="96" r="5"/><circle cx="420" cy="80" r="4"/><circle cx="450" cy="300" r="5"/>
+    <circle cx="60" cy="330" r="4"/><circle cx="380" cy="440" r="3"/><circle cx="130" cy="455" r="4"/>
+  </g>
+  <!-- Wolke -->
+  <g fill="#fff" opacity=".9">
+    <ellipse cx="392" cy="150" rx="40" ry="20"/><ellipse cx="420" cy="140" rx="28" ry="22"/><ellipse cx="365" cy="152" rx="22" ry="15"/>
+  </g>
+  <!-- Insel Unterseite (Low-Poly) -->
+  <polygon points="96,300 416,300 372,346 300,412 248,436 196,404 132,344" fill="#a87a4a"/>
+  <polygon points="96,300 196,404 132,344" fill="#8f6538"/>
+  <polygon points="416,300 300,412 372,346" fill="#c99a62"/>
+  <polygon points="196,404 248,436 300,412 256,330" fill="#9b6d3f"/>
+  <polygon points="96,300 416,300 256,330" fill="#b8874f"/>
+  <!-- Insel Oberseite -->
+  <polygon points="96,300 140,262 256,244 372,262 416,300 256,330" fill="#8fcf6b"/>
+  <polygon points="96,300 256,330 416,300 416,312 256,342 96,312" fill="#6faa4f"/>
+  <polygon points="140,262 256,244 256,290" fill="#a2dc7f"/>
+  <!-- Haus -->
+  <polygon points="210,236 280,236 280,290 210,290" fill="#fff1dc"/>
+  <polygon points="280,236 304,226 304,280 280,290" fill="#ead6b8"/>
+  <polygon points="200,240 245,196 290,240" fill="#f08a7a"/>
+  <polygon points="245,196 290,240 312,230 268,188" fill="#d8705f"/>
+  <rect x="237" y="258" width="16" height="32" rx="3" fill="#9b6b43"/>
+  <rect x="216" y="250" width="14" height="12" rx="2" fill="#8fd3f0"/>
+  <!-- Baum -->
+  <rect x="330" y="248" width="10" height="34" rx="3" fill="#9b6b43"/>
+  <polygon points="335,180 366,226 352,258 318,258 304,226" fill="#6fbf5a"/>
+  <polygon points="335,180 366,226 352,258 335,236" fill="#5aa848"/>
+  <!-- Blumen -->
+  <circle cx="160" cy="292" r="7" fill="#f6a6c1"/><circle cx="178" cy="300" r="6" fill="#ffd66b"/><circle cx="380" cy="292" r="6" fill="#fff"/>
+  <!-- Stein -->
+  <polygon points="150,272 166,262 182,270 176,284 156,284" fill="#ffd66b"/>
+</svg>
