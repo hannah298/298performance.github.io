@@ -285,6 +285,77 @@ function resetView(mini) {
   controls.target.set(0, mini ? -.8 : -.3, 0); controls.update();
 }
 
+// ---------- Brücken ----------
+const bridgeG = new THREE.Group(); scene.add(bridgeG);
+const RIM = HALF * 1.22;
+let bridges = [], bridgeKey = "", curAct = 0, curList = [], bridgeStyle = "wood";
+let pendingBridge = null, crossing = null, shiftBy = null, endLocal = null;
+const BSTYLE = {
+  wood:    { plank: 0xb0875a, rail: 0x8a5a3a, sag: -.35, w: .9 },
+  rope:    { plank: 0xc8a27a, rail: 0xe0cfae, sag: -.85, w: .7, gaps: true },
+  flower:  { plank: 0xb0875a, rail: 0x6fbf5a, sag: -.3, w: .9, flowers: true },
+  stone:   { plank: 0xc9c2b8, rail: 0xb0a89e, sag: .6, w: 1, wall: true },
+  ice:     { plank: 0xd6efff, rail: 0xb8e0ff, sag: .5, w: .9, glass: true },
+  rainbow: { rainbow: true, rail: 0xffffff, sag: .9, w: 1 },
+};
+const RB = [C.red, 0xf09a3a, C.yellow, C.leaf, C.blue, C.purple];
+function posOf(j) { if (j === curAct) return new THREE.Vector3(); const [x, y, z] = slot(j - curAct); return new THREE.Vector3(x, y, z); }
+function bridgePts(a, b) {
+  const dir = b.clone().sub(a); dir.y = 0; dir.normalize();
+  const st = BSTYLE[bridgeStyle] || BSTYLE.wood;
+  const s0 = a.clone().addScaledVector(dir, RIM), e0 = b.clone().addScaledVector(dir, -RIM);
+  const n = Math.max(6, Math.round(s0.distanceTo(e0) / .3)), pts = [];
+  for (let i = 0; i <= n; i++) { const t = i / n; const p = s0.clone().lerp(e0, t); p.y += st.sag * Math.sin(Math.PI * t) + .03; pts.push(p); }
+  return pts;
+}
+function seg(len, wd, ht, mat, p, q, off) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(wd, ht, len), mat);
+  const a = p.clone().add(off), b = q.clone().add(off);
+  m.position.copy(a).lerp(b, .5); m.lookAt(b); m.castShadow = true; m.receiveShadow = true; m.userData.br = bridges.length - 1; bridgeG.add(m); return m;
+}
+function buildBridges() {
+  bridgeG.clear(); bridges = [];
+  const owned = curList.map((c, j) => c ? j : -1).filter(j => j >= 0);
+  const st = BSTYLE[bridgeStyle] || BSTYLE.wood;
+  const glass = st.glass ? new THREE.MeshStandardMaterial({ color: st.plank, transparent: true, opacity: .8, flatShading: true }) : null;
+  for (let k = 0; k < owned.length - 1; k++) {
+    const ja = owned[k], jb = owned[k + 1], pts = bridgePts(posOf(ja), posOf(jb));
+    bridges.push({ a: ja, b: jb, pts });
+    const dir = pts[pts.length - 1].clone().sub(pts[0]); dir.y = 0; dir.normalize();
+    const side = new THREE.Vector3(dir.z, 0, -dir.x);
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p = pts[i], q = pts[i + 1], len = p.distanceTo(q);
+      const mat = glass || M(st.rainbow ? RB[i % 6] : st.plank);
+      seg(len * (st.gaps ? .72 : 1.04), st.w, st.wall ? .12 : .06, mat, p, q, new THREE.Vector3(0, -.03, 0));
+      [-1, 1].forEach(sx => {
+        const off = side.clone().multiplyScalar(sx * st.w / 2);
+        if (st.wall) seg(len * 1.04, .12, .22, M(st.rail), p, q, off.clone().setY(.1));
+        else seg(len * 1.02, .035, .035, M(st.rail), p, q, off.clone().setY(.36));
+        if (i % 3 === 0 && !st.wall) { const post = box(.05, .4, .05, st.rail, 0); post.position.copy(p).add(off).setY(p.y + .18); bridgeG.add(post); }
+        if (st.flowers && i % 2 === 0) bridgeG.add(ball(.06, [C.pink, C.yellow, C.white, C.coral][(i / 2 + (sx > 0 ? 1 : 0)) % 4], p.x + off.x, p.y + .4, p.z + off.z));
+        if (st.rainbow && i % 4 === 0) { const c = ball(.09, C.white, p.x + off.x * 1.2, p.y + .05, p.z + off.z * 1.2); bridgeG.add(c); }
+      });
+    }
+  }
+}
+let goalIsland = null;
+function startBridge(br) {
+  const fwd = br.a === curAct, start = fwd ? br.pts[0] : br.pts[br.pts.length - 1];
+  pendingBridge = { pts: fwd ? br.pts : [...br.pts].reverse(), to: fwd ? br.b : br.a };
+  walkTarget.set(start.x * .97, TOP, start.z * .97); walking = true;
+}
+function walkToIsland(j) {
+  if (!walkMode || crossing || j === curAct) return false;
+  goalIsland = j;
+  const br = bridges.find(b => (b.a === curAct && (j > curAct ? b.b > curAct : b.b < curAct)) || (b.b === curAct && (j > curAct ? b.a > curAct : b.a < curAct)));
+  if (!br) { goalIsland = null; return false; }
+  startBridge(br); return true;
+}
+function arrive(j, endWorld) {
+  const off = posOf(j); shiftBy = off.clone(); endLocal = endWorld.clone().sub(off);
+  if (window.onWalkIsland) window.onWalkIsland(j);
+}
+
 function show(user, o = {}) {
   const el = document.querySelector(o.mount);
   if (!el) return;
@@ -299,6 +370,17 @@ function show(user, o = {}) {
   for (let j = 1; j <= 3; j++) list[j] = ex[j] || null;
   const act = Math.min(o.island || 0, list.length - 1);
   buildCity(list[act] || [], act);
+  curAct = act; curList = list; bridgeStyle = user.bridge || "wood";
+  const bk = list.map(c => c ? 1 : 0).join("") + "|" + act + "|" + bridgeStyle;
+  if (bk !== bridgeKey) { bridgeKey = bk; buildBridges(); }
+  bridgeG.visible = !isMini;
+  if (shiftBy) { // nach Brückenüberquerung: Welt neu angeordnet, Kamera und Figur nahtlos mitnehmen
+    camera.position.sub(shiftBy); controls.target.sub(shiftBy);
+    walker.position.set(endLocal.x, TOP, endLocal.z);
+    walkTarget.set(endLocal.x * .8, TOP, endLocal.z * .8); walking = true;
+    shiftBy = null; endLocal = null;
+    if (goalIsland !== null) { if (goalIsland === act) goalIsland = null; else { const g = goalIsland; setTimeout(() => walkToIsland(g), 300); } }
+  }
   dress(walker, o.myAvatar, "w"); dress(resident, user.avatar, "r");
   resident.visible = !isMini && !(walkMode && o.editable);
   ghostG.visible = !isMini; if (!isMini) buildGhosts(list, act);
@@ -307,7 +389,7 @@ function show(user, o = {}) {
 }
 
 function setWalk(on) {
-  walkMode = on; walker.visible = on; walking = false; resident.visible = !isMini && !(on && opts.editable);
+  walkMode = on; walker.visible = on; walking = false; crossing = null; pendingBridge = null; resident.visible = !isMini && !(on && opts.editable);
   document.getElementById("wWalk")?.classList.toggle("on", on);
   if (on) { walker.position.set(0, TOP, HALF - .5); controls.target.set(0, 0, HALF - .5); camera.position.set(3, 4, HALF + 5); }
   else resetView(isMini);
@@ -326,11 +408,26 @@ renderer.domElement.addEventListener("pointerup", e => {
   ptr.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
   ray.setFromCamera(ptr, camera);
   const hit = new THREE.Vector3();
+  if (walkMode && !crossing && bridgeG.visible) {
+    const bh = ray.intersectObjects(bridgeG.children, false).find(x => x.object.userData.br !== undefined);
+    if (bh) { const br = bridges[bh.object.userData.br]; if (br && (br.a === curAct || br.b === curAct)) { goalIsland = null; startBridge(br); return; } }
+  }
   if (!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -TOP - root.position.y), hit)) return;
   const lx = hit.x, lz = hit.z;
-  if (walkMode) {
+  if (walkMode && !crossing) {
+    pendingBridge = null;
+    const hv = new THREE.Vector3(lx, 0, lz);
+    if (hv.length() > HALF * 1.05) {
+      for (const br of bridges) {
+        if (br.a !== curAct && br.b !== curAct) continue;
+        const fwd = br.a === curAct, start = fwd ? br.pts[0] : br.pts[br.pts.length - 1];
+        const sv = new THREE.Vector3(start.x, 0, start.z);
+        if (sv.angleTo(hv) < .6) { goalIsland = null; startBridge(br); return; }
+      }
+    }
     const lim = HALF - .15; walkTarget.set(Math.max(-lim, Math.min(lim, lx)), TOP, Math.max(-lim, Math.min(lim, lz))); walking = true; return;
   }
+  if (walkMode) return;
   const cx = Math.floor(lx + HALF), cz = Math.floor(lz + HALF);
   if (cx < 0 || cz < 0 || cx >= SIZE || cz >= SIZE) return;
   if (opts.editable && window.tileClick) window.tileClick(cz * SIZE + cx);
@@ -350,11 +447,23 @@ function loop() {
   guestG.visible = !isMini; if (!isMini) moveGuests(dt, t);
   if (walkMode && walking) {
     const d = walkTarget.clone().sub(walker.position); d.y = 0; const dist = d.length();
-    if (dist < .03) walking = false;
+    if (dist < .03) { walking = false; if (pendingBridge) { crossing = { pts: pendingBridge.pts, to: pendingBridge.to, s: 0 }; pendingBridge = null; } }
     else {
       const step = Math.min(dist, dt * 1.6); d.normalize();
       walker.position.addScaledVector(d, step);
       walker.rotation.y = Math.atan2(d.x, d.z);
+      walker.userData.body.position.y = .22 + Math.abs(Math.sin(t * 12)) * .05;
+    }
+  }
+  if (crossing) {
+    const P = crossing.pts; crossing.s += dt * 1.5;
+    let rem = crossing.s, i = 0;
+    while (i < P.length - 1 && rem > P[i].distanceTo(P[i + 1])) { rem -= P[i].distanceTo(P[i + 1]); i++; }
+    if (i >= P.length - 1) { const end = P[P.length - 1].clone(), to = crossing.to; crossing = null; arrive(to, end); }
+    else {
+      const a = P[i], b = P[i + 1], p = a.clone().lerp(b, rem / a.distanceTo(b));
+      walker.position.set(p.x, p.y - root.position.y, p.z);
+      walker.rotation.y = Math.atan2(b.x - a.x, b.z - a.z);
       walker.userData.body.position.y = .22 + Math.abs(Math.sin(t * 12)) * .05;
     }
   }
@@ -420,5 +529,5 @@ function moveGuests(dt, t) {
 }
 function walkerPos() { return { x: +walker.position.x.toFixed(2), z: +walker.position.z.toFixed(2), walking: walkMode }; }
 
-window.World = { show, setWalk, thumb, avatarThumb, setGuests, walkerPos };
+window.World = { show, setWalk, thumb, avatarThumb, setGuests, walkerPos, walkToIsland, isWalking: () => walkMode };
 if (window.render) window.render();

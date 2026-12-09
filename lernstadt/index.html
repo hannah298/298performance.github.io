@@ -127,6 +127,7 @@
   <section id="v-stadt" class="hidden">
     <div class="row" style="justify-content:space-between;margin-bottom:10px"><div class="row" style="gap:6px"><h2 id="cityTitle" style="margin:0">Meine Welt</h2><button class="btn ghost" id="btnRename" title="Welt umbenennen" style="padding:6px 10px;font-size:13px">Umbenennen</button></div><button class="btn ghost hidden" id="btnBack">← Meine Welt</button></div>
     <div class="chips" id="islandBar" style="justify-content:flex-start"></div>
+    <div class="chips hidden" id="bridgeBar" style="justify-content:flex-start;margin-top:-4px"></div>
     <p class="muted hidden" id="guestInfo" style="margin:0 0 8px;font-weight:600"></p>
     <div id="worldBox"><div class="worldTools">
       <button id="wWalk" title="Spazieren gehen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="13" cy="4" r="2"/><path d="M9 21l3-6 3 3v3M12 15l-1-5 4 2 3 1M11 10l-3 2-1 3"/></svg></button>
@@ -407,10 +408,21 @@ function drawIslandBar(u){
     if(next>0){const I=ISLANDS[next],ok=level(me.totalMin)>=I.lv;
       h+=`<span class="chip" data-buy="${next}" style="opacity:${ok?1:.6}">+ ${I.n} · ${ok?I.p+" Münzen":"ab Lv."+I.lv}</span>`}}
   $("#islandBar").innerHTML=h;
-  $$("#islandBar [data-isl]").forEach(c=>c.onclick=()=>{curIsland=+c.dataset.isl;moveFrom=null;render()});
+  $$("#islandBar [data-isl]").forEach(c=>c.onclick=()=>{const k=+c.dataset.isl;if(window.World&&World.isWalking()&&World.walkToIsland(k))return toast("Deine Figur läuft los …");curIsland=k;moveFrom=null;render()});
   $$("#islandBar [data-buy]").forEach(c=>c.onclick=()=>buyIsland(+c.dataset.buy));
 }
-function drawGrid(u){drawIslandBar(u);if(window.World)World.show({...u,avatar:avatarOf(u)},{myAvatar:avatarOf(me),mount:"#worldBox",editable:!viewing,moveFrom,island:curIsland,highlight:mode!=="build"||sel})}
+const BRIDGES=[["wood","Holz",0],["rope","Hängebrücke",60],["flower","Blumen",120],["stone","Stein",150],["ice","Eis",200],["rainbow","Regenbogen",350]];
+function drawBridgeBar(u){
+  const show=!viewing&&ownedIslands(u).length>1;$("#bridgeBar").classList.toggle("hidden",!show);if(!show)return;
+  const cur=me.bridge||"wood";
+  $("#bridgeBar").innerHTML='<span class="muted" style="align-self:center;font-weight:700">Brücke:</span>'+BRIDGES.map(([id,n,p])=>`<span class="chip ${cur===id?"on":""}" data-br="${id}" data-p="${p}" data-n="${n}">${n}${owns("bridge",id,p)?"":` · ${p}`}</span>`).join("");
+  $$("#bridgeBar [data-br]").forEach(c=>c.onclick=()=>{const id=c.dataset.br,p=+c.dataset.p,n=c.dataset.n;
+    if(!owns("bridge",id,p)){if(me.coins<p)return toast(`Die ${n}-Brücke kostet ${p} Münzen`);if(!confirm(`${n}-Brücke für ${p} Münzen kaufen?`))return;
+      me.coins-=p;me.owned=[...(me.owned||[]),"bridge:"+id];toast(`${n}-Brücke gekauft!`)}
+    me.bridge=id;save()});
+}
+window.onWalkIsland=j=>{curIsland=j;moveFrom=null;render()};
+function drawGrid(u){drawIslandBar(u);drawBridgeBar(u);if(window.World)World.show({...u,avatar:avatarOf(u)},{myAvatar:avatarOf(me),mount:"#worldBox",editable:!viewing,moveFrom,island:curIsland,highlight:mode!=="build"||sel})}
 function drawShop(){
   $("#catBar").innerHTML=CATS.map(([k,n])=>`<span class="chip ${k===shopCat?"on":""}" data-cat="${k}">${n}</span>`).join("");
   $$("#catBar .chip").forEach(c=>c.onclick=()=>{shopCat=c.dataset.cat;drawShop();$("#shop").scrollLeft=0});
