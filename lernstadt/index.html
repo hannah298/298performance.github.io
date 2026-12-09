@@ -1281,7 +1281,7 @@ function joinClass(){const c=cls();if(!c)return;if(T&&!T.cls)return toast("Beend
     cid:cc?cc.id:"",course:cc?cc.n:"",subject:c.topic||"",paused:null,cls:c.start,clsId:c.cid,joined:Date.now(),focus:false,breaks:0};
   persistT();runTick();setLive();seat(true);sfx("start");toast("Du sitzt im Seminarraum – viel Erfolg!");render()}
 function leaveClass(){if(document.activeElement)document.activeElement.blur();const wasT=T;const mc=myClass();
-  if(mc&&mc.by===myId()&&seated(mc.cid).filter(x=>x.user!==myId()).length===0&&db){gifts[mc.cid]={...gifts[mc.cid],active:false};db.collection("lernstadt_visits").doc(mc.cid).set({active:false},{merge:true}).catch(()=>{})}seat(false);finish();if(T===wasT&&T){T=null;persistT();step();setLive()}render()}
+  if(mc&&seated(mc.cid).filter(x=>x.user!==myId()).length===0&&db){if(gifts[mc.cid])gifts[mc.cid]={...gifts[mc.cid],active:false};db.collection("lernstadt_visits").doc(mc.cid).set({active:false},{merge:true}).catch(()=>{});endClassChat(mc.cid)}seat(false);finish();if(T===wasT&&T){T=null;persistT();step();setLive()}render()}
 setInterval(()=>{if(me&&inClass()&&!document.hidden)seat(true)},60e3);
 document.addEventListener("visibilitychange",()=>{if(me&&inClass()&&!document.hidden)seat(true)});
 setInterval(()=>{if(me&&view==="seminar")updateBoard()},1000);
@@ -1294,7 +1294,7 @@ function drawSeminar(){if(!me)return;const L=classes(),c=cls(),S=c?seated(c.cid)
   const RN=k=>(SEM_ROOMS[k]||SEM_ROOMS.class).n;
   $("#semInfo").textContent=!db?"Nur mit Online-Sync verfügbar.":c?`${L.length>1?L.length+" Seminare laufen gerade. ":""}${c.byName} hat eine ${c.techName}-Session im Raum „${(SEM_ROOMS[c.room]||SEM_ROOMS.class).n}“ gestartet. Alle lernen mit ${c.w?"demselben Timer":"derselben Stoppuhr"} – gemeinsam gibt es +10 % Münzen.`:"Hier lernt ihr zusammen wie im Klassenzimmer: Einer startet, alle anderen setzen sich dazu.";
   const RT=c?(c.room||"class"):semRoom,R=SEM_ROOMS[RT]||SEM_ROOMS.class,ST=seatsOf(R);
-  if(window.World)World.showRoom({wall:R.wall,floor:R.floor,items:R.items,rot:R.rot},{mount:"#semBox",editable:false,board:true,theme:RT,seats:ST,students:c?S.slice(0,ST.length).map(x=>{const lm=chatMsgs().filter(m=>m.from===x.user).pop();return{avatar:x.avatar,name:x.name,me:x.user===myId(),say:lm&&Date.now()-lm.at<8000?lm.text:""}}):[]});
+  if(window.World)World.showRoom({wall:R.wall,floor:R.floor,items:R.items,rot:R.rot},{mount:"#semBox",editable:false,board:true,theme:RT,seats:ST,students:c?S.slice(0,ST.length).map(x=>{const lm=chatMsgs(c.cid).filter(m=>m.from===x.user).pop();return{avatar:x.avatar,name:x.name,me:x.user===myId(),say:lm&&Date.now()-lm.at<8000?lm.text:""}}):[]});
   updateBoard();
   const ae=document.activeElement;if(ae&&(ae.id==="chatIn"||ae.id==="semTopic")&&$("#semCtrl").contains(ae)){drawChat();return}
   const tabs=!db?"":`<h2>Seminare</h2><div class="chips" style="justify-content:flex-start;margin-bottom:12px">${L.map(x=>`<span class="chip ${c&&x.cid===c.cid?"on":""}" data-cls="${esc(x.cid)}">${esc(x.byName)} · ${RN(x.room)} · ${seated(x.cid).length}${mc&&mc.cid===x.cid?" · hier sitzt du":""}</span>`).join("")}<span class="chip ${!c?"on":""}" data-cls="new">+ Eigenes Seminar</span></div>`;
@@ -1306,7 +1306,7 @@ function drawSeminar(){if(!me)return;const L=classes(),c=cls(),S=c?seated(c.cid)
   $$("#semCtrl [data-cls]").forEach(x=>x.onclick=()=>{semSel=x.dataset.cls;sfx("click");drawSeminar()});
   $$("#semCtrl [data-sr]").forEach(x=>x.onclick=()=>{semRoom=x.dataset.sr;sfx("click");drawSeminar()});
   $$("#semCtrl [data-st]").forEach(x=>x.onclick=()=>{semTech=+x.dataset.st;drawSeminar()});
-  if(db){const prev=$("#chatIn")?$("#chatIn").value:"";$("#semCtrl").insertAdjacentHTML("beforeend",`<h2 style="margin-top:14px">Chat</h2><div class="chat" id="chatBox"></div>
+  if(db&&c){const prev=$("#chatIn")?$("#chatIn").value:"";$("#semCtrl").insertAdjacentHTML("beforeend",`<h2 style="margin-top:14px">Chat · Seminar von ${esc(c.byName)}</h2><p class="muted" style="margin:-4px 0 8px;font-size:12px">Nur für dieses Seminar – wird gelöscht, wenn es endet.</p><div class="chat" id="chatBox"></div>
     <div class="chips" style="justify-content:flex-start">${QUICK.map(q=>`<span class="chip" data-q="${q}" style="padding:6px 11px;font-size:12px">${q}</span>`).join("")}</div>
     <div class="row"><input id="chatIn" maxlength="160" placeholder="Nachricht …" style="flex:1"><button class="btn" id="chatSend">Senden</button></div>`);
     $("#chatIn").value=prev;drawChat();$$("#semCtrl [data-q]").forEach(x=>x.onclick=()=>sendChat(x.dataset.q));
@@ -1388,14 +1388,20 @@ setInterval(()=>{if(!me)return;const now=new Date(),hhmm=String(now.getHours()).
 
 // ---------- Seminar-Chat ----------
 const QUICK=["Pause!","Weiter geht's","Du schaffst das","Wer holt Kaffee?","Nur noch eine Runde","Ich bin da!"];
-const chatMsgs=()=>Object.values(gifts).filter(g=>g.kind==="chat"&&g.group===me.group&&Date.now()-g.at<6*3600e3).sort((a,b)=>a.at-b.at).slice(-40);
-async function sendChat(text){text=text.trim().slice(0,160);if(!text||!db)return;const id="chat_"+myId()+"_"+Date.now()+"_"+Math.random().toString(36).slice(2,6);
-  const m={kind:"chat",group:me.group,from:myId(),name:me.name,text,at:Date.now()};gifts[id]=m;sfx("click");drawSeminar();await db.collection("lernstadt_visits").doc(id).set(m)}
-function drawChat(){const el=$("#chatBox");if(!el)return;const M=chatMsgs();
+const chatMsgs=cid=>!cid?[]:Object.values(gifts).filter(g=>g.kind==="chat"&&g.group===me.group&&g.cls===cid&&Date.now()-g.at<6*3600e3).sort((a,b)=>a.at-b.at).slice(-40);
+async function sendChat(text){text=text.trim().slice(0,160);const c=cls();if(!text||!db||!c)return;const id="chat_"+myId()+"_"+Date.now()+"_"+Math.random().toString(36).slice(2,6);
+  const m={kind:"chat",group:me.group,cls:c.cid,from:myId(),name:me.name,text,at:Date.now()};gifts[id]=m;sfx("click");drawSeminar();await db.collection("lernstadt_visits").doc(id).set(m)}
+function drawChat(){const el=$("#chatBox");if(!el)return;const c=cls(),M=chatMsgs(c&&c.cid);
   el.innerHTML=M.map(m=>`<div class="msg ${m.from===myId()?"me":""}">${m.from===myId()?"":`<b>${esc(m.name)}</b>`}${esc(m.text)}</div>`).join("")||`<p class="muted" style="margin:0">Noch keine Nachrichten. Sag hallo!</p>`;el.scrollTop=1e6}
 let lastChatSeen=0;
-function chatNotify(){const M=chatMsgs().filter(m=>m.from!==myId()&&m.at>lastChatSeen);if(lastChatSeen&&M.length&&(view!=="seminar"||document.hidden))M.forEach(m=>notify("Seminarraum",`${m.name}: ${m.text}`));
-  if(lastChatSeen&&M.length&&view!=="seminar")toast(`${M[M.length-1].name} im Seminar-Chat: ${M[M.length-1].text}`);lastChatSeen=Math.max(lastChatSeen||Date.now(),...chatMsgs().map(m=>m.at))}
+function chatNotify(){const mc=myClass(),all=chatMsgs(mc&&mc.cid),M=all.filter(m=>m.from!==myId()&&m.at>lastChatSeen);if(lastChatSeen&&M.length&&(view!=="seminar"||document.hidden))M.forEach(m=>notify("Seminarraum",`${m.name}: ${m.text}`));
+  if(lastChatSeen&&M.length&&view!=="seminar")toast(`${M[M.length-1].name} im Seminar-Chat: ${M[M.length-1].text}`);lastChatSeen=Math.max(lastChatSeen||Date.now(),...all.map(m=>m.at));sweepChats()}
+// Chats beendeter Seminare löschen
+let lastSweep=0;
+function sweepChats(force){if(!db||!me||(!force&&Date.now()-lastSweep<20e3))return;lastSweep=Date.now();const live=new Set(classes().map(c=>c.cid));
+  Object.entries(gifts).forEach(([k,g])=>{if(g.kind==="chat"&&g.group===me.group&&(!g.cls||!live.has(g.cls))&&Date.now()-g.at>20e3){delete gifts[k];db.collection("lernstadt_visits").doc(k).delete().catch(()=>{})}})}
+function endClassChat(cid){if(!db)return;Object.entries(gifts).forEach(([k,g])=>{if(g.kind==="chat"&&g.cls===cid){delete gifts[k];db.collection("lernstadt_visits").doc(k).delete().catch(()=>{})}})}
+setInterval(()=>sweepChats(),60e3);
 
 // ---------- Wünsche der Einwohner ----------
 const WISH_IDS=["cafe","bakery","market","flowershop","icecream","pizza","books","teahouse","toys","greenhouse","cinema","school","fountain","bench","lantern","tree","flower","well","swing","picnic","house","cottage","water","statue"];
