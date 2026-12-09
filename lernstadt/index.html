@@ -125,7 +125,7 @@
 
   <!-- STADT -->
   <section id="v-stadt" class="hidden">
-    <div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 id="cityTitle" style="margin:0">Meine Welt</h2><button class="btn ghost hidden" id="btnBack">← Meine Welt</button></div>
+    <div class="row" style="justify-content:space-between;margin-bottom:10px"><div class="row" style="gap:6px"><h2 id="cityTitle" style="margin:0">Meine Welt</h2><button class="btn ghost" id="btnRename" title="Welt umbenennen" style="padding:6px 10px;font-size:13px">Umbenennen</button></div><button class="btn ghost hidden" id="btnBack">← Meine Welt</button></div>
     <div class="chips" id="islandBar" style="justify-content:flex-start"></div>
     <div id="worldBox"><div class="worldTools">
       <button id="wWalk" title="Spazieren gehen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="13" cy="4" r="2"/><path d="M9 21l3-6 3 3v3M12 15l-1-5 4 2 3 1M11 10l-3 2-1 3"/></svg></button>
@@ -163,6 +163,11 @@
   <!-- PROFIL -->
   <section id="v-profil" class="hidden">
     <div class="card"><h2 id="pName"></h2><div id="pStats"></div></div>
+    <div class="card">
+      <h2>Meine Figur</h2>
+      <div style="text-align:center"><img id="avPrev" alt="" style="width:160px;height:160px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#ffffffd0,#ffffff50)"></div>
+      <div id="wardrobe"></div>
+    </div>
     <div class="card"><h2>Abzeichen</h2><div id="badges" class="chips"></div></div>
     <div class="card"><button class="btn ghost" id="btnLogout">Abmelden</button> <p class="muted" id="syncInfo"></p></div>
   </section>
@@ -354,6 +359,34 @@ function tileClick(i){
   if(c[i]){const old=shopById[c[i]];me.coins+=Math.floor(old.p/2)}
   me.coins-=s.p;c[i]=sel;save();
 }
+// ---------- Figur & Kleidung ----------
+const WARDROBE=[
+ ["skin","Hautton",[["s1","Hell",0],["s2","Mittel",0],["s3","Gebräunt",0],["s4","Dunkel",0]]],
+ ["hair","Haare",[["brown","Braun",0],["black","Schwarz",0],["blonde","Blond",0],["red","Rot",0],["white","Weiß",40],["pink","Rosa",60],["blue","Blau",60]]],
+ ["top","Shirt",[["coral","Koralle",0],["blue","Blau",0],["mint","Mint",30],["yellow","Gelb",30],["green","Grün",30],["pink","Rosa",40],["purple","Lila",40],["white","Weiß",40],["black","Schwarz",50]]],
+ ["hat","Kopf",[["","Nichts",0],["party","Partyhut",0],["cap","Cap",40],["beanie","Mütze",50],["cat","Katzenohren",60],["bunny","Hasenohren",80],["wreath","Blumenkranz",90],["cowboy","Cowboyhut",120],["wizard","Zauberhut",150],["tophat","Zylinder",180],["crown","Krone",400]]],
+ ["acc","Extra",[["","Nichts",0],["glasses","Brille",50],["scarf","Schal",60],["backpack","Rucksack",80],["balloon","Luftballon",90],["cape","Umhang",150],["wings","Feenflügel",300]]],
+];
+const AV_DEFAULT={skin:"s1",hair:"brown",top:"coral",hat:"party",acc:""};
+const avatarOf=u=>({...AV_DEFAULT,...(u.avatar||{})});
+const owns=(slot,id,price)=>price===0||(me.owned||[]).includes(slot+":"+id);
+function wear(slot,id,price,name){
+  if(!owns(slot,id,price)){
+    if(me.coins<price)return toast(`${name} kostet ${price} Münzen`);
+    if(!confirm(`${name} für ${price} Münzen kaufen?`))return;
+    me.coins-=price;me.owned=[...(me.owned||[]),slot+":"+id];toast(`${name} gekauft!`);
+  }
+  me.avatar={...avatarOf(me),[slot]:id};save();
+}
+function drawWardrobe(){
+  const av=avatarOf(me);
+  if(window.World)$("#avPrev").src=World.avatarThumb(av);
+  $("#wardrobe").innerHTML=WARDROBE.map(([slot,title,items])=>`<p class="muted" style="margin:12px 0 6px;font-weight:700">${title}</p><div class="chips" style="justify-content:flex-start">`+
+    items.map(([id,n,pr])=>`<span class="chip ${av[slot]===id?"on":""}" data-slot="${slot}" data-id="${id}" data-p="${pr}" data-n="${n}">${n}${owns(slot,id,pr)?"":` · ${pr}`}</span>`).join("")+"</div>").join("");
+  $$("#wardrobe .chip").forEach(c=>c.onclick=()=>wear(c.dataset.slot,c.dataset.id,+c.dataset.p,c.dataset.n));
+}
+$("#btnRename").onclick=()=>{const n=prompt("Wie soll deine Welt heißen?",me.worldName||"");if(n===null)return;me.worldName=n.trim().slice(0,30);save();toast("Name gespeichert")};
+
 // ---------- Inseln ----------
 const ISLANDS=[{n:"Wiesen-Insel"},{n:"Blüten-Insel",lv:5,p:200},{n:"Strand-Insel",lv:10,p:500},{n:"Schnee-Insel",lv:15,p:1000}];
 let curIsland=0;
@@ -375,7 +408,7 @@ function drawIslandBar(u){
   $$("#islandBar [data-isl]").forEach(c=>c.onclick=()=>{curIsland=+c.dataset.isl;moveFrom=null;render()});
   $$("#islandBar [data-buy]").forEach(c=>c.onclick=()=>buyIsland(+c.dataset.buy));
 }
-function drawGrid(u){drawIslandBar(u);if(window.World)World.show(u,{mount:"#worldBox",editable:!viewing,moveFrom,island:curIsland,highlight:mode!=="build"||sel})}
+function drawGrid(u){drawIslandBar(u);if(window.World)World.show({...u,avatar:avatarOf(u)},{myAvatar:avatarOf(me),mount:"#worldBox",editable:!viewing,moveFrom,island:curIsland,highlight:mode!=="build"||sel})}
 function drawShop(){
   $("#catBar").innerHTML=CATS.map(([k,n])=>`<span class="chip ${k===shopCat?"on":""}" data-cat="${k}">${n}</span>`).join("");
   $$("#catBar .chip").forEach(c=>c.onclick=()=>{shopCat=c.dataset.cat;drawShop();$("#shop").scrollLeft=0});
@@ -469,17 +502,17 @@ function render(){
   if(view==="lernen"){const day=new Date().toDateString();const today=(me.sessions||[]).filter(s=>new Date(s.at).toDateString()===day);
     $("#todayBox").innerHTML=today.length?today.map(s=>`${new Date(s.at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})} · ${s.tech} · ${s.min} Min ${s.subject?"· "+esc(s.subject):""}`).join("<br>")+`<br><b>Summe: ${today.reduce((a,s)=>a+s.min,0)} Min</b>`:"Noch nichts gelernt heute – starte eine Session!"}
   if(view==="stadt"){const u=viewing?allUsers()[viewing]:me;
-    $("#cityTitle").textContent=viewing?`Welt von ${esc(u.name)}`:"Meine Welt";
+    $("#cityTitle").textContent=u.worldName||(viewing?`Welt von ${u.name}`:"Meine Welt");$("#btnRename").classList.toggle("hidden",!!viewing);
     $("#btnBack").classList.toggle("hidden",!viewing);$("#shopCard").classList.toggle("hidden",!!viewing);
     drawGrid(u);if(!viewing)drawShop()}
   if(view==="battle"){const us=Object.entries(allUsers()).sort((a,b)=>weekMin(b[1])-weekMin(a[1]));const max=Math.max(1,...us.map(x=>weekMin(x[1])));
     $("#weekInfo").textContent="Wer lernt diese Woche am meisten? Reset jeden Montag. Tippe auf einen Namen, um die Stadt anzusehen.";
-    $("#board").innerHTML="<tr><th>#</th><th>Name</th><th>Woche</th><th>Gesamt</th><th>Gebäude</th></tr>"+us.map(([id,u],i)=>`<tr><td>${["","",""][i]||i+1}</td><td><a href="#" data-id="${id}">${esc(u.name)}</a> <span class="muted">Lvl ${level(u.totalMin)}${u.streak>=2?" · "+u.streak+" Tage Streak":""}</span><div class="bar"><div style="width:${weekMin(u)/max*100}%"></div></div></td><td>${hm(weekMin(u))}</td><td>${hm(u.totalMin)}</td><td>${allTiles(u).filter(Boolean).length}</td></tr>`).join("");
+    $("#board").innerHTML="<tr><th>#</th><th>Name</th><th>Woche</th><th>Gesamt</th><th>Gebäude</th></tr>"+us.map(([id,u],i)=>`<tr><td>${["","",""][i]||i+1}</td><td><a href="#" data-id="${id}">${esc(u.name)}</a>${u.worldName?` <span class="muted">· ${esc(u.worldName)}</span>`:""} <span class="muted">Lvl ${level(u.totalMin)}${u.streak>=2?" · "+u.streak+" Tage Streak":""}</span><div class="bar"><div style="width:${weekMin(u)/max*100}%"></div></div></td><td>${hm(weekMin(u))}</td><td>${hm(u.totalMin)}</td><td>${allTiles(u).filter(Boolean).length}</td></tr>`).join("");
     drawDuels();
     $$("#board a").forEach(a=>a.onclick=e=>{e.preventDefault();visit(a.dataset.id)});
     const feed=us.flatMap(([,u])=>(u.sessions||[]).slice(0,10).map(s=>({...s,name:u.name}))).sort((a,b)=>b.at-a.at).slice(0,15);
     $("#feed").innerHTML=feed.map(s=>`<b>${esc(s.name)}</b> hat ${s.min} Min gelernt (${s.tech}${s.subject?", "+esc(s.subject):""}) · ${new Date(s.at).toLocaleString([], {weekday:"short",hour:"2-digit",minute:"2-digit"})}`).join("<br>")||"Noch keine Sessions."}
-  if(view==="profil"){$("#pName").textContent=""+me.name+" · Gruppe „"+me.group+"“";
+  if(view==="profil"){drawWardrobe();$("#pName").textContent=""+me.name+" · Gruppe „"+me.group+"“";
     const techs={};(me.sessions||[]).forEach(s=>techs[s.tech]=(techs[s.tech]||0)+s.min);
     $("#pStats").innerHTML=`Level <b>${level(me.totalMin)}</b> · Gesamt <b>${hm(me.totalMin)}</b> · Diese Woche <b>${hm(weekMin(me))}</b> · Streak <b>${me.streak||0} </b><br><br>`+Object.entries(techs).map(([k,v])=>`${k}: ${hm(v)}`).join("<br>");
     const B=[[60,"Erste Stunde"],[300,"5 Stunden"],[600,"10 Stunden"],[1500,"25 Stunden"],[3000,"50 Stunden"]];
