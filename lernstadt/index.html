@@ -111,6 +111,17 @@
       <p class="muted" id="weekInfo"></p>
       <table id="board"></table>
     </div>
+    <div class="card">
+      <h2>🥊 1-gegen-1-Duell</h2>
+      <p class="muted">Fordere jemanden heraus: Wer im Zeitraum mehr lernt, gewinnt den ganzen Einsatz.</p>
+      <div class="row">
+        <label style="flex:2">Gegner<select id="dOpp"></select></label>
+        <label style="flex:1">Dauer<select id="dDays"><option value="1">1 Tag</option><option value="3">3 Tage</option><option value="7" selected>1 Woche</option></select></label>
+        <label style="flex:1">Einsatz<select id="dStake"><option>0</option><option>10</option><option selected>25</option><option>50</option><option>100</option></select></label>
+      </div>
+      <button class="btn alt" id="btnDuel">⚔️ Herausfordern</button>
+      <div id="duels" style="margin-top:12px"></div>
+    </div>
     <div class="card"><h2>📜 Letzte Lernsessions</h2><div id="feed" class="muted"></div></div>
   </section>
 
@@ -200,11 +211,11 @@ $("#btnLogin").onclick=async()=>{
   if(u && u.pinHash!==ph) return toast("Falsche PIN für diesen Namen");
   if(!u){u=blank(name,group,ph);toast("Neue Stadt gegründet! 🎉 30 Startmünzen")}
   me=u; localStorage.setItem("ls_session",JSON.stringify({name,group,ph}));
-  start();
+  start(); save();
 };
 async function autoLogin(){const s=JSON.parse(localStorage.getItem("ls_session")||"null");if(!s)return;
   try{const u=await loadUser(key(s.group,s.name));if(u&&u.pinHash===s.ph){me=u;start()}}catch(e){}}
-function start(){$("#v-login").classList.add("hidden");$("#nav").classList.remove("hidden");listenGroup();show("lernen");restoreTimer()}
+function start(){$("#v-login").classList.add("hidden");$("#nav").classList.remove("hidden");listenGroup();listenDuels();show("lernen");restoreTimer()}
 $("#btnLogout").onclick=()=>{localStorage.removeItem("ls_session");location.reload()};
 
 // ---------- Navigation ----------
@@ -298,9 +309,75 @@ function weekMin(u){const ws=weekStart();return(u.sessions||[]).filter(s=>s.at>=
 function level(min){return Math.floor(Math.sqrt(min/30))+1}
 function allUsers(){const o={...others};o[key(me.group,me.name)]=me;return o}
 
+// ---------- Duelle ----------
+let duels={}, unsubD=null;
+async function putDuel(d){duels[d.id]=d;
+  if(db)await db.collection("lernstadt_duels").doc(d.id).set(d);else localStorage.setItem("ls_d_"+d.id,JSON.stringify(d));render()}
+function listenDuels(){
+  if(unsubD)unsubD();
+  if(db){unsubD=db.collection("lernstadt_duels").where("group","==",me.group).onSnapshot(s=>{duels={};s.forEach(d=>duels[d.id]=d.data());settle();render()})}
+  else{duels={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith("ls_d_")){const d=JSON.parse(localStorage.getItem(k));if(d.group===me.group)duels[d.id]=d}}settle()}
+}
+const myId=()=>key(me.group,me.name);
+function duelMin(uid,d){const u=allUsers()[uid];if(!u||!d.start)return 0;const end=Math.min(d.end,Date.now());
+  return(u.sessions||[]).filter(s=>s.at>=d.start&&s.at<=end).reduce((a,s)=>a+s.min,0)}
+// Jede Person zahlt sich ihren Gewinn selbst aus (man schreibt nur ins eigene Profil)
+function settle(){
+  const mid=myId();let changed=false;
+  Object.values(duels).forEach(d=>{
+    const side=d.a===mid?"a":d.b===mid?"b":null;if(!side||d[side+"Paid"])return;
+    let gain=null;
+    if(d.status==="declined"&&side==="a")gain=d.stake;
+    if(d.status==="active"&&Date.now()>=d.end){const am=duelMin(d.a,d),bm=duelMin(d.b,d);
+      const mine=side==="a"?am:bm,theirs=side==="a"?bm:am;
+      gain=mine>theirs?d.stake*2:mine===theirs?d.stake:0;
+      toast(mine>theirs?`🏆 Duell gegen ${esc(side==="a"?d.bName:d.aName)} gewonnen! +${d.stake*2} 🪙`:mine===theirs?"🤝 Duell unentschieden":"Duell verloren – nächstes Mal!");
+      if(mine>theirs)me.duelWins=(me.duelWins||0)+1}
+    if(gain===null)return;
+    me.coins+=gain;d[side+"Paid"]=true;changed=true;putDuel(d);
+  });
+  if(changed)save();
+}
+$("#btnDuel").onclick=()=>{
+  const opp=$("#dOpp").value,stake=+$("#dStake").value,days=+$("#dDays").value;
+  if(!opp)return toast("Noch keine anderen in deiner Gruppe");
+  if(Object.values(duels).some(d=>(d.status==="pending"||d.status==="active")&&[d.a,d.b].includes(opp)&&[d.a,d.b].includes(myId())))return toast("Mit dieser Person läuft schon ein Duell");
+  if(me.coins<stake)return toast("Nicht genug Münzen für diesen Einsatz");
+  me.coins-=stake;save();
+  putDuel({id:myId()+"_"+Date.now(),group:me.group,a:myId(),aName:me.name,b:opp,bName:allUsers()[opp].name,stake,days,status:"pending",created:Date.now()});
+  toast("Herausforderung verschickt! ⚔️");
+};
+function duelAction(id,act){const d=duels[id];if(!d)return;
+  if(act==="accept"){if(me.coins<d.stake)return toast("Nicht genug Münzen für den Einsatz");me.coins-=d.stake;save();
+    d.status="active";d.start=Date.now();d.end=d.start+d.days*864e5;putDuel(d);toast("Duell läuft! Viel Erfolg 💪")}
+  if(act==="decline"||act==="cancel"){d.status="declined";putDuel(d);settle()}
+}
+function timeLeft(ms){const h=Math.max(0,Math.ceil(ms/36e5));return h>=24?Math.floor(h/24)+"d "+(h%24)+"h":h+"h"}
+function drawDuels(){
+  const u=allUsers(),mid=myId(),prev=$("#dOpp").value;
+  $("#dOpp").innerHTML=Object.entries(u).filter(([id])=>id!==mid).map(([id,x])=>`<option value="${id}">${esc(x.name)}</option>`).join("")||"<option value=''>– niemand –</option>";
+  if(prev&&u[prev])$("#dOpp").value=prev;
+  const list=Object.values(duels).filter(d=>d.status!=="declined").sort((a,b)=>b.created-a.created).slice(0,12);
+  $("#duels").innerHTML=list.map(d=>{
+    const am=duelMin(d.a,d),bm=duelMin(d.b,d),tot=Math.max(1,am+bm),done=d.status==="active"&&Date.now()>=d.end;
+    let head=`<b>${esc(d.aName)}</b> vs <b>${esc(d.bName)}</b> · 🪙 ${d.stake} Einsatz · ${d.days===7?"1 Woche":d.days+(d.days>1?" Tage":" Tag")}`,body="";
+    if(d.status==="pending"){
+      body=d.b===mid?`<div class="row" style="margin-top:6px"><button class="btn" data-a="accept" data-id="${d.id}">Annehmen</button><button class="btn ghost" data-a="decline" data-id="${d.id}">Ablehnen</button></div>`
+        :d.a===mid?`<div class="muted">Wartet auf ${esc(d.bName)} … <a href="#" data-a="cancel" data-id="${d.id}">zurückziehen</a></div>`:`<div class="muted">Wartet auf Antwort</div>`;
+    }else{
+      body=`<div class="row" style="margin-top:6px;gap:6px;flex-wrap:nowrap"><span>${hm(am)}</span><div class="bar" style="flex:1;display:flex"><div style="width:${am/tot*100}%;background:var(--acc)"></div><div style="width:${bm/tot*100}%;background:var(--acc2)"></div></div><span>${hm(bm)}</span></div>
+        <div class="muted">${done?(am===bm?"🤝 Unentschieden":"🏆 "+esc(am>bm?d.aName:d.bName)+" hat gewonnen"):"⏳ noch "+timeLeft(d.end-Date.now())}</div>`;
+    }
+    return `<div style="padding:10px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px">${head}${body}</div>`}).join("")||'<p class="muted">Noch keine Duelle.</p>';
+  $$("#duels [data-a]").forEach(b=>b.onclick=e=>{e.preventDefault();duelAction(b.dataset.id,b.dataset.a)});
+}
+setInterval(()=>{if(me){settle();if(view==="battle")drawDuels()}},60000);
+
 // ---------- Render ----------
 function render(){
   if(!me)return;
+  const inv=Object.values(duels).filter(d=>d.status==="pending"&&d.b===myId()).length;
+  $('#nav [data-v=battle]').textContent="⚔️ Battle"+(inv?` (${inv})`:"");
   $("#coinBox").textContent="🪙 "+me.coins+" · Lvl "+level(me.totalMin);
   if(view==="lernen"){const day=new Date().toDateString();const today=(me.sessions||[]).filter(s=>new Date(s.at).toDateString()===day);
     $("#todayBox").innerHTML=today.length?today.map(s=>`${new Date(s.at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})} · ${s.tech} · ${s.min} Min ${s.subject?"· "+esc(s.subject):""}`).join("<br>")+`<br><b>Summe: ${today.reduce((a,s)=>a+s.min,0)} Min</b>`:"Noch nichts gelernt heute – starte eine Session!"}
@@ -311,6 +388,7 @@ function render(){
   if(view==="battle"){const us=Object.entries(allUsers()).sort((a,b)=>weekMin(b[1])-weekMin(a[1]));const max=Math.max(1,...us.map(x=>weekMin(x[1])));
     $("#weekInfo").textContent="Wer lernt diese Woche am meisten? Reset jeden Montag. Tippe auf einen Namen, um die Stadt anzusehen.";
     $("#board").innerHTML="<tr><th>#</th><th>Name</th><th>Woche</th><th>Gesamt</th><th>🏠</th></tr>"+us.map(([id,u],i)=>`<tr><td>${["🥇","🥈","🥉"][i]||i+1}</td><td><a href="#" data-id="${id}">${esc(u.name)}</a> <span class="muted">Lvl ${level(u.totalMin)}${u.streak>=2?" 🔥"+u.streak:""}</span><div class="bar"><div style="width:${weekMin(u)/max*100}%"></div></div></td><td>${hm(weekMin(u))}</td><td>${hm(u.totalMin)}</td><td>${(u.city||[]).filter(Boolean).length}</td></tr>`).join("");
+    drawDuels();
     $$("#board a").forEach(a=>a.onclick=e=>{e.preventDefault();visit(a.dataset.id)});
     const feed=us.flatMap(([,u])=>(u.sessions||[]).slice(0,10).map(s=>({...s,name:u.name}))).sort((a,b)=>b.at-a.at).slice(0,15);
     $("#feed").innerHTML=feed.map(s=>`<b>${esc(s.name)}</b> hat ${s.min} Min gelernt (${s.tech}${s.subject?", "+esc(s.subject):""}) · ${new Date(s.at).toLocaleString([], {weekday:"short",hour:"2-digit",minute:"2-digit"})}`).join("<br>")||"Noch keine Sessions."}
@@ -318,7 +396,7 @@ function render(){
     const techs={};(me.sessions||[]).forEach(s=>techs[s.tech]=(techs[s.tech]||0)+s.min);
     $("#pStats").innerHTML=`Level <b>${level(me.totalMin)}</b> · Gesamt <b>${hm(me.totalMin)}</b> · Diese Woche <b>${hm(weekMin(me))}</b> · Streak <b>${me.streak||0} 🔥</b><br><br>`+Object.entries(techs).map(([k,v])=>`${k}: ${hm(v)}`).join("<br>");
     const B=[[60,"⏱️ Erste Stunde"],[300,"📘 5 Stunden"],[600,"🎓 10 Stunden"],[1500,"🏆 25 Stunden"],[3000,"👑 50 Stunden"]];
-    $("#badges").innerHTML=B.map(([m,n])=>`<span class="chip ${me.totalMin>=m?"on":""}">${me.totalMin>=m?n:"🔒 "+n}</span>`).join("")+(me.streak>=7?'<span class="chip on">🔥 7-Tage-Streak</span>':"");
+    $("#badges").innerHTML=B.map(([m,n])=>`<span class="chip ${me.totalMin>=m?"on":""}">${me.totalMin>=m?n:"🔒 "+n}</span>`).join("")+(me.duelWins?`<span class="chip on">🥊 ${me.duelWins} Duell-Sieg${me.duelWins>1?"e":""}</span>`:"")+(me.streak>=7?'<span class="chip on">🔥 7-Tage-Streak</span>':"");
     $("#syncInfo").textContent=db?"Online-Sync aktiv.":"Offline-Modus (nur dieses Gerät)."}
 }
 const hm=m=>m>=60?Math.floor(m/60)+"h "+(m%60)+"m":m+"m";

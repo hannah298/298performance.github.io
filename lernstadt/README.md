@@ -13,6 +13,7 @@ Adresse (nach dem Push auf GitHub Pages): `https://hannah298.github.io/298perfor
    service cloud.firestore {
      match /databases/{db}/documents {
        match /lernstadt/{id} { allow read, write: if true; }
+       match /lernstadt_duels/{id} { allow read, write: if true; }
      }
    }
    ```
