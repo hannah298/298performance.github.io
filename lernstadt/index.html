@@ -1251,12 +1251,12 @@ let semTech=0,semTopicV="",semRoom="class",semSel=null;
 function mkRoom(list){const it=Array(36).fill(null),rot={};list.forEach(([i,id,r])=>{it[i]=id;if(r)rot[i]=r});return{items:it,rot}}
 const SEM_ROOMS={
   class:{n:"Klassenzimmer",wall:"mint",floor:"light",...mkRoom([...SEATS.map(i=>[i,"f_schooldesk"]),[3,"f_teacherdesk"],[0,"f_plant"],[5,"f_plant"],[30,"f_bookshelf"],[35,"f_clock"],[11,"f_water"]])},
-  plane:{n:"Flugzeug",wall:"plane",floor:"aisle",...mkRoom([6,7,10,11,12,13,16,17,18,19,22,23,24,25,28,29,30,31,34,35].map(i=>[i,"f_planeseat"]))},
+  plane:{n:"Flugzeug",wall:"plane",floor:"aisle",...mkRoom([7,10,13,16,19,22,25,28,31,34].map(i=>[i,"f_planerow2"]))},
   xmas:{n:"Weihnachtsstube",wall:"cabin",floor:"wood",...mkRoom([[12,"f_fireplace",1],[5,"xmastree"],[4,"gifts"],[0,"f_plant"],[21,"f_rug"],[20,"f_coffeetable"],[26,"f_sofa",2],[28,"f_sofa",2],[19,"f_armchair",2],[23,"f_armchair",3],[32,"f_beanbag"],[34,"f_beanbag"],[30,"f_floorlamp"],[35,"f_piano",3],[11,"gifts"]])},
   library:{n:"Bibliothek",wall:"libr",floor:"dark",...mkRoom([[0,"f_bookshelf"],[5,"f_bookshelf"],[12,"f_bookshelf",1],[24,"f_bookshelf",1],[30,"f_bookshelf",1],[15,"f_readtable"],[27,"f_readtable"],[20,"f_chair",2],[21,"f_chair",2],[22,"f_chair",2],[8,"f_chair"],[9,"f_chair"],[10,"f_chair"],[32,"f_chair",2],[33,"f_chair",2],[34,"f_chair",2],[35,"f_plant"],[18,"f_floorlamp"]])},
   cafe:{n:"Café",wall:"cafe",floor:"cafefl",...mkRoom([[18,"f_counterbar",1],[0,"f_plant"],[5,"f_plant"],[14,"f_cafetable"],[16,"f_cafetable"],[26,"f_cafetable"],[28,"f_cafetable"],[20,"f_cafechair",2],[22,"f_cafechair",2],[32,"f_cafechair",2],[34,"f_cafechair",2],[8,"f_cafechair"],[10,"f_cafechair"],[15,"f_cafechair",3],[29,"f_cafechair",3],[25,"f_cafechair",1],[30,"f_floorlamp"]])},
 };
-const SEAT_OFF={f_schooldesk:[[0,.42,1]],f_planeseat:[[0,0,1]],f_chair:[[0,0,0]],f_cafechair:[[0,0,0]],f_armchair:[[0,0,0]],f_sofa:[[-.2,0,0],[.2,0,0]],f_beanbag:[[0,0,0]]};
+const SEAT_OFF={f_schooldesk:[[0,.42,1]],f_planeseat:[[0,0,1]],f_planerow2:[[-.24,0,1],[.24,0,1]],f_chair:[[0,0,0]],f_cafechair:[[0,0,0]],f_armchair:[[0,0,0]],f_sofa:[[-.2,0,0],[.2,0,0]],f_beanbag:[[0,0,0]]};
 function seatsOf(R){const out=[];R.items.forEach((id,i)=>(SEAT_OFF[id]||[]).forEach(([lx,lz,back])=>{const a=(R.rot[i]||0)*Math.PI/2;
   out.push({i,dx:lx*Math.cos(a)+lz*Math.sin(a),dz:-lx*Math.sin(a)+lz*Math.cos(a),ry:a+(back?Math.PI:0),y:id==="f_schooldesk"?0:.12})}));
   return out.sort((p,q)=>Math.floor(p.i/6)-Math.floor(q.i/6)||p.i-q.i)}

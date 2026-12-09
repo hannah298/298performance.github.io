@@ -999,6 +999,7 @@ const FURN = {
   f_trampoline: () => { const t = new THREE.Mesh(new THREE.TorusGeometry(.4, .04, 6, 20), M(C.blue)); t.rotation.x = Math.PI / 2; t.position.y = .3; const m = new THREE.Mesh(new THREE.CylinderGeometry(.38, .38, .01, 20), M(0x2b2b38)); m.position.y = .3; return grp(t, m, ...[0, 1, 2, 3].map(k => at(cyl(.02, .02, .3, 0x9aa7b5, 4, .15), Math.cos(k * 1.57) * .38, 0, Math.sin(k * 1.57) * .38))); },
   f_schooldesk: () => grp(rbox(.62, .04, .38, 0xe6cba0, 0, .45, 0), ...legs4(.58, .34, .43, 0x7a8aa0), rbox(.4, .02, .26, 0xffffff, -.05, .48, .02), at(cyl(.01, .01, .16, C.coral, 4, 0), .18, .48, .05),
     at(grp(rbox(.36, .04, .32, 0x8fa8e0, 0, .27), rbox(.36, .3, .04, 0x8fa8e0, 0, .45, .16), ...legs4(.32, .28, .25, 0x7a8aa0)), 0, 0, .42)),
+  f_planerow2: () => { const g = new THREE.Group(); [-.24, .24].forEach(x => { const s = FURN.f_planeseat(); s.position.x = x; s.scale.set(1.05, 1, 1); g.add(s); }); return g; },
   f_planeseat: () => grp(rbox(.42, .1, .4, 0x4a6ab0, 0, .32), rbox(.42, .55, .1, 0x4a6ab0, 0, .6, .2), rbox(.3, .14, .08, 0xffffff, 0, .82, .21), rbox(.05, .12, .36, 0x3a5490, -.2, .44), rbox(.05, .12, .36, 0x3a5490, .2, .44), rbox(.36, .2, .3, 0x5a6070, 0, .13), rbox(.3, .02, .2, 0xc8cdd8, 0, .62, .27)),
   f_cafetable: () => grp(at(cyl(.26, .26, .03, 0xffffff, 16, 0), 0, .48, 0), at(cyl(.025, .1, .48, 0x2b2b38, 8, .24), 0, 0, 0), at(cyl(.04, .035, .07, C.coral, 8, 0), .08, .52, 0), at(cyl(.035, .03, .06, 0xffffff, 8, 0), -.1, .52, .05), ball(.05, C.pink, 0, .56, -.1)),
   f_cafechair: () => grp(at(cyl(.15, .15, .03, 0xd9886a, 12, 0), 0, .3, 0), ...legs4(.22, .22, .3, 0x2b2b38), rbox(.26, .26, .03, 0x2b2b38, 0, .45, -.13)),
@@ -1012,10 +1013,67 @@ Object.assign(MODELS, FURN);
 
 const roomG = new THREE.Group(); scene.add(roomG); roomG.visible = false;
 const roomItemsG = new THREE.Group();
-let inRoom = false, roomKey = "", roomOpts = {};
+let inRoom = false, roomKey = "", roomOpts = {}, wasPlane = false;
+function buildPlane(r, o) {
+  const R = 2.45, cy = .95, L = RS, body = 0xf4f6fb, stripe = 0x4f74c9, side = THREE.DoubleSide;
+  const mat = (c, e) => new THREE.MeshStandardMaterial({ color: c, flatShading: true, roughness: .7, side, ...(e || {}) });
+  // Rumpf: aufgeschnittene Röhre (links ganz, unten, rechts nur bis Fensterbrüstung)
+  const N = 26, a0 = 100 * Math.PI / 180, a1 = 345 * Math.PI / 180;
+  for (let k = 0; k < N; k++) { const a = a0 + (a1 - a0) * (k + .5) / N, w = 2 * R * Math.sin((a1 - a0) / N / 2) + .02;
+    const deg = a * 180 / Math.PI, col = deg > 186 && deg < 200 ? stripe : deg > 200 && deg < 206 ? 0xffd54a : body;
+    const seg = new THREE.Mesh(new THREE.BoxGeometry(.1, w, L + .4), mat(col)); seg.position.set(Math.cos(a) * R, cy + Math.sin(a) * R, 0); seg.rotation.z = a; seg.castShadow = seg.receiveShadow = true; roomG.add(seg); }
+  // Innenverkleidung (helles Grau) über der linken Wand
+  for (let k = 0; k < 10; k++) { const a = a0 + (Math.PI * 1.08 - a0) * (k + .5) / 10, w = 2 * (R - .07) * Math.sin((Math.PI * 1.08 - a0) / 10 / 2) + .02;
+    const seg = new THREE.Mesh(new THREE.BoxGeometry(.03, w, L + .3), mat(0xe6e9f0)); seg.position.set(Math.cos(a) * (R - .07), cy + Math.sin(a) * (R - .07), 0); seg.rotation.z = a; roomG.add(seg); }
+  // Boden, Teppich, Mittelgang
+  const hw = Math.sqrt(R * R - cy * cy) - .05;
+  roomG.add(at(box(2 * hw, .08, L + .3, 0x8a93a6, 0), 0, -.04, 0), at(box(2 * hw - .3, .02, L, 0x56608a, 0), 0, .01, 0), at(box(.9, .025, L, 0x9b4a5a, 0), 0, .02, 0));
+  for (let z = -2.6; z < 3; z += .5) roomG.add(at(box(.06, .028, .06, 0xffd54a, 0), -.38, .02, z), at(box(.06, .028, .06, 0xffd54a, 0), .38, .02, z));
+  // Bullaugen links und rechts (rechts nur angedeutet in der Brüstung nicht nötig)
+  for (let k = 0; k < 6; k++) { const z = -2.5 + k * 1, a = Math.PI * 1.0, x = Math.cos(a) * (R - .1), y = cy + .25;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(.2, .05, 8, 18), mat(0xd0d6e2)); ring.rotation.y = Math.PI / 2; ring.position.set(x + .02, y, z);
+    const pane = new THREE.Mesh(new THREE.CircleGeometry(.19, 18), new THREE.MeshStandardMaterial({ color: 0x9ad8f2, emissive: 0x9ad8f2, emissiveIntensity: .35 })); pane.rotation.y = Math.PI / 2; pane.position.set(x + .01, y, z); pane.scale.y = 1.25; ring.scale.y = 1.25;
+    roomG.add(ring, pane);
+    const ow = new THREE.Mesh(new THREE.CircleGeometry(.17, 18), M(0x2b3550)); ow.rotation.y = -Math.PI / 2; ow.position.set(-R - .06, y, z); ow.scale.y = 1.25; roomG.add(ow); }
+  // Gepäckfächer links und eine Lichtleiste
+  roomG.add(at(box(.6, .42, L - .2, 0xeef1f6, 0), -hw + .45, 2.35, 0), at(box(.04, .38, L - .2, 0xd0d6e2, 0), -hw + .76, 2.35, 0));
+  const strip = new THREE.Mesh(new THREE.BoxGeometry(.05, .03, L - .3), new THREE.MeshStandardMaterial({ color: 0xfff2c8, emissive: 0xffe7a8, emissiveIntensity: .9 })); strip.position.set(-hw + .8, 2.1, 0); roomG.add(strip);
+  // Trennwand vorne mit Bildschirm (Tafel), Exit-Schild und Cockpit-Tür
+  const bulk = new THREE.Mesh(new THREE.CircleGeometry(R + .02, 32, a0 - .02, a1 - a0 + .04), mat(0xe2e6ee)); bulk.position.set(0, cy, -RH - .01); roomG.add(bulk);
+  const lid = new THREE.Mesh(new THREE.CircleGeometry(R + .02, 32, Math.PI * 1.9, Math.PI * .65), mat(0xe2e6ee)); lid.position.set(0, cy, -RH - .02); roomG.add(lid);
+  const ex = new THREE.Mesh(new THREE.BoxGeometry(.45, .14, .03), new THREE.MeshStandardMaterial({ color: 0x4ad07a, emissive: 0x2ab060, emissiveIntensity: .8 })); ex.position.set(1.45, 2.35, -RH + .03); roomG.add(ex);
+  roomG.add(at(box(.7, 1.7, .04, 0xd0d6e2, 0), 1.45, .87, -RH + .02), at(box(.06, .06, .05, 0x8a93a6, 0), 1.2, .9, -RH + .05));
+  // Nase mit Cockpit-Fenstern
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(R, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), mat(body)); nose.rotation.x = -Math.PI / 2; nose.scale.set(1, 1.5, 1); nose.position.set(0, cy, -RH - .15); roomG.add(nose);
+  [-.75, -.25, .25, .75].forEach((x, k) => { const w = box(.42, .26, .05, 0x2b3550, 0); w.position.set(x, cy + 1.45, -RH - 2.55 + Math.abs(x) * .45); w.rotation.x = -.85; w.rotation.y = -x * .55; roomG.add(w); });
+  roomG.add(at(ball(.12, 0x9aa7b5, 0, 0, 0, 1), 0, cy - .3, -RH - R * 1.5 + .05));
+  // Flügel mit Triebwerken
+  [-1, 1].forEach(sg => { const wing = box(3.6, .1, 1.5, 0xe9ecf3, 0); wing.position.set(sg * (R + 1.6), -.2, .5); wing.rotation.y = sg * .32; roomG.add(wing);
+    const tip = box(.08, .5, .5, stripe, 0); tip.position.set(sg * (R + 3.3), .05, 1.15); roomG.add(tip);
+    const eng = new THREE.Mesh(new THREE.CylinderGeometry(.33, .28, 1.1, 16), mat(0xd6dbe5)); eng.rotation.x = Math.PI / 2; eng.position.set(sg * (R + 1.2), -.55, -.15); roomG.add(eng);
+    const fan = new THREE.Mesh(new THREE.CircleGeometry(.27, 16), M(0x3a3f55)); fan.position.set(sg * (R + 1.2), -.55, -.71); fan.rotation.y = Math.PI; roomG.add(fan); });
+  // Leitwerk hinten
+  const fs = new THREE.Shape(); fs.moveTo(0, 0); fs.lineTo(1.8, 0); fs.lineTo(1.9, 1.6); fs.lineTo(1.35, 1.6); fs.closePath();
+  const fin = new THREE.Mesh(new THREE.ExtrudeGeometry(fs, { depth: .1, bevelEnabled: false }), mat(stripe)); fin.rotation.y = -Math.PI / 2; fin.position.set(-.35, cy + R - .15, RH - 1.6); roomG.add(fin);
+  roomG.add(at(box(2.2, .08, .7, 0xe9ecf3, 0), -.9, cy + R - .05, RH - .1));
+  // kleine Wolken unter dem Flugzeug
+  [[-3.5, -1.4, 2], [3.8, -1.7, -1.5], [1, -2, 3.5]].forEach(([x, y, z]) => { const c = new THREE.Group(); [[0, 0, 0, .7], [.6, .1, 0, .5], [-.6, .05, .1, .55]].forEach(([a, b, d, r]) => c.add(ball(r, 0xffffff, a, b, d, 1))); c.position.set(x, y, z); roomG.add(c); });
+  // Bildschirm
+  const th = "plane", cv = document.createElement("canvas"); cv.width = 768; cv.height = 320; const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const b = new THREE.Mesh(new THREE.BoxGeometry(2, .85, .05), new THREE.MeshStandardMaterial({ map: tex, roughness: .9, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: .6 })); b.position.set(-.3, 1.75, -RH + .04);
+  const fr = new THREE.Mesh(new THREE.BoxGeometry(2.12, .97, .04), M(0x3a3f55)); fr.position.set(-.3, 1.75, -RH + .02); roomG.add(fr, b);
+  roomG.userData.board = { cv, tex, th }; drawBoard(boardLines);
+  const lamp = new THREE.PointLight(0xffe9c8, .9, 7); lamp.position.set(0, 2, 0); roomG.add(lamp); roomG.userData.lamp = lamp;
+  const items = r.items || [], rot = r.rot || {};
+  items.forEach((id, i) => { if (!id || !MODELS[id]) return; const m = MODELS[id](); m.position.set(i % RS - RH + .5, .03, Math.floor(i / RS) - RH + .5); m.rotation.y = (rot[i] || 0) * Math.PI / 2;
+    m.traverse(q => { if (q.isMesh) { q.castShadow = true; q.receiveShadow = true; } }); roomItemsG.add(m); });
+  return true;
+}
 function buildRoom(r, o) {
   roomG.clear(); roomItemsG.clear(); roomG.add(roomItemsG);
+  const isPlane = o.board && o.theme === "plane"; if (isPlane) buildPlane(r, o);
   const garden = !!o.garden, fl = FLOORS[garden ? "grass" : r.floor] || FLOORS.wood;
+  if (!isPlane) {
   // Boden als Diorama-Sockel
   const base = new THREE.Mesh(new THREE.BoxGeometry(RS + .3, .5, RS + .3), M(garden ? 0x9a7a5a : 0xe9e0f0)); base.position.y = -.25; base.receiveShadow = true; roomG.add(base);
   for (let i = 0; i < RS * RS; i++) { const x = i % RS, z = Math.floor(i / RS); const t = new THREE.Mesh(new THREE.BoxGeometry(.995, .04, .995), M((x + z) % 2 ? fl[0] : fl[1])); t.position.set(x - RH + .5, .02, z - RH + .5); t.receiveShadow = true; roomG.add(t); }
@@ -1058,6 +1116,7 @@ function buildRoom(r, o) {
   const items = r.items || [], rot = r.rot || {};
   items.forEach((id, i) => { if (!id || !MODELS[id]) return; const m = MODELS[id](); m.position.set(i % RS - RH + .5, .04, Math.floor(i / RS) - RH + .5); m.rotation.y = (rot[i] || 0) * Math.PI / 2;
     m.traverse(q => { if (q.isMesh) { q.castShadow = true; q.receiveShadow = true; } }); roomItemsG.add(m); });
+  }
   roomG.userData.walkers = [];
   if (o.clients) { // Klienten setzen sich auf Sitzmöbel, einer läuft herum
     const SPOTS = { f_waitchairs: [[-.32, .05], [0, .05], [.32, .05]], f_couch: [["lie"]], f_armchair: [[0, .05]], f_sofa: [[-.2, .05], [.2, .05]], f_beanbag: [[0, 0]], f_chair: [[0, 0]], f_dining: [[0, .42]], f_sandtray: [[0, .4, 1]], f_toybox: [[0, .35, 1]], f_reception: [[.1, .45, 1]], f_water: [[0, .35, 1]], bench: [[0, 0]], f_hammock: [["lie"]] };
@@ -1102,7 +1161,7 @@ function showRoom(r, o = {}) {
   const el = document.querySelector(o.mount); if (!el) return;
   roomOpts = o;
   if (mountEl !== el) { mountEl = el; el.prepend(renderer.domElement); isMini = false; controls.enabled = true; controls.autoRotate = false; resize(); }
-  if (!inRoom) { inRoom = true; setWalk(false); camera.position.set(7.5, 7, 8.5); controls.target.set(0, .6, 0); controls.update(); }
+  if (!inRoom || (o.theme === "plane") !== wasPlane) { inRoom = true; wasPlane = o.theme === "plane"; setWalk(false); if (o.theme === "plane") camera.position.set(10.5, 8.5, 10.5); else camera.position.set(7.5, 7, 8.5); controls.target.set(0, .6, o.theme === "plane" ? -.8 : 0); controls.update(); }
   root.visible = ghostG.visible = bridgeG.visible = birdG.visible = false; roomG.visible = true;
   const k = JSON.stringify([r, o.garden, o.avatar, o.pet, o.students, o.board, o.clients, o.theme]); if (k !== roomKey) { roomKey = k; buildRoom(r, o); }
 }
