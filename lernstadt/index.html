@@ -14,17 +14,17 @@
 <meta name="theme-color" content="#68aee6">
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Quicksand:wght@300;400;500;600;700&display=swap');
-  :root{--ink:#fff;--soft:#ffffffc4;--muted:#ffffffa8;--glass:#ffffff26;--glass2:#ffffff3d;--acc:#4f74c9;--acc2:#e98ab0;--gold:#ffd54a;--line:#ffffff40;--deep:#3b3f78}
+  :root{--sky1:#68aee6;--sky2:#9ea0db;--sky3:#c4a3d4;--ink:#fff;--soft:#ffffffc4;--muted:#ffffffa8;--glass:#ffffff26;--glass2:#ffffff3d;--acc:#4f74c9;--acc2:#e98ab0;--gold:#ffd54a;--line:#ffffff40;--deep:#3b3f78}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{min-height:100%}
   body{margin:0;font-family:"Quicksand",system-ui,sans-serif;color:var(--ink);font-weight:500;
-    background:linear-gradient(180deg,#68aee6 0%,#8fa3dc 45%,#ad9bd8 75%,#c4a3d4 100%) fixed;min-height:100vh;overflow-x:hidden}
+    background:linear-gradient(180deg,var(--sky1) 0%,var(--sky2) 55%,var(--sky3) 100%) fixed;min-height:100vh;transition:background 2s;overflow-x:hidden}
   body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.6;
     background-image:radial-gradient(circle,#fff8 1.5px,transparent 2px),radial-gradient(circle,#fff5 1px,transparent 1.5px);
     background-size:180px 220px,110px 130px;background-position:20px 40px,70px 10px;animation:drift 40s linear infinite}
   @keyframes drift{to{background-position:20px -180px,70px -120px}}
   header,nav,main,.toast{position:relative;z-index:1}
-  header{display:flex;align-items:center;justify-content:space-between;padding:18px 20px 6px;position:sticky;top:0;z-index:6;backdrop-filter:blur(8px);background:linear-gradient(#68aee6cc,#68aee600)}
+  header{display:flex;align-items:center;justify-content:space-between;padding:18px 20px 6px;position:sticky;top:0;z-index:6;backdrop-filter:blur(8px);background:linear-gradient(color-mix(in srgb,var(--sky1) 80%,transparent),transparent)}
   header h1{font-size:22px;margin:0;font-weight:700;letter-spacing:.3px}
   .coins{font-size:22px;font-weight:700;display:flex;align-items:center;gap:6px;letter-spacing:1px}
   .coins b{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3a8,#ffcf2e 55%,#e8a800);box-shadow:0 2px 6px #c9900055;font-size:14px;color:#b37a00}
@@ -63,6 +63,9 @@
   #celebrate h3{font-size:30px;margin:6px 0 4px}#celebrate p{margin:6px 0;color:#6a6890}
   #celebrate svg{width:110px;height:132px;filter:drop-shadow(0 8px 14px #3b3f7840)}
   @keyframes pop{from{transform:scale(.6);opacity:0}}
+  .wx{font-size:12px;font-weight:600;opacity:.85;margin-top:2px}
+  .iconbtn{width:36px;height:36px;border-radius:50%;border:0;background:var(--glass2);color:#fff;display:grid;place-items:center;cursor:pointer}
+  body.night .card{background:#ffffff1c}
   .timer{font-weight:300;font-size:clamp(68px,20vw,112px);line-height:1;text-align:center;font-variant-numeric:tabular-nums;margin:4px 0 6px;letter-spacing:2px;text-shadow:0 4px 30px #3b3f7830}
   .phase{text-align:center;font-weight:600;color:var(--soft);font-size:15px}
   #worldBox{position:relative;width:100%;aspect-ratio:1/1;max-height:62vh;border-radius:28px;overflow:hidden;touch-action:none}
@@ -95,7 +98,7 @@
 </style>
 </head>
 <body>
-<header><h1>Huss</h1><div class="row"><span class="coins" id="coinBox"></span></div></header>
+<header><div><h1>Huss</h1><div class="wx" id="wx"></div></div><div class="row"><button class="iconbtn" id="btnMute" title="Ton an/aus"></button><span class="coins" id="coinBox"></span></div></header>
 <nav id="nav" class="hidden">
   <button data-v="lernen" class="on">Lernen</button>
   <button data-v="stadt">Stadt</button>
@@ -152,7 +155,7 @@
     </div></div>
     <p class="muted" id="cityHint" style="text-align:center">Ziehen zum Drehen · Zwei Finger / Mausrad zum Zoomen</p>
     <div class="card" id="shopCard">
-      <div class="chips"><span class="chip on" data-mode="build">Bauen</span><span class="chip" data-mode="move">Verschieben</span><span class="chip" data-mode="sell">Abreißen</span></div>
+      <div class="chips"><span class="chip on" data-mode="build">Bauen</span><span class="chip" data-mode="move">Verschieben</span><span class="chip" data-mode="rotate">Drehen</span><span class="chip" data-mode="sell">Abreißen</span></div>
       <div class="chips" id="catBar"></div>
       <div class="shop" id="shop"></div>
     </div>
@@ -253,7 +256,9 @@ const SHOP=[
  {id:"books",n:"Buchladen",p:150,u:240,c:"shop"},{id:"teahouse",n:"Teehaus",p:160,u:300,c:"shop"},{id:"toys",n:"Spielzeugladen",p:180,u:360,c:"shop"},
  {id:"greenhouse",n:"Gewächshaus",p:200,u:420,c:"shop"},{id:"cinema",n:"Kino",p:250,u:480,c:"shop"},{id:"school",n:"Schule",p:300,u:600,c:"shop"},
  // Deko
- {id:"road",n:"Weg",p:3,u:0,c:"deco",ground:"road"},{id:"water",n:"Teich",p:12,u:0,c:"deco",ground:"water"},{id:"fence",n:"Zaun",p:6,u:0,c:"deco"},
+ {id:"g_path",n:"Weg",p:3,u:0,c:"ground",layer:"ground"},{id:"g_sand",n:"Sand",p:3,u:0,c:"ground",layer:"ground"},{id:"g_soil",n:"Beet-Erde",p:4,u:0,c:"ground",layer:"ground"},
+ {id:"g_meadow",n:"Blumenwiese",p:6,u:30,c:"ground",layer:"ground"},{id:"g_cobble",n:"Pflaster",p:6,u:60,c:"ground",layer:"ground"},{id:"g_grass",n:"Gras (zurück)",p:0,u:0,c:"ground",layer:"ground"},
+ {id:"road",n:"Weg",p:3,u:0,c:"deco",ground:"road",h:1},{id:"water",n:"Teich",p:12,u:0,c:"deco",ground:"water"},{id:"fence",n:"Zaun",p:6,u:0,c:"deco"},
  {id:"bench",n:"Bank",p:15,u:30,c:"deco"},{id:"lantern",n:"Laterne",p:15,u:30,c:"deco"},{id:"mailbox",n:"Briefkasten",p:10,u:30,c:"deco"},
  {id:"picnic",n:"Picknick",p:20,u:60,c:"deco"},{id:"campfire",n:"Lagerfeuer",p:25,u:90,c:"deco"},{id:"umbrella",n:"Sonnenschirm",p:25,u:120,c:"deco"},
  {id:"swing",n:"Schaukel",p:35,u:150,c:"deco"},{id:"well",n:"Ziehbrunnen",p:60,u:200,c:"deco"},{id:"snowman",n:"Schneemann",p:30,u:240,c:"deco"},
@@ -263,7 +268,7 @@ const SHOP=[
  {id:"castle",n:"Schloss",p:600,u:1200,c:"special"},{id:"ferris",n:"Riesenrad",p:800,u:1800,c:"special"},
  {id:"dragon",n:"Babydrache",p:1000,u:2400,c:"special"},{id:"rocket",n:"Raumstation",p:1500,u:3000,c:"special"},
 ];
-const CATS=[["plant","Pflanzen"],["house","Häuser"],["shop","Läden"],["deco","Deko"],["special","Besonderes"]];
+const CATS=[["ground","Boden"],["plant","Pflanzen"],["house","Häuser"],["shop","Läden"],["deco","Deko"],["special","Besonderes"]];
 let shopCat="plant";
 const shopById=Object.fromEntries(SHOP.map(s=>[s.id,s]));
 
@@ -383,7 +388,7 @@ $("#btnStart").onclick=()=>{
   if(T){ // Pause/Weiter
     if(T.paused){T.phaseStart+=Date.now()-T.paused;T.paused=null}else T.paused=Date.now();
   }else{const[w,b]=techLen();const c=curCourse();T={tech:tech.id,w,b,phase:"work",phaseStart:Date.now(),started:Date.now(),studied:0,rounds:0,cid:c?c.id:"",course:c?c.n:"",subject:$("#inSubject").value.trim(),paused:null}}
-  persistT();runTick();setLive();
+  persistT();runTick();setLive();if(T&&!T.paused&&Date.now()-T.started<1500)sfx("start");else sfx("click");
 };
 $("#btnStop").onclick=()=>finish(false);
 function persistT(){T?localStorage.setItem("ls_timer",JSON.stringify(T)):localStorage.removeItem("ls_timer")}
@@ -418,7 +423,47 @@ function finish(){
   toast(`Gespeichert: ${mins} Min · +${coins} Münzen`+(me.streak>=3?" (Streak-Bonus!)":""));
   afterProgress(minBefore);
 }
-function beep(){try{const a=new AudioContext(),o=a.createOscillator();o.connect(a.destination);o.frequency.value=660;o.start();o.stop(a.currentTime+.4)}catch(e){}
+// ---------- Töne ----------
+let AC=null,muted=localStorage.getItem("ls_mute")==="1";
+function ac(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==="suspended")AC.resume();return AC}
+addEventListener("pointerdown",()=>{if(!muted)ac()},{once:true});
+function tone(f,d=.15,type="sine",vol=.15,when=0,slide=0){const a=ac();if(!a||muted)return;const t=a.currentTime+when,o=a.createOscillator(),g=a.createGain();
+  o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(a.destination);o.start(t);o.stop(t+d+.05)}
+const SFX={place:()=>{tone(520,.12,"triangle",.16);tone(780,.12,"triangle",.1,.06)},pop:()=>tone(320,.18,"sine",.2,0,.5),click:()=>tone(900,.05,"square",.05),
+  coin:()=>{tone(988,.08,"square",.07);tone(1319,.25,"square",.07,.08)},chime:()=>[660,880,1100].forEach((f,i)=>tone(f,.6,"sine",.14,i*.14)),
+  levelup:()=>[523,659,784,1047,1319].forEach((f,i)=>tone(f,.4,"triangle",.13,i*.1)),start:()=>{tone(440,.15,"sine",.14);tone(660,.3,"sine",.14,.12)},
+  chirp:()=>{const b=2400+Math.random()*900;for(let k=0;k<3;k++)tone(b+k*120,.07,"sine",.035,k*.09,1.35)},cricket:()=>{for(let k=0;k<4;k++)tone(4300,.03,"square",.012,k*.06)}};
+function sfx(n){if(!muted&&SFX[n])SFX[n]()}
+let rainNode=null;
+function rainSound(on){const a=on&&!muted?ac():AC;if(!a)return;
+  if(on&&!muted&&!rainNode){const len=a.sampleRate*2,buf=a.createBuffer(1,len,a.sampleRate),d=buf.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
+    const src=a.createBufferSource();src.buffer=buf;src.loop=true;const f=a.createBiquadFilter();f.type="lowpass";f.frequency.value=900;const g=a.createGain();g.gain.value=.05;
+    src.connect(f).connect(g).connect(a.destination);src.start();rainNode=src}
+  else if((!on||muted)&&rainNode){rainNode.stop();rainNode=null}}
+setInterval(()=>{ // Umgebungsgeräusche in der Welt
+  const e=window.World&&World.env();if(!e||!me)return;const k=e.weather?e.weather.kind:"clear",wet=["rain","storm"].includes(k);
+  rainSound(view==="stadt"&&wet);
+  if(muted||view!=="stadt"||!AC)return;
+  if(e.dark<.6&&!wet&&k!=="snow"&&Math.random()<.3)sfx("chirp");
+  if(e.dark>=.6&&SEASON_WARM()&&Math.random()<.35)sfx("cricket");
+},2500);
+const SEASON_WARM=()=>{const m=new Date().getMonth();return m>=4&&m<=8};
+const SPK_ON='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
+const SPK_OFF='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
+function drawMute(){$("#btnMute").innerHTML=muted?SPK_OFF:SPK_ON;$("#btnMute").title=muted?"Ton einschalten":"Ton ausschalten"}
+$("#btnMute").onclick=()=>{muted=!muted;localStorage.setItem("ls_mute",muted?"1":"0");drawMute();if(muted)rainSound(false);else{ac();sfx("click")}};
+drawMute();
+
+// ---------- Himmel & Wetter für die ganze App ----------
+window.onEnv=e=>{
+  const r=document.documentElement.style;r.setProperty("--sky1",e.sky[0]);r.setProperty("--sky2",e.sky[1]);r.setProperty("--sky3",e.sky[2]);
+  document.body.classList.toggle("night",e.dark>.6);
+  document.querySelector('meta[name="theme-color"]').setAttribute("content",e.sky[0]);
+  const ph={night:"Nacht",dawn:"Morgen",day:"Tag",dusk:"Abend"}[e.phase],sz={winter:"Winter",spring:"Frühling",summer:"Sommer",autumn:"Herbst"}[e.season];
+  $("#wx").textContent=(e.weather?`Graz · ${e.weather.temp}° · ${e.weather.label} · `:"")+`${ph} · ${sz}`;
+};
+function beep(){sfx("chime");
   if(navigator.vibrate)navigator.vibrate(300)}
 
 // ---------- Abzeichen (Wappen) ----------
@@ -499,7 +544,7 @@ function confetti(){
     if(el<4200)requestAnimationFrame(f);else cv.classList.add("hidden")})(t0);
 }
 function celebrate({lvl,badges=[],unlocks=[]}){
-  confetti();beep();
+  confetti();sfx("levelup");if(navigator.vibrate)navigator.vibrate([80,60,80]);
   const main=lvl?`<p style="font-weight:700;letter-spacing:1px;margin:0">LEVEL UP!</p><h3>Level ${lvl}</h3>`:`<p style="font-weight:700;letter-spacing:1px;margin:0">NEUES ABZEICHEN</p>`;
   const bh=badges.map(b=>`<div style="display:inline-block;margin:6px">${crest(b)}<div style="font-weight:700">${esc(b.n)}</div></div>`).join("");
   const uh=unlocks.length?`<p>Neu im Laden: ${unlocks.slice(0,6).map(esc).join(", ")}${unlocks.length>6?" …":""}</p>`:"";
@@ -519,13 +564,23 @@ $$("#shopCard [data-mode]").forEach(c=>c.onclick=()=>{mode=c.dataset.mode;moveFr
 function tileClick(i){
   if(viewing)return;
   const c=getCity(me,curIsland);if(!c)return;
-  if(mode==="sell"){if(!c[i])return;const s=shopById[c[i]];me.coins+=Math.floor(s.p/2);c[i]=null;save();return}
-  if(mode==="move"){if(moveFrom===null){if(c[i])moveFrom=i}else{[c[i],c[moveFrom]]=[c[moveFrom],c[i]];moveFrom=null;save()}render();return}
+  const k=curIsland+":"+i;me.ground=me.ground||{};me.rot=me.rot||{};
+  if(mode==="sell"){
+    if(c[i]){const s=shopById[c[i]];me.coins+=Math.floor(s.p/2);c[i]=null;delete me.rot[k];sfx("pop");save()}
+    else if(me.ground[k]){const s=shopById["g_"+me.ground[k]];me.coins+=Math.floor((s?s.p:0)/2);delete me.ground[k];sfx("pop");save()}
+    return}
+  if(mode==="rotate"){if(!c[i]||c[i]==="road")return;me.rot[k]=((me.rot[k]??0)+1)%4;sfx("click");save();return}
+  if(mode==="move"){if(moveFrom===null){if(c[i])moveFrom=i}else{[c[i],c[moveFrom]]=[c[moveFrom],c[i]];
+      const a=curIsland+":"+moveFrom,ra=me.rot[a],rb=me.rot[k];if(rb===undefined)delete me.rot[a];else me.rot[a]=rb;if(ra===undefined)delete me.rot[k];else me.rot[k]=ra;
+      moveFrom=null;sfx("click");save()}render();return}
   if(!sel)return toast("Wähle zuerst etwas im Laden aus");
   const s=shopById[sel]; if(me.totalMin<s.u)return;
-  if(me.coins<s.p)return toast("Nicht genug Münzen – ab ans Lernen! ");
+  if(me.coins<s.p)return toast("Nicht genug Münzen – ab ans Lernen!");
+  if(s.layer==="ground"){const g=sel.slice(2);
+    if(g==="grass"){if(!me.ground[k])return;delete me.ground[k]}else{if(me.ground[k]===g)return;me.ground[k]=g}
+    me.coins-=s.p;sfx("place");save();return}
   if(c[i]){const old=shopById[c[i]];me.coins+=Math.floor(old.p/2)}
-  me.coins-=s.p;c[i]=sel;save();
+  me.coins-=s.p;c[i]=sel;delete me.rot[k];sfx("place");save();
 }
 // ---------- Figur & Kleidung ----------
 const WARDROBE=[
@@ -591,7 +646,7 @@ function drawGrid(u){drawIslandBar(u);drawBridgeBar(u);if(window.World)World.sho
 function drawShop(){
   $("#catBar").innerHTML=CATS.map(([k,n])=>`<span class="chip ${k===shopCat?"on":""}" data-cat="${k}">${n}</span>`).join("");
   $$("#catBar .chip").forEach(c=>c.onclick=()=>{shopCat=c.dataset.cat;drawShop();$("#shop").scrollLeft=0});
-  $("#shop").innerHTML=SHOP.filter(s=>s.c===shopCat).map(s=>{const lock=me.totalMin<s.u;
+  $("#shop").innerHTML=SHOP.filter(s=>s.c===shopCat&&!s.h).map(s=>{const lock=me.totalMin<s.u;
     return `<div class="item ${sel===s.id?"on":""} ${lock?"locked":""}" data-s="${s.id}"><div class="e">${window.World?`<img alt="" src="${World.thumb(s.id)}">`:""}</div>${s.n}<small>${lock?"ab "+s.u+" Min":s.p+" Münzen"}</small></div>`}).join("");
   $$("#shop .item").forEach(it=>it.onclick=()=>{if(it.classList.contains("locked"))return toast("Wird freigeschaltet, wenn du mehr lernst!");
     sel=sel===it.dataset.s?null:it.dataset.s;if(mode!=="build"){mode="build";$$("#shopCard [data-mode]").forEach(x=>x.classList.toggle("on",x.dataset.mode==="build"))}render()});
@@ -755,7 +810,7 @@ function render(){
 }
 const hm=m=>m>=60?Math.floor(m/60)+"h "+(m%60)+"m":m+"m";
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("show");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("show"),2600)}
+function toast(t){if(/gekauft|gehört jetzt dir/.test(t))sfx("coin");const e=$("#toast");e.textContent=t;e.classList.add("show");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("show"),2600)}
 renderTech();autoLogin();
 </script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
