@@ -28,12 +28,14 @@ scene.add(sun);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true; controls.enablePan = false;
-controls.minDistance = 6; controls.maxDistance = 28;
+controls.minDistance = 6; controls.maxDistance = 45;
 controls.maxPolarAngle = Math.PI * .47;
 
 const root = new THREE.Group(); scene.add(root);         // alles, was schwebt
 const cityG = new THREE.Group(); root.add(cityG);
 const gridG = new THREE.Group(); root.add(gridG);
+const baseG = new THREE.Group(); root.add(baseG);       // Insel-Körper der aktiven Insel
+const ghostG = new THREE.Group(); scene.add(ghostG);     // die anderen Inseln drumherum
 
 // ---------- Insel ----------
 function jitter(geo, amt, keepTop) {
@@ -44,23 +46,32 @@ function jitter(geo, amt, keepTop) {
   }
   geo.computeVertexNormals(); return geo;
 }
-{
-  const top = new THREE.Mesh(new THREE.CylinderGeometry(HALF * 1.32, HALF * 1.25, .5, 12), M(C.grass));
-  top.position.y = TOP - .25; top.receiveShadow = true; root.add(top);
+// Themen der Inseln: Wiese, Blüten, Strand, Schnee
+const THEMES = [
+  { top: 0x8fcf6b, deco: [C.rock, C.yellow] },
+  { top: 0xa9dc84, deco: [C.pink, C.white] },
+  { top: 0xf0d9a0, deco: [C.sky, 0xf7c59f] },
+  { top: 0xeef3fb, deco: [0xcfe3f5, C.white] },
+];
+function makeBase(g, theme = 0) {
+  const T = THEMES[theme] || THEMES[0];
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(HALF * 1.32, HALF * 1.25, .5, 12), M(T.top));
+  top.position.y = TOP - .25; top.receiveShadow = true; g.add(top);
   const lip = new THREE.Mesh(jitter(new THREE.CylinderGeometry(HALF * 1.28, HALF * 1.05, .7, 12, 1), .25), M(C.dirt));
-  lip.position.y = TOP - .8; root.add(lip);
+  lip.position.y = TOP - .8; g.add(lip);
   const under = new THREE.Mesh(jitter(new THREE.ConeGeometry(HALF * 1.05, 4.2, 10, 3), .5, 1.9), M(C.dirt2));
-  under.rotation.x = Math.PI; under.position.y = TOP - 3.2; root.add(under);
+  under.rotation.x = Math.PI; under.position.y = TOP - 3.2; g.add(under);
   for (let i = 0; i < 7; i++) { // kleine Felsen am Rand
     const a = i / 7 * Math.PI * 2 + .3, r = HALF * 1.18;
-    const rock = new THREE.Mesh(jitter(new THREE.DodecahedronGeometry(.25 + Math.random() * .2), .08), M(i % 2 ? C.rock : C.yellow));
-    rock.position.set(Math.cos(a) * r, TOP + .05, Math.sin(a) * r); rock.castShadow = true; root.add(rock);
+    const rock = new THREE.Mesh(jitter(new THREE.DodecahedronGeometry(.25 + Math.random() * .2), .08), M(T.deco[i % 2]));
+    rock.position.set(Math.cos(a) * r, TOP + .05, Math.sin(a) * r); rock.castShadow = true; g.add(rock);
   }
-  // Gitter-Felder (nur im Baumodus sichtbar)
-  for (let i = 0; i < SIZE * SIZE; i++) {
-    const t = new THREE.Mesh(new THREE.PlaneGeometry(.94, .94), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .14 }));
-    t.rotation.x = -Math.PI / 2; const [x, z] = cell(i); t.position.set(x, TOP + .012, z); t.userData.i = i; gridG.add(t);
-  }
+  return g;
+}
+// Gitter-Felder (nur im Baumodus sichtbar)
+for (let i = 0; i < SIZE * SIZE; i++) {
+  const t = new THREE.Mesh(new THREE.PlaneGeometry(.94, .94), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .14 }));
+  t.rotation.x = -Math.PI / 2; const [x, z] = cell(i); t.position.set(x, TOP + .012, z); t.userData.i = i; gridG.add(t);
 }
 function cell(i) { return [(i % SIZE) - HALF + .5, Math.floor(i / SIZE) - HALF + .5]; }
 
@@ -132,16 +143,35 @@ walker.visible = false; root.add(walker);
 let mountEl = null, isMini = false, cityKey = "", opts = {};
 const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
 
-function buildCity(city) {
-  const k = JSON.stringify(city || []);
-  if (k === cityKey) return; cityKey = k;
-  cityG.clear();
+function fillCity(g, city) {
   (city || []).forEach((id, i) => {
     if (!id || !MODELS[id]) return;
     const m = MODELS[id](); const [x, z] = cell(i);
     m.position.set(x, TOP, z); m.rotation.y = (i * 7 % 4) * 0 + (id === "road" || id === "water" ? 0 : ((i * 13) % 3 - 1) * .15);
     m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-    m.userData.i = i; cityG.add(m);
+    m.userData.i = i; g.add(m);
+  });
+  return g;
+}
+let curTheme = -1;
+function buildCity(city, theme) {
+  const k = JSON.stringify(city || []) + "|" + theme;
+  if (k === cityKey) return; cityKey = k;
+  cityG.clear(); fillCity(cityG, city);
+  if (theme !== curTheme) { curTheme = theme; baseG.clear(); makeBase(baseG, theme); }
+}
+// andere Inseln rund um die aktive verteilen
+let ghostKey = "";
+function slot(d) { const s = Math.sign(d), n = Math.abs(d); return [s * (13 + (n - 1) * 11), -1.2 * n, -3 - n * 4]; }
+function buildGhosts(list, active) {
+  const k = JSON.stringify(list) + "|" + active;
+  if (k === ghostKey) return; ghostKey = k;
+  ghostG.clear();
+  list.forEach((city, j) => {
+    if (j === active || !city) return;
+    const g = new THREE.Group(); makeBase(g, j); fillCity(g, city);
+    const [x, y, z] = slot(j - active); g.position.set(x, y, z); g.userData.phase = j * 1.7;
+    ghostG.add(g);
   });
 }
 
@@ -167,7 +197,11 @@ function show(user, o = {}) {
     if (isMini) setWalk(false);
     resetView(isMini); resize();
   }
-  buildCity(user.city);
+  const list = [user.city || []]; const ex = user.islands || {};
+  for (let j = 1; j <= 3; j++) list[j] = ex[j] || null;
+  const act = Math.min(o.island || 0, list.length - 1);
+  buildCity(list[act] || [], act);
+  ghostG.visible = !isMini; if (!isMini) buildGhosts(list, act);
   gridG.visible = !!(o.editable && o.highlight) && !walkMode;
   gridG.children.forEach(t => { t.material.opacity = t.userData.i === o.moveFrom ? .55 : .14; });
 }
@@ -209,8 +243,9 @@ function loop() {
   if (!mountEl || !mountEl.offsetParent) return;
   const dt = Math.min(clock.getDelta(), .05), t = clock.elapsedTime;
   root.position.y = Math.sin(t * .8) * .12;
+  ghostG.children.forEach(g => { g.position.y += (Math.sin(t * .7 + g.userData.phase) * .12 - (g.userData.dy || 0)); g.userData.dy = Math.sin(t * .7 + g.userData.phase) * .12; });
   clouds.forEach(c => { c.position.x += c.userData.v * dt; if (c.position.x > 18) c.position.x = -18; });
-  cityG.traverse(o => { if (o.userData.spin) o.rotation.z += dt * .4; });
+  scene.traverse(o => { if (o.userData.spin) o.rotation.z += dt * .4; });
   if (walkMode && walking) {
     const d = walkTarget.clone().sub(walker.position); d.y = 0; const dist = d.length();
     if (dist < .03) walking = false;

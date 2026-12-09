@@ -126,6 +126,7 @@
   <!-- STADT -->
   <section id="v-stadt" class="hidden">
     <div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 id="cityTitle" style="margin:0">Meine Welt</h2><button class="btn ghost hidden" id="btnBack">← Meine Welt</button></div>
+    <div class="chips" id="islandBar" style="justify-content:flex-start"></div>
     <div id="worldBox"><div class="worldTools">
       <button id="wWalk" title="Spazieren gehen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="13" cy="4" r="2"/><path d="M9 21l3-6 3 3v3M12 15l-1-5 4 2 3 1M11 10l-3 2-1 3"/></svg></button>
       <button id="wReset" title="Ansicht zurücksetzen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
@@ -323,7 +324,7 @@ let sel=null, mode="build", moveFrom=null;
 $$("#shopCard .chips .chip").forEach(c=>c.onclick=()=>{mode=c.dataset.mode;moveFrom=null;sel=null;$$("#shopCard .chips .chip").forEach(x=>x.classList.toggle("on",x===c));render()});
 function tileClick(i){
   if(viewing)return;
-  const c=me.city;
+  const c=getCity(me,curIsland);if(!c)return;
   if(mode==="sell"){if(!c[i])return;const s=shopById[c[i]];me.coins+=Math.floor(s.p/2);c[i]=null;save();return}
   if(mode==="move"){if(moveFrom===null){if(c[i])moveFrom=i}else{[c[i],c[moveFrom]]=[c[moveFrom],c[i]];moveFrom=null;save()}render();return}
   if(!sel)return toast("Wähle zuerst etwas im Laden aus");
@@ -332,15 +333,36 @@ function tileClick(i){
   if(c[i]){const old=shopById[c[i]];me.coins+=Math.floor(old.p/2)}
   me.coins-=s.p;c[i]=sel;save();
 }
-function drawGrid(u){if(window.World)World.show(u,{mount:"#worldBox",editable:!viewing,moveFrom,highlight:mode!=="build"||sel})}
+// ---------- Inseln ----------
+const ISLANDS=[{n:"Wiesen-Insel"},{n:"Blüten-Insel",lv:5,p:200},{n:"Strand-Insel",lv:10,p:500},{n:"Schnee-Insel",lv:15,p:1000}];
+let curIsland=0;
+function getCity(u,k){return k===0?u.city:(u.islands||{})[k]}
+function ownedIslands(u){return ISLANDS.map((_,k)=>k).filter(k=>getCity(u,k))}
+function allTiles(u){return ownedIslands(u).flatMap(k=>getCity(u,k))}
+function buyIsland(k){const I=ISLANDS[k];
+  if(level(me.totalMin)<I.lv)return toast(`${I.n} wird ab Level ${I.lv} freigeschaltet`);
+  if(me.coins<I.p)return toast(`Du brauchst ${I.p} Münzen für die ${I.n}`);
+  if(!confirm(`${I.n} für ${I.p} Münzen kaufen?`))return;
+  me.coins-=I.p;me.islands={...(me.islands||{}),[k]:Array(SIZE*SIZE).fill(null)};curIsland=k;save();toast(`${I.n} gehört jetzt dir!`)}
+function drawIslandBar(u){
+  const own=ownedIslands(u);if(!own.includes(curIsland))curIsland=0;
+  let h=own.map(k=>`<span class="chip ${k===curIsland?"on":""}" data-isl="${k}">${ISLANDS[k].n}</span>`).join("");
+  if(!viewing){const next=ISLANDS.findIndex((I,k)=>k>0&&!getCity(me,k));
+    if(next>0){const I=ISLANDS[next],ok=level(me.totalMin)>=I.lv;
+      h+=`<span class="chip" data-buy="${next}" style="opacity:${ok?1:.6}">+ ${I.n} · ${ok?I.p+" Münzen":"ab Lv."+I.lv}</span>`}}
+  $("#islandBar").innerHTML=h;
+  $$("#islandBar [data-isl]").forEach(c=>c.onclick=()=>{curIsland=+c.dataset.isl;moveFrom=null;render()});
+  $$("#islandBar [data-buy]").forEach(c=>c.onclick=()=>buyIsland(+c.dataset.buy));
+}
+function drawGrid(u){drawIslandBar(u);if(window.World)World.show(u,{mount:"#worldBox",editable:!viewing,moveFrom,island:curIsland,highlight:mode!=="build"||sel})}
 function drawShop(){
   $("#shop").innerHTML=SHOP.map(s=>{const lock=me.totalMin<s.u;
     return `<div class="item ${sel===s.id?"on":""} ${lock?"locked":""}" data-s="${s.id}"><div class="e">${window.World?`<img alt="" src="${World.thumb(s.id)}">`:""}</div>${s.n}<small>${lock?"ab "+s.u+" Min":s.p+" Münzen"}</small></div>`}).join("");
   $$("#shop .item").forEach(it=>it.onclick=()=>{if(it.classList.contains("locked"))return toast("Wird freigeschaltet, wenn du mehr lernst!");
     sel=sel===it.dataset.s?null:it.dataset.s;if(mode!=="build"){mode="build";$$("#shopCard .chips .chip").forEach(x=>x.classList.toggle("on",x.dataset.mode==="build"))}render()});
 }
-function visit(id){viewing=id;show("stadt");viewing=id;render()}
-$("#btnBack").onclick=()=>{viewing=null;render()};
+function visit(id){curIsland=0;viewing=id;show("stadt");viewing=id;render()}
+$("#btnBack").onclick=()=>{curIsland=0;viewing=null;render()};
 
 // ---------- Battle ----------
 function weekStart(){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getTime()}
@@ -420,7 +442,7 @@ function render(){
   const L=level(me.totalMin),lo=30*(L-1)**2,hi=30*L**2;
   $("#coinBox").innerHTML=`<b></b>${String(me.coins).padStart(3,"0")}<small>Lv.${L}</small>`;
   $("#xpLvl").textContent="Lv."+L;$("#xpTxt").textContent=(hi-me.totalMin)+" Min bis Lv."+(L+1);$("#xpFill").style.width=Math.max(8,(me.totalMin-lo)/(hi-lo)*100)+"%";
-  if(view==="lernen"&&window.World)World.show(me,{mount:"#miniBox",mini:true});
+  if(view==="lernen"&&window.World)World.show(me,{mount:"#miniBox",mini:true,island:0});
   if(view==="lernen"){const day=new Date().toDateString();const today=(me.sessions||[]).filter(s=>new Date(s.at).toDateString()===day);
     $("#todayBox").innerHTML=today.length?today.map(s=>`${new Date(s.at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})} · ${s.tech} · ${s.min} Min ${s.subject?"· "+esc(s.subject):""}`).join("<br>")+`<br><b>Summe: ${today.reduce((a,s)=>a+s.min,0)} Min</b>`:"Noch nichts gelernt heute – starte eine Session!"}
   if(view==="stadt"){const u=viewing?allUsers()[viewing]:me;
@@ -429,7 +451,7 @@ function render(){
     drawGrid(u);if(!viewing)drawShop()}
   if(view==="battle"){const us=Object.entries(allUsers()).sort((a,b)=>weekMin(b[1])-weekMin(a[1]));const max=Math.max(1,...us.map(x=>weekMin(x[1])));
     $("#weekInfo").textContent="Wer lernt diese Woche am meisten? Reset jeden Montag. Tippe auf einen Namen, um die Stadt anzusehen.";
-    $("#board").innerHTML="<tr><th>#</th><th>Name</th><th>Woche</th><th>Gesamt</th><th>Gebäude</th></tr>"+us.map(([id,u],i)=>`<tr><td>${["","",""][i]||i+1}</td><td><a href="#" data-id="${id}">${esc(u.name)}</a> <span class="muted">Lvl ${level(u.totalMin)}${u.streak>=2?" · "+u.streak+" Tage Streak":""}</span><div class="bar"><div style="width:${weekMin(u)/max*100}%"></div></div></td><td>${hm(weekMin(u))}</td><td>${hm(u.totalMin)}</td><td>${(u.city||[]).filter(Boolean).length}</td></tr>`).join("");
+    $("#board").innerHTML="<tr><th>#</th><th>Name</th><th>Woche</th><th>Gesamt</th><th>Gebäude</th></tr>"+us.map(([id,u],i)=>`<tr><td>${["","",""][i]||i+1}</td><td><a href="#" data-id="${id}">${esc(u.name)}</a> <span class="muted">Lvl ${level(u.totalMin)}${u.streak>=2?" · "+u.streak+" Tage Streak":""}</span><div class="bar"><div style="width:${weekMin(u)/max*100}%"></div></div></td><td>${hm(weekMin(u))}</td><td>${hm(u.totalMin)}</td><td>${allTiles(u).filter(Boolean).length}</td></tr>`).join("");
     drawDuels();
     $$("#board a").forEach(a=>a.onclick=e=>{e.preventDefault();visit(a.dataset.id)});
     const feed=us.flatMap(([,u])=>(u.sessions||[]).slice(0,10).map(s=>({...s,name:u.name}))).sort((a,b)=>b.at-a.at).slice(0,15);
