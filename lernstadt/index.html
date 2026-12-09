@@ -53,6 +53,16 @@
   .liveRow img{width:46px;height:46px;border-radius:50%;background:#ffffff50;flex:none}
   .liveRow .dot{width:9px;height:9px;border-radius:50%;background:#7ff0a8;box-shadow:0 0 8px #7ff0a8;display:inline-block;margin-right:6px}
   .cdot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+  .crests{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:14px 8px;text-align:center}
+  .crest{font-size:12px;font-weight:600;line-height:1.25}.crest svg{width:74px;height:89px;display:block;margin:0 auto 4px;filter:drop-shadow(0 4px 8px #3b3f7833)}
+  .crest.locked{opacity:.45}.crest.locked svg{filter:grayscale(1)}.crest small{display:block;color:var(--muted);font-weight:500}
+  .shelf{display:flex;gap:6px;overflow-x:auto;padding:4px 2px}.shelf svg{width:46px;height:55px;flex:none;filter:drop-shadow(0 3px 5px #3b3f7833)}
+  #confetti{position:fixed;inset:0;pointer-events:none;z-index:40}
+  #celebrate{position:fixed;inset:0;z-index:39;display:grid;place-items:center;background:#3b3f7855;backdrop-filter:blur(4px)}
+  #celebrate .box{background:linear-gradient(180deg,#ffffff,#f3eeff);color:var(--deep);border-radius:32px;padding:28px 24px 22px;width:min(340px,88vw);text-align:center;box-shadow:0 20px 60px #3b3f7860;animation:pop .45s cubic-bezier(.2,1.6,.4,1)}
+  #celebrate h3{font-size:30px;margin:6px 0 4px}#celebrate p{margin:6px 0;color:#6a6890}
+  #celebrate svg{width:110px;height:132px;filter:drop-shadow(0 8px 14px #3b3f7840)}
+  @keyframes pop{from{transform:scale(.6);opacity:0}}
   .timer{font-weight:300;font-size:clamp(68px,20vw,112px);line-height:1;text-align:center;font-variant-numeric:tabular-nums;margin:4px 0 6px;letter-spacing:2px;text-shadow:0 4px 30px #3b3f7830}
   .phase{text-align:center;font-weight:600;color:var(--soft);font-size:15px}
   #worldBox{position:relative;width:100%;aspect-ratio:1/1;max-height:62vh;border-radius:28px;overflow:hidden;touch-action:none}
@@ -126,6 +136,7 @@
       </div>
       <p class="muted" style="text-align:center;font-size:12px;margin-top:12px">1 Minute = 1 Münze · volle Runde +5 · ab 3 Tagen Streak +20 %</p>
     </div>
+    <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Meine Abzeichen</h2><a href="#" id="toBadges" class="muted">alle ansehen</a></div><div class="shelf" id="shelf" style="margin-top:8px"></div></div>
     <div class="card"><h2>Heute</h2><div id="todayBox" class="muted"></div></div>
   </section>
 
@@ -179,11 +190,13 @@
     <div class="card"><h2>Meine Kurse</h2><div id="courseStats"></div>
       <button class="btn ghost" id="btnAddCourse2" style="margin-top:10px">+ Kurs hinzufügen</button></div>
     <div class="card"><h2>Gästebuch</h2><div id="guestbook" class="muted"></div></div>
-    <div class="card"><h2>Abzeichen</h2><div id="badges" class="chips"></div></div>
+    <div class="card" id="badgeCard"><h2>Abzeichen</h2><div id="badges" class="crests"></div></div>
     <div class="card"><button class="btn ghost" id="btnLogout">Abmelden</button> <p class="muted" id="syncInfo"></p></div>
   </section>
 </main>
 <div class="toast" id="toast"></div>
+<canvas id="confetti" class="hidden"></canvas>
+<div id="celebrate" class="hidden"><div class="box" id="celebrateBox"></div></div>
 
 <!-- Firebase (für Sync zwischen Geräten). Konfiguration unten eintragen. -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -297,7 +310,7 @@ $("#btnLogin").onclick=async()=>{
 };
 async function autoLogin(){const s=JSON.parse(localStorage.getItem("ls_session")||"null");if(!s)return;
   try{const u=await loadUser(key(s.group,s.name));if(u&&u.pinHash===s.ph){me=u;start()}}catch(e){}}
-function start(){$("#v-login").classList.add("hidden");$("#nav").classList.remove("hidden");listenGroup();listenDuels();listenVisits();show("lernen");restoreTimer()}
+function start(){if(!me.badges){me.badges=earnedBadges(me).map(b=>b.id);save()}$("#v-login").classList.add("hidden");$("#nav").classList.remove("hidden");listenGroup();listenDuels();listenVisits();show("lernen");restoreTimer()}
 $("#btnLogout").onclick=()=>{localStorage.removeItem("ls_session");location.reload()};
 
 // ---------- Navigation ----------
@@ -399,13 +412,106 @@ function finish(){
   const day=new Date().toISOString().slice(0,10), yest=new Date(Date.now()-864e5).toISOString().slice(0,10);
   if(me.lastDay!==day){me.streak=me.lastDay===yest?(me.streak||0)+1:1;me.lastDay=day}
   let coins=Math.round(mins*(t.bonus||1))+T.rounds*5; if(me.streak>=3)coins=Math.round(coins*1.2);
-  me.coins+=coins;me.totalMin+=mins;
+  const minBefore=me.totalMin;me.coins+=coins;me.totalMin+=mins;me.sessionCount=(me.sessionCount||(me.sessions||[]).length)+1;
   me.live=null;me.sessions=[{at:Date.now(),min:mins,tech:t.n,cid:T.cid||"",course:T.course||"",subject:T.subject||"",coins},...(me.sessions||[])].slice(0,300);
   T=null;persistT();step();document.title="Huss";save();
   toast(`Gespeichert: ${mins} Min · +${coins} Münzen`+(me.streak>=3?" (Streak-Bonus!)":""));
+  afterProgress(minBefore);
 }
 function beep(){try{const a=new AudioContext(),o=a.createOscillator();o.connect(a.destination);o.frequency.value=660;o.start();o.stop(a.currentTime+.4)}catch(e){}
   if(navigator.vibrate)navigator.vibrate(300)}
+
+// ---------- Abzeichen (Wappen) ----------
+const TIERS={bronze:["#f0b27a","#b5743f"],silver:["#eef2f7","#9aa7b5"],gold:["#ffe27a","#d49a1a"],diamond:["#b8ecff","#5f9cff"],rainbow:null};
+const ICONS={
+  clock:'<circle cx="50" cy="56" r="20" fill="none" stroke="#fff" stroke-width="6"/><path d="M50 44v13l9 6" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none"/>',
+  flame:'<path d="M50 32c4 10 16 14 16 28a16 16 0 0 1-32 0c0-8 5-12 8-16 1 6 4 8 6 8-2-8 0-14 2-20z" fill="#fff"/>',
+  swords:'<path d="M34 36l30 30M66 36L36 66" stroke="#fff" stroke-width="6" stroke-linecap="round"/><path d="M30 62l8 8M70 62l-8 8" stroke="#fff" stroke-width="6" stroke-linecap="round"/>',
+  island:'<ellipse cx="50" cy="64" rx="22" ry="7" fill="#fff"/><path d="M42 64l8-26 8 26z" fill="#fff"/><path d="M36 60q-4-8 4-12M64 60q4-8-4-12" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/>',
+  book:'<path d="M28 40q11-6 22 0v30q-11-6-22 0zM72 40q-11-6-22 0v30q11-6 22 0z" fill="#fff"/>',
+  star:'<path d="M50 32l6 13 14 2-10 10 2 14-12-7-12 7 2-14-10-10 14-2z" fill="#fff"/>',
+};
+const BADGES=[
+ {id:"t1",n:"Erste Stunde",i:"clock",t:"bronze",r:"1h",ok:u=>u.totalMin>=60,need:"1 Std lernen"},
+ {id:"t5",n:"Fleißig",i:"clock",t:"bronze",r:"5h",ok:u=>u.totalMin>=300,need:"5 Std lernen"},
+ {id:"t10",n:"Ausdauer",i:"clock",t:"silver",r:"10h",ok:u=>u.totalMin>=600,need:"10 Std lernen"},
+ {id:"t25",n:"Lernprofi",i:"clock",t:"silver",r:"25h",ok:u=>u.totalMin>=1500,need:"25 Std lernen"},
+ {id:"t50",n:"Meister",i:"clock",t:"gold",r:"50h",ok:u=>u.totalMin>=3000,need:"50 Std lernen"},
+ {id:"t100",n:"Legende",i:"clock",t:"diamond",r:"100h",ok:u=>u.totalMin>=6000,need:"100 Std lernen"},
+ {id:"s3",n:"Funke",i:"flame",t:"bronze",r:"3",ok:u=>(u.streak||0)>=3,need:"3 Tage am Stück"},
+ {id:"s7",n:"Wochenflamme",i:"flame",t:"silver",r:"7",ok:u=>(u.streak||0)>=7,need:"7 Tage am Stück"},
+ {id:"s14",n:"Feuerwerk",i:"flame",t:"gold",r:"14",ok:u=>(u.streak||0)>=14,need:"14 Tage am Stück"},
+ {id:"s30",n:"Unaufhaltsam",i:"flame",t:"diamond",r:"30",ok:u=>(u.streak||0)>=30,need:"30 Tage am Stück"},
+ {id:"d1",n:"Erster Sieg",i:"swords",t:"bronze",r:"1",ok:u=>(u.duelWins||0)>=1,need:"1 Duell gewinnen"},
+ {id:"d5",n:"Duellant",i:"swords",t:"silver",r:"5",ok:u=>(u.duelWins||0)>=5,need:"5 Duelle gewinnen"},
+ {id:"d10",n:"Champion",i:"swords",t:"gold",r:"10",ok:u=>(u.duelWins||0)>=10,need:"10 Duelle gewinnen"},
+ {id:"n10",n:"Dranbleiber",i:"book",t:"bronze",r:"10",ok:u=>(u.sessionCount||0)>=10,need:"10 Sessions"},
+ {id:"n50",n:"Bücherwurm",i:"book",t:"silver",r:"50",ok:u=>(u.sessionCount||0)>=50,need:"50 Sessions"},
+ {id:"n100",n:"Gelehrte:r",i:"book",t:"gold",r:"100",ok:u=>(u.sessionCount||0)>=100,need:"100 Sessions"},
+ {id:"i2",n:"Entdecker:in",i:"island",t:"silver",r:"2",ok:u=>Object.keys(u.islands||{}).length>=1,need:"2. Insel kaufen"},
+ {id:"i4",n:"Inselreich",i:"island",t:"gold",r:"4",ok:u=>Object.keys(u.islands||{}).length>=3,need:"alle 4 Inseln"},
+ {id:"l10",n:"Level 10",i:"star",t:"gold",r:"10",ok:u=>level(u.totalMin)>=10,need:"Level 10 erreichen"},
+ {id:"l20",n:"Level 20",i:"star",t:"rainbow",r:"20",ok:u=>level(u.totalMin)>=20,need:"Level 20 erreichen"},
+];
+let crestN=0;
+function crest(b){
+  const id="cg"+(crestN++),T=TIERS[b.t];
+  const fill=T?`<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${T[0]}"/><stop offset="1" stop-color="${T[1]}"/></linearGradient>`
+    :`<linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8a8a"/><stop offset=".25" stop-color="#ffd36b"/><stop offset=".5" stop-color="#8fe0b0"/><stop offset=".75" stop-color="#8fc8ff"/><stop offset="1" stop-color="#c9a7ff"/></linearGradient>`;
+  const edge=T?T[1]:"#8a7ad8";
+  return `<svg viewBox="0 0 100 120" xmlns="http://www.w3.org/2000/svg"><defs>${fill}</defs>
+    <path d="M50 4L92 17V56C92 86 73 104 50 114 27 104 8 86 8 56V17Z" fill="url(#${id})" stroke="${edge}" stroke-width="4"/>
+    <path d="M50 13L83 23V56C83 80 68 95 50 103 32 95 17 80 17 56V23Z" fill="none" stroke="#ffffff80" stroke-width="2"/>
+    <path d="M30 14l6-8 6 8 8-10 8 10 6-8 6 8" fill="${T?T[0]:"#ffd36b"}" stroke="${edge}" stroke-width="2.5" stroke-linejoin="round"/>
+    <g opacity=".95">${ICONS[b.i]}</g>
+    <path d="M14 88h72l-6 9 6 9H14l6-9z" fill="#4f74c9" stroke="#3b4f9a" stroke-width="2"/>
+    <text x="50" y="101" text-anchor="middle" font-family="Quicksand,system-ui,sans-serif" font-weight="700" font-size="13" fill="#fff">${b.r}</text></svg>`;
+}
+function earnedBadges(u){return BADGES.filter(b=>b.ok(u))}
+function checkBadges(){ // neue Abzeichen merken und zurückgeben
+  const have=new Set(me.badges||[]),fresh=earnedBadges(me).filter(b=>!have.has(b.id));
+  if(fresh.length)me.badges=[...have,...fresh.map(b=>b.id)];
+  return fresh;
+}
+function drawBadges(){
+  const have=new Set(earnedBadges(me).map(b=>b.id));
+  $("#badges").innerHTML=BADGES.map(b=>`<div class="crest ${have.has(b.id)?"":"locked"}">${crest(b)}${esc(b.n)}<small>${have.has(b.id)?"verdient":esc(b.need)}</small></div>`).join("");
+}
+function drawShelf(){
+  const got=earnedBadges(me),order=me.badges||[];
+  got.sort((a,b)=>order.indexOf(b.id)-order.indexOf(a.id));
+  $("#shelf").innerHTML=got.map(b=>`<span title="${esc(b.n)}">${crest(b)}</span>`).join("")||'<p class="muted" style="margin:0">Noch keine Abzeichen – lerne deine erste Stunde!</p>';
+}
+$("#toBadges").onclick=e=>{e.preventDefault();show("profil");setTimeout(()=>$("#badgeCard").scrollIntoView({behavior:"smooth"}),50)};
+
+// ---------- Konfetti & Glückwunsch ----------
+function confetti(){
+  const cv=$("#confetti"),ctx=cv.getContext("2d");cv.classList.remove("hidden");
+  const W=cv.width=innerWidth*devicePixelRatio,H=cv.height=innerHeight*devicePixelRatio,S=devicePixelRatio;
+  const cols=["#ff8a8a","#ffd36b","#8fe0b0","#8fc8ff","#c9a7ff","#ffb3d9","#ffffff"];
+  const P=Array.from({length:180},()=>({x:Math.random()*W,y:-Math.random()*H*.6,w:(6+Math.random()*7)*S,h:(9+Math.random()*9)*S,
+    vx:(Math.random()-.5)*3*S,vy:(2+Math.random()*3.5)*S,r:Math.random()*6,vr:(Math.random()-.5)*.25,c:cols[Math.floor(Math.random()*cols.length)],round:Math.random()<.3}));
+  const t0=performance.now();
+  (function f(now){const el=now-t0;ctx.clearRect(0,0,W,H);
+    P.forEach(p=>{p.x+=p.vx+Math.sin((now/400)+p.r)*S*.6;p.y+=p.vy;p.r+=p.vr;
+      ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.r);ctx.fillStyle=p.c;ctx.globalAlpha=Math.min(1,(4200-el)/800);
+      if(p.round){ctx.beginPath();ctx.arc(0,0,p.w/2,0,7);ctx.fill()}else ctx.fillRect(-p.w/2,-p.h/2,p.w,Math.abs(Math.cos(p.r))*p.h+2);ctx.restore()});
+    if(el<4200)requestAnimationFrame(f);else cv.classList.add("hidden")})(t0);
+}
+function celebrate({lvl,badges=[],unlocks=[]}){
+  confetti();beep();
+  const main=lvl?`<p style="font-weight:700;letter-spacing:1px;margin:0">LEVEL UP!</p><h3>Level ${lvl}</h3>`:`<p style="font-weight:700;letter-spacing:1px;margin:0">NEUES ABZEICHEN</p>`;
+  const bh=badges.map(b=>`<div style="display:inline-block;margin:6px">${crest(b)}<div style="font-weight:700">${esc(b.n)}</div></div>`).join("");
+  const uh=unlocks.length?`<p>Neu im Laden: ${unlocks.slice(0,6).map(esc).join(", ")}${unlocks.length>6?" …":""}</p>`:"";
+  $("#celebrateBox").innerHTML=main+bh+uh+`<button class="btn" id="celebrateOk" style="margin-top:12px">Juhu!</button>`;
+  $("#celebrate").classList.remove("hidden");
+  $("#celebrateOk").onclick=()=>$("#celebrate").classList.add("hidden");
+}
+function afterProgress(minBefore){ // nach Lernen / Duell / Kauf: Level & Abzeichen prüfen
+  const L0=level(minBefore),L1=level(me.totalMin),fresh=checkBadges();
+  const unlocks=SHOP.filter(s=>s.u>minBefore&&s.u<=me.totalMin).map(s=>s.n).concat(ISLANDS.filter(I=>I.lv&&I.lv>L0&&I.lv<=L1).map(I=>I.n));
+  if(L1>L0||fresh.length){save();setTimeout(()=>celebrate({lvl:L1>L0?L1:0,badges:fresh,unlocks:L1>L0||unlocks.length?unlocks:[]}),400)}
+}
 
 // ---------- Stadt ----------
 let sel=null, mode="build", moveFrom=null;
@@ -459,7 +565,7 @@ function buyIsland(k){const I=ISLANDS[k];
   if(level(me.totalMin)<I.lv)return toast(`${I.n} wird ab Level ${I.lv} freigeschaltet`);
   if(me.coins<I.p)return toast(`Du brauchst ${I.p} Münzen für die ${I.n}`);
   if(!confirm(`${I.n} für ${I.p} Münzen kaufen?`))return;
-  me.coins-=I.p;me.islands={...(me.islands||{}),[k]:Array(SIZE*SIZE).fill(null)};curIsland=k;save();toast(`${I.n} gehört jetzt dir!`)}
+  me.coins-=I.p;me.islands={...(me.islands||{}),[k]:Array(SIZE*SIZE).fill(null)};curIsland=k;save();toast(`${I.n} gehört jetzt dir!`);afterProgress(me.totalMin)}
 function drawIslandBar(u){
   const own=ownedIslands(u);if(!own.includes(curIsland))curIsland=0;
   let h=own.map(k=>`<span class="chip ${k===curIsland?"on":""}" data-isl="${k}">${ISLANDS[k].n}</span>`).join("");
@@ -578,7 +684,7 @@ function settle(){
       const mine=side==="a"?am:bm,theirs=side==="a"?bm:am;
       gain=mine>theirs?d.stake*2:mine===theirs?d.stake:0;
       toast(mine>theirs?`Duell gegen ${esc(side==="a"?d.bName:d.aName)} gewonnen! +${d.stake*2} Münzen`:mine===theirs?"Duell unentschieden":"Duell verloren – nächstes Mal!");
-      if(mine>theirs)me.duelWins=(me.duelWins||0)+1}
+      if(mine>theirs){me.duelWins=(me.duelWins||0)+1;setTimeout(()=>afterProgress(me.totalMin),1500)}}
     if(gain===null)return;
     me.coins+=gain;d[side+"Paid"]=true;changed=true;putDuel(d);
   });
@@ -628,7 +734,7 @@ function render(){
   $("#coinBox").innerHTML=`<b></b>${String(me.coins).padStart(3,"0")}<small>Lv.${L}</small>`;
   $("#xpLvl").textContent="Lv."+L;$("#xpTxt").textContent=(hi-me.totalMin)+" Min bis Lv."+(L+1);$("#xpFill").style.width=Math.max(8,(me.totalMin-lo)/(hi-lo)*100)+"%";
   if(view==="lernen"&&window.World)World.show(me,{mount:"#miniBox",mini:true,island:0});
-  if(view==="lernen"){drawLive();drawCourses();const day=new Date().toDateString();const today=(me.sessions||[]).filter(s=>new Date(s.at).toDateString()===day);
+  if(view==="lernen"){drawLive();drawCourses();drawShelf();const day=new Date().toDateString();const today=(me.sessions||[]).filter(s=>new Date(s.at).toDateString()===day);
     $("#todayBox").innerHTML=today.length?today.map(s=>`${new Date(s.at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})} · ${[s.course,s.subject].filter(Boolean).map(esc).join(" – ")||"Lernen"} · ${s.min} Min · ${s.tech}`).join("<br>")+`<br><b>Summe: ${today.reduce((a,s)=>a+s.min,0)} Min</b>`:"Noch nichts gelernt heute – starte eine Session!"}
   if(view==="stadt"){const u=viewing?allUsers()[viewing]:me;
     $("#cityTitle").textContent=u.worldName||(viewing?`Welt von ${u.name}`:"Meine Welt");$("#btnRename").classList.toggle("hidden",!!viewing);
@@ -644,8 +750,7 @@ function render(){
   if(view==="profil"){drawWardrobe();drawCourseStats();drawGuestbook();$("#pName").textContent=""+me.name+" · Gruppe „"+me.group+"“";
     const techs={};(me.sessions||[]).forEach(s=>techs[s.tech]=(techs[s.tech]||0)+s.min);
     $("#pStats").innerHTML=`Level <b>${level(me.totalMin)}</b> · Gesamt <b>${hm(me.totalMin)}</b> · Diese Woche <b>${hm(weekMin(me))}</b> · Streak <b>${me.streak||0} </b><br><br>`+Object.entries(techs).map(([k,v])=>`${k}: ${hm(v)}`).join("<br>");
-    const B=[[60,"Erste Stunde"],[300,"5 Stunden"],[600,"10 Stunden"],[1500,"25 Stunden"],[3000,"50 Stunden"]];
-    $("#badges").innerHTML=B.map(([m,n])=>`<span class="chip ${me.totalMin>=m?"on":""}">${me.totalMin>=m?n:""+n}</span>`).join("")+(me.duelWins?`<span class="chip on">${me.duelWins} Duell-Sieg${me.duelWins>1?"e":""}</span>`:"")+(me.streak>=7?'<span class="chip on">7-Tage-Streak</span>':"");
+    drawBadges();
     $("#syncInfo").textContent=db?"Online-Sync aktiv.":"Offline-Modus (nur dieses Gerät)."}
 }
 const hm=m=>m>=60?Math.floor(m/60)+"h "+(m%60)+"m":m+"m";
