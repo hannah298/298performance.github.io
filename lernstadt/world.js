@@ -436,7 +436,7 @@ function show(user, o = {}) {
     shiftBy = null; endLocal = null;
     if (goalIsland !== null) { if (goalIsland === act) goalIsland = null; else { const g = goalIsland; setTimeout(() => walkToIsland(g), 300); } }
   }
-  dress(walker, o.myAvatar, "w"); dress(resident, user.avatar, "r");
+  dress(walker, o.myAvatar, "w"); dress(resident, user.avatar, "r"); setPet(o.pet);
   resident.visible = !isMini && !(walkMode && o.editable);
   ghostG.visible = !isMini; if (!isMini) buildGhosts(list, act, user);
   gridG.visible = !!(o.editable && o.highlight) && !walkMode;
@@ -662,7 +662,7 @@ function loop() {
   scene.traverse(o => { if (o.userData.spin) o.rotation.z += dt * .4; if (o.userData.float) o.position.y = .08 + Math.sin(t * 1.3 + o.parent.id) * .08; });
   if (resident.userData.body) resident.userData.body.position.y = .22 + Math.abs(Math.sin(t * 2)) * .02;
   guestG.visible = !isMini; if (!isMini) moveGuests(dt, t);
-  animateLife(dt, t); animateFx(dt, t);
+  animateLife(dt, t); animateFx(dt, t); animatePet(dt, t);
   fallTex.offset.y -= dt * .9;
   if (rain.visible) { const p = rainGeo.attributes.position.array; for (let i = 0; i < RAIN_N; i++) { const o = i * 6; p[o + 1] -= dt * 14; p[o + 4] -= dt * 14; if (p[o + 4] < -6) { p[o + 1] += 16; p[o + 4] += 16; } } rainGeo.attributes.position.needsUpdate = true; }
   if (snow.visible) { const p = snowGeo.attributes.position.array; for (let i = 0; i < SNOW_N; i++) { p[i * 3 + 1] -= dt * .9; p[i * 3] += Math.sin(t + i) * dt * .2; if (p[i * 3 + 1] < -6) p[i * 3 + 1] += 16; } snowGeo.attributes.position.needsUpdate = true; }
@@ -728,6 +728,85 @@ function avatarThumb(av) {
   return tR.domElement.toDataURL();
 }
 
+// ---------- Saison-Sachen ----------
+Object.assign(MODELS, {
+  xmastree: () => { const g = grp(cyl(.06, .08, .14, C.wood, 6), roof(.36, .4, 0x2f8a4a, .34, 8), roof(.28, .34, 0x37a058, .58, 8), roof(.19, .28, 0x45b868, .8, 8));
+    const star = new THREE.Mesh(new THREE.OctahedronGeometry(.07), new THREE.MeshStandardMaterial({ color: 0xffe27a, emissive: 0xffc94a, emissiveIntensity: .8 })); star.position.y = 1.0; star.userData.glow = 1; g.add(star);
+    [[.2, .36, .12, C.red], [-.18, .4, .1, C.blue], [.1, .62, -.12, C.yellow], [-.12, .66, .1, C.pink], [.05, .85, .1, C.red], [.24, .38, -.1, C.yellow]].forEach(([x, y, z, c]) => g.add(ball(.035, c, x, y, z)));
+    g.add(at(box(.14, .1, .14, C.red, 0), .22, .05, .22), at(box(.12, .12, .12, C.blue, 0), -.2, .06, .2)); return g; },
+  xlights: () => { const g = new THREE.Group(); [-.4, .4].forEach(x => g.add(at(cyl(.025, .03, .5, C.wood, 6, .25), x, 0, 0)));
+    for (let k = 0; k <= 8; k++) { const x = -.4 + k * .1, y = .46 - Math.sin(k / 8 * Math.PI) * .12; const c = [C.red, C.yellow, C.blue, C.mint][k % 4];
+      const b = new THREE.Mesh(new THREE.IcosahedronGeometry(.03, 0), new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: .6 })); b.position.set(x, y, 0); b.userData.glow = 1; g.add(b); } return g; },
+  gifts: () => grp(at(box(.26, .2, .26, C.red, .1), -.1, 0, 0), at(box(.04, .21, .27, C.yellow, .105), -.1, 0, 0), at(box(.18, .16, .18, C.blue, .08), .17, 0, .1), at(box(.19, .05, .04, C.white, .14), .17, .025, .1), at(box(.14, .3, .14, C.mint, .15), .05, 0, -.18)),
+  ginger: () => { const g = grp(box(.62, .42, .55, 0xc8814a, .21), at(roof(.52, .32, 0xffffff, .58, 4), 0, 0, 0), box(.14, .22, .02, 0x8a4f28, .11)); g.children[1].rotation.y = Math.PI / 4;
+    g.children[2].position.z = .28; [[-.2, .3], [.2, .3]].forEach(([x, y]) => g.add(at(box(.1, .1, .02, C.win, 0), x, y, .28))); [C.red, C.mint, C.pink, C.yellow].forEach((c, k) => g.add(ball(.03, c, -.24 + k * .16, .44, .28))); return g; },
+  jacko: () => { const g = new THREE.Group(); const p = new THREE.Mesh(new THREE.IcosahedronGeometry(.22, 1), new THREE.MeshStandardMaterial({ color: 0xf08a24, emissive: 0xff8a20, emissiveIntensity: .3, flatShading: true }));
+    p.scale.y = .8; p.position.y = .18; p.userData.glow = 1; g.add(p, at(cyl(.02, .03, .08, C.leaf, 5, 0), 0, .36, 0)); [[-.07, .22], [.07, .22]].forEach(([x, y]) => g.add(at(roof(.035, .05, 0x2a1a0a, 0, 3), x, y, .19))); g.add(at(box(.12, .03, .02, 0x2a1a0a, 0), 0, .13, .2)); return g; },
+  ghost: () => { const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.SphereGeometry(.18, 10, 8, 0, Math.PI * 2, 0, Math.PI * .65), new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: .85 }));
+    b.scale.y = 1.4; const inner = grp(b, ball(.025, 0x333344, -.06, .1, .15), ball(.025, 0x333344, .06, .1, .15)); inner.position.y = .3; inner.userData.float = 1; g.add(inner); return g; },
+  eggs: () => { const g = new THREE.Group(); g.add(at(cyl(.28, .22, .08, 0xd7b07a, 10, 0), 0, 0, 0)); [[C.pink, -.1, 0], [C.mint, .1, .04], [C.yellow, 0, -.1], [C.purple, .02, .12], [C.blue, -.12, -.1]].forEach(([c, x, z]) => { const e = ball(.07, c, x, .13, z, 1); e.scale.y = 1.3; g.add(e); }); return g; },
+  bunny: () => { const g = grp(ball(.16, 0xf4f0ea, 0, .16, 0, 1), ball(.11, 0xf4f0ea, 0, .36, .06, 1), ball(.05, 0xffffff, 0, .12, -.16));
+    [-.05, .05].forEach(x => { const e = box(.05, .2, .03, 0xf4f0ea, 0); e.position.set(x, .52, .04); e.rotation.z = x * 2; g.add(e, at(box(.025, .14, .01, 0xf6a6c1, 0), x, .52, .06)); g.children[g.children.length - 1].rotation.z = x * 2; });
+    g.add(ball(.018, 0x333344, -.04, .38, .16), ball(.018, 0x333344, .04, .38, .16), ball(.018, C.pink, 0, .35, .17)); return g; },
+  beachchair: () => { const g = new THREE.Group(); const s = box(.32, .03, .55, 0xffffff, 0); s.position.set(0, .16, .05); s.rotation.x = -.15; const b = box(.32, .4, .03, 0xffffff, 0); b.position.set(0, .32, -.25); b.rotation.x = -.5;
+    [[-.14], [.14]].forEach(([x]) => { g.add(at(cyl(.015, .015, .32, C.wood, 4, .16), x, 0, .25), at(cyl(.015, .015, .32, C.wood, 4, .16), x, 0, -.2)); });
+    [0, 1, 2].forEach(k => { const st = box(.33, .031, .1, k % 2 ? C.blue : 0xffffff, 0); st.position.set(0, .165, -.1 + k * .17); st.rotation.x = -.15; g.add(st); }); g.add(s, b); return g; },
+  trophy: (rank = 1) => { const col = [0, 0xffd34a, 0xd6dde6, 0xe0a060][rank] || 0xffd34a; const m = new THREE.MeshStandardMaterial({ color: col, metalness: .6, roughness: .3 });
+    const g = grp(box(.3, .12, .3, 0x6b5a8a, .06), box(.2, .08, .2, 0x7d6aa0, .16)); const cup = new THREE.Mesh(new THREE.CylinderGeometry(.13, .06, .2, 12, 1, true), m); cup.position.y = .42;
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(.025, .05, .14, 8), m); stem.position.y = .27; g.add(cup, stem); [-1, 1].forEach(s => { const h = new THREE.Mesh(new THREE.TorusGeometry(.05, .015, 6, 10), m); h.position.set(s * .14, .43, 0); g.add(h); }); return g; },
+  trophy1: () => MODELS.trophy(1), trophy2: () => MODELS.trophy(2), trophy3: () => MODELS.trophy(3),
+});
+
+// ---------- Haustier ----------
+const PETS = { cat: 0xf2a65a, dog: 0xc89a6a, bunny: 0xf4f0ea, fox: 0xf07a3a, panda: 0xffffff, axolotl: 0xf6a6c1 };
+function makePet(p = {}) {
+  const type = PETS[p.type] ? p.type : "cat", col = PETS[type], g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
+  const dark = 0x333344, body = ball(.1, col, 0, .1, 0, 1); body.scale.set(.85, .8, 1.15);
+  const head = ball(.085, col, 0, .21, .1, 1); inner.add(body, head);
+  const ear = (x, h, c = col, r = .035) => { const e = roof(r, h, c, 0, 4); e.position.set(x, .3, .09); return e; };
+  if (type === "cat") inner.add(ear(-.045, .06), ear(.045, .06));
+  if (type === "fox") { inner.add(ear(-.05, .08), ear(.05, .08)); inner.add(ball(.04, 0xffffff, 0, .18, .17)); }
+  if (type === "dog") [-1, 1].forEach(s => { const e = box(.04, .09, .03, 0x8a5a3a, 0); e.position.set(s * .08, .2, .1); e.rotation.z = s * .3; inner.add(e); });
+  if (type === "bunny") [-1, 1].forEach(s => { const e = box(.035, .14, .025, col, 0); e.position.set(s * .03, .34, .08); e.rotation.z = s * .15; inner.add(e); });
+  if (type === "panda") { [-1, 1].forEach(s => { inner.add(ball(.03, dark, s * .06, .29, .08), ball(.025, dark, s * .035, .22, .17)); }); }
+  if (type === "axolotl") [-1, 1].forEach(s => [0, 1, 2].forEach(k => { const f = box(.015, .07, .015, 0xe06a96, 0); f.position.set(s * .09, .21 + (k - 1) * .035, .08); f.rotation.z = s * (1 + (k - 1) * .4); inner.add(f); }));
+  inner.add(ball(.015, dark, -.03, .23, .175), ball(.015, dark, .03, .23, .175), ball(.014, C.pink, 0, .2, .185));
+  const tail = type === "bunny" ? ball(.04, 0xffffff, 0, .12, -.12) : type === "fox" ? at(ball(.06, col, 0, 0, 0, 1), 0, .15, -.15) : box(.03, .03, .16, col, 0);
+  if (type !== "bunny" && type !== "fox") { tail.position.set(0, .16, -.15); tail.rotation.x = .6; } inner.add(tail); g.userData.tail = tail;
+  const st = Math.min(2, p.stage || 0); g.scale.setScalar([.75, 1, 1.25][st]);
+  if (p.sad) { const tear = ball(.018, 0x7fc8ff, .05, .2, .17); inner.add(tear); g.userData.tear = tear; head.position.y -= .02; }
+  else if (st >= 2) inner.add(at(roof(.04, .05, C.yellow, 0, 5), 0, .32, .08)); // kleines Krönchen für ausgewachsene
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  g.userData.inner = inner; return g;
+}
+const petHolder = new THREE.Group(); root.add(petHolder);
+let petKey = "";
+function setPet(p) {
+  const k = JSON.stringify(p || null); if (k === petKey) return; petKey = k; petHolder.clear();
+  if (!p || !p.type) return; const m = makePet(p); petHolder.add(m); petHolder.userData.pet = m; petHolder.userData.sad = !!p.sad;
+  petHolder.position.set(resident.position.x - .35, TOP, resident.position.z - .1);
+}
+function animatePet(dt, t) {
+  const m = petHolder.userData.pet; if (!m) return; petHolder.visible = !isMini || true;
+  const lead = walkMode && opts.editable ? walker : resident;
+  const back = new THREE.Vector3(-.3, 0, -.25).applyAxisAngle(new THREE.Vector3(0, 1, 0), lead.rotation.y);
+  const tx = lead.position.x + back.x, tz = lead.position.z + back.z;
+  const dx = tx - petHolder.position.x, dz = tz - petHolder.position.z, d = Math.hypot(dx, dz), sad = petHolder.userData.sad;
+  if (d > .06) { const sp = (sad ? 1 : 1.7) * Math.min(1, d); petHolder.position.x += dx / d * dt * sp * 1.4; petHolder.position.z += dz / d * dt * sp * 1.4; petHolder.rotation.y = Math.atan2(dx, dz);
+    m.userData.inner.position.y = sad ? 0 : Math.abs(Math.sin(t * 11)) * .06; }
+  else m.userData.inner.position.y = sad ? 0 : Math.max(0, Math.sin(t * 3)) * .03;
+  if (m.userData.tail) m.userData.tail.rotation.y = Math.sin(t * (sad ? 1.5 : 6)) * (sad ? .15 : .5);
+  if (m.userData.tear) m.userData.tear.position.y = .2 - ((t * .15) % .12);
+  if (petHolder.parent !== root) root.add(petHolder);
+}
+function petThumb(p) {
+  if (!tR) { tR = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); tR.setSize(160, 160); }
+  const s = new THREE.Scene(); s.add(new THREE.HemisphereLight(0xffffff, 0xb8a6e0, 1.8)); const l = new THREE.DirectionalLight(0xfff4e0, 2); l.position.set(3, 5, 4); s.add(l);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(.3, .26, .06, 12), M(C.grass)); base.position.y = -.03; s.add(base);
+  const a = makePet({ ...p, stage: 1 }); a.rotation.y = .5; s.add(a);
+  const cam = new THREE.PerspectiveCamera(30, 1, .1, 50); cam.position.set(.45, .5, 1.1); cam.lookAt(0, .16, 0); tR.render(s, cam); return tR.domElement.toDataURL();
+}
+
 // ---------- Gäste (andere Spieler, die gerade da sind) ----------
 const guestG = new THREE.Group(); root.add(guestG);
 const guests = {};
@@ -752,5 +831,5 @@ function moveGuests(dt, t) {
 }
 function walkerPos() { return { x: +walker.position.x.toFixed(2), z: +walker.position.z.toFixed(2), walking: walkMode }; }
 
-window.World = { show, setWalk, thumb, avatarThumb, setGuests, walkerPos, walkToIsland, isWalking: () => walkMode, env: () => ({ ...env }) };
+window.World = { show, petThumb, setWalk, thumb, avatarThumb, setGuests, walkerPos, walkToIsland, isWalking: () => walkMode, env: () => ({ ...env }) };
 if (window.render) window.render();

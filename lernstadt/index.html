@@ -95,6 +95,23 @@
   #v-login{margin-top:20px}
   #v-login h2{font-size:24px}
   ::selection{background:#ffffff60}
+  .goals{display:flex;justify-content:space-around;gap:10px;text-align:center}
+  .goals svg{width:104px;height:104px}
+  .goals .lbl{font-size:13px;font-weight:600;margin-top:2px}
+  .heat{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,1fr);gap:3px;overflow-x:auto;padding-bottom:4px}
+  .heat i{width:13px;height:13px;border-radius:3px;background:#ffffff30;display:block}
+  .heat i.today{outline:2px solid #fff}
+  .react{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+  .react .btn{padding:8px 14px;font-size:13px}
+  .petbox{display:flex;align-items:center;gap:14px}
+  .petbox img{width:110px;height:110px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#ffffffd0,#ffffff50)}
+  .petpick{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .petpick img{width:64px;height:64px;border-radius:50%;background:#ffffff40;cursor:pointer}
+  .trophies{display:flex;gap:10px;flex-wrap:wrap}
+  .trophies div{text-align:center;font-size:12px}
+  .trophies img{width:56px;height:56px}
+  .meter{height:8px;border-radius:6px;background:#ffffff30;overflow:hidden;margin-top:4px}
+  .meter div{height:100%;background:#fff}
 </style>
 </head>
 <body>
@@ -125,6 +142,7 @@
       <div class="timer" id="timer">25:00</div>
       <div class="chips" id="courseChips"></div>
       <div class="chips" id="techChips"></div>
+      <div class="chips"><span class="chip" id="focusChip" title="App offen lassen: mehr Münzen, Verlassen kostet Münzen">Fokus-Modus</span></div>
       <div id="customBox" class="row hidden" style="max-width:360px;margin:0 auto">
         <label style="flex:1">Lernen (Min)<input type="number" id="cWork" value="40" min="1" max="180"></label>
         <label style="flex:1">Pause (Min)<input type="number" id="cBreak" value="8" min="1" max="60"></label>
@@ -139,6 +157,7 @@
       </div>
       <p class="muted" style="text-align:center;font-size:12px;margin-top:12px">1 Minute = 1 Münze · volle Runde +5 · ab 3 Tagen Streak +20 %</p>
     </div>
+    <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Meine Ziele</h2><a href="#" id="btnGoals" class="muted">Ziele ändern</a></div><div class="goals" id="goalBox" style="margin-top:8px"></div></div>
     <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Meine Abzeichen</h2><a href="#" id="toBadges" class="muted">alle ansehen</a></div><div class="shelf" id="shelf" style="margin-top:8px"></div></div>
     <div class="card"><h2>Heute</h2><div id="todayBox" class="muted"></div></div>
   </section>
@@ -148,6 +167,7 @@
     <div class="row" style="justify-content:space-between;margin-bottom:10px"><div class="row" style="gap:6px"><h2 id="cityTitle" style="margin:0">Meine Welt</h2><button class="btn ghost" id="btnRename" title="Welt umbenennen" style="padding:6px 10px;font-size:13px">Umbenennen</button></div><button class="btn ghost hidden" id="btnBack">← Meine Welt</button></div>
     <div class="chips" id="islandBar" style="justify-content:flex-start"></div>
     <div class="chips hidden" id="bridgeBar" style="justify-content:flex-start;margin-top:-4px"></div>
+    <div class="react hidden" id="reactBar"></div>
     <p class="muted hidden" id="guestInfo" style="margin:0 0 8px;font-weight:600"></p>
     <div id="worldBox"><div class="worldTools">
       <button id="wWalk" title="Spazieren gehen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="13" cy="4" r="2"/><path d="M9 21l3-6 3 3v3M12 15l-1-5 4 2 3 1M11 10l-3 2-1 3"/></svg></button>
@@ -179,6 +199,8 @@
       <button class="btn alt" id="btnDuel">Herausfordern</button>
       <div id="duels" style="margin-top:12px"></div>
     </div>
+    <div class="card"><h2 id="seasonTitle">Monats-Saison</h2><p class="muted" id="seasonInfo"></p><table id="seasonBoard"></table>
+      <h3 style="margin:14px 0 6px">Pokale</h3><div class="trophies" id="hall"></div></div>
     <div class="card"><h2>Letzte Lernsessions</h2><div id="feed" class="muted"></div></div>
   </section>
 
@@ -190,9 +212,11 @@
       <div style="text-align:center"><img id="avPrev" alt="" style="width:160px;height:160px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#ffffffd0,#ffffff50)"></div>
       <div id="wardrobe"></div>
     </div>
+    <div class="card"><h2>Mein Haustier</h2><div id="petCard"></div></div>
+    <div class="card"><h2>Lern-Kalender</h2><div class="heat" id="heat"></div><p class="muted" id="heatInfo" style="margin:8px 0 0"></p></div>
     <div class="card"><h2>Meine Kurse</h2><div id="courseStats"></div>
       <button class="btn ghost" id="btnAddCourse2" style="margin-top:10px">+ Kurs hinzufügen</button></div>
-    <div class="card"><h2>Gästebuch</h2><div id="guestbook" class="muted"></div></div>
+    <div class="card"><h2>Gästebuch</h2><div id="giftLog" class="muted" style="margin-bottom:8px"></div><div id="guestbook" class="muted"></div></div>
     <div class="card" id="badgeCard"><h2>Abzeichen</h2><div id="badges" class="crests"></div></div>
     <div class="card"><button class="btn ghost" id="btnLogout">Abmelden</button> <p class="muted" id="syncInfo"></p></div>
   </section>
@@ -263,12 +287,21 @@ const SHOP=[
  {id:"picnic",n:"Picknick",p:20,u:60,c:"deco"},{id:"campfire",n:"Lagerfeuer",p:25,u:90,c:"deco"},{id:"umbrella",n:"Sonnenschirm",p:25,u:120,c:"deco"},
  {id:"swing",n:"Schaukel",p:35,u:150,c:"deco"},{id:"well",n:"Ziehbrunnen",p:60,u:200,c:"deco"},{id:"snowman",n:"Schneemann",p:30,u:240,c:"deco"},
  {id:"statue",n:"Statue",p:120,u:400,c:"deco"},{id:"fountain",n:"Springbrunnen",p:180,u:300,c:"deco"},
+ // Saison (nur in bestimmten Monaten kaufbar; gekauftes bleibt)
+ {id:"xmastree",n:"Weihnachtsbaum",p:60,u:0,c:"season",mo:[10,11,0],ml:"Nov–Jan"},{id:"xlights",n:"Lichterkette",p:25,u:0,c:"season",mo:[10,11,0],ml:"Nov–Jan"},
+ {id:"gifts",n:"Geschenke",p:20,u:0,c:"season",mo:[11],ml:"Dezember"},{id:"ginger",n:"Lebkuchenhaus",p:120,u:0,c:"season",mo:[11],ml:"Dezember"},
+ {id:"eggs",n:"Osternest",p:25,u:0,c:"season",mo:[2,3],ml:"März–April"},{id:"bunny",n:"Osterhase",p:40,u:0,c:"season",mo:[2,3],ml:"März–April"},
+ {id:"beachchair",n:"Liegestuhl",p:30,u:0,c:"season",mo:[5,6,7],ml:"Juni–August"},
+ {id:"jacko",n:"Kürbislaterne",p:30,u:0,c:"season",mo:[9],ml:"Oktober"},{id:"ghost",n:"Gespenst",p:45,u:0,c:"season",mo:[9],ml:"Oktober"},
+ {id:"trophy1",n:"Gold-Pokal",p:0,u:0,c:"season",tr:1},{id:"trophy2",n:"Silber-Pokal",p:0,u:0,c:"season",tr:2},{id:"trophy3",n:"Bronze-Pokal",p:0,u:0,c:"season",tr:3},
  // Besonderes
  {id:"rainbow",n:"Regenbogen",p:250,u:600,c:"special"},{id:"hotair",n:"Heißluftballon",p:400,u:900,c:"special"},
  {id:"castle",n:"Schloss",p:600,u:1200,c:"special"},{id:"ferris",n:"Riesenrad",p:800,u:1800,c:"special"},
  {id:"dragon",n:"Babydrache",p:1000,u:2400,c:"special"},{id:"rocket",n:"Raumstation",p:1500,u:3000,c:"special"},
 ];
-const CATS=[["ground","Boden"],["plant","Pflanzen"],["house","Häuser"],["shop","Läden"],["deco","Deko"],["special","Besonderes"]];
+const CATS=[["ground","Boden"],["plant","Pflanzen"],["house","Häuser"],["shop","Läden"],["deco","Deko"],["special","Besonderes"],["season","Saison"]];
+function lockReason(s){if(me.totalMin<s.u)return"ab "+s.u+" Min";if(s.mo&&!s.mo.includes(new Date().getMonth()))return"nur "+s.ml;
+  if(s.tr&&!(me.trophies||[]).some(t=>t.r===s.tr))return"Platz "+s.tr+" in einer Saison";return""}
 let shopCat="plant";
 const shopById=Object.fromEntries(SHOP.map(s=>[s.id,s]));
 
@@ -283,16 +316,19 @@ async function loadUser(id){
   return JSON.parse(localStorage.getItem("ls_u_"+id)||"null");
 }
 let saveT=null;
-function save(){clearTimeout(saveT);saveT=setTimeout(async()=>{
+let dirty=0;
+function save(){clearTimeout(saveT);dirty=Date.now();saveT=setTimeout(async()=>{
   const id=key(me.group,me.name);
-  if(db) await db.collection("lernstadt").doc(id).set(me);
+  if(db){const at=dirty;await db.collection("lernstadt").doc(id).set(me);if(dirty===at)dirty=0}
   else localStorage.setItem("ls_u_"+id,JSON.stringify(me));
 },300);render()}
+let seasonChecked=false;
 function listenGroup(){
   if(unsub)unsub();
   if(db){unsub=db.collection("lernstadt").where("group","==",me.group).onSnapshot(s=>{
     others={};s.forEach(d=>{others[d.id]=d.data()});
-    const mine=others[key(me.group,me.name)]; if(mine && mine.coins!==undefined && !timerRunning()) me={...mine};
+    const mine=others[key(me.group,me.name)]; if(mine && mine.coins!==undefined && !timerRunning() && !dirty) me={...mine};
+    if(!seasonChecked){seasonChecked=true;checkSeason()}
     render();
   })}else{others={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith("ls_u_")){const u=JSON.parse(localStorage.getItem(k));if(u.group===me.group)others[k.slice(5)]=u}}}
 }
@@ -315,7 +351,7 @@ $("#btnLogin").onclick=async()=>{
 };
 async function autoLogin(){const s=JSON.parse(localStorage.getItem("ls_session")||"null");if(!s)return;
   try{const u=await loadUser(key(s.group,s.name));if(u&&u.pinHash===s.ph){me=u;start()}}catch(e){}}
-function start(){if(!me.badges){me.badges=earnedBadges(me).map(b=>b.id);save()}$("#v-login").classList.add("hidden");$("#nav").classList.remove("hidden");listenGroup();listenDuels();listenVisits();show("lernen");restoreTimer()}
+function start(){if(!db)setTimeout(checkSeason,500);if(!me.badges){me.badges=earnedBadges(me).map(b=>b.id);save()}$("#v-login").classList.add("hidden");$("#nav").classList.remove("hidden");listenGroup();listenDuels();listenVisits();show("lernen");restoreTimer()}
 $("#btnLogout").onclick=()=>{localStorage.removeItem("ls_session");location.reload()};
 
 // ---------- Navigation ----------
@@ -375,7 +411,8 @@ function drawLive(){
   $("#liveList").innerHTML=list.map(([id,u])=>{const L=u.live,min=Math.max(0,Math.round((Date.now()-L.since)/60000));
     const what=[L.course,L.subject].filter(Boolean).map(esc).join(" – ")||"Freies Lernen";
     return `<div class="liveRow"><img alt="" src="${avImg(u)}"><div style="flex:1"><b>${esc(u.name)}</b><div class="muted" style="line-height:1.4">${L.col?`<span class="cdot" style="background:${L.col}"></span>`:""}${what}</div>
-      <div class="muted" style="font-size:12px">${L.paused?"pausiert":L.phase==="break"?"macht Pause":`<span class="dot"></span>lernt`} · ${esc(L.tech)} · seit ${hm(min)}</div></div></div>`}).join("");
+      <div class="muted" style="font-size:12px">${L.paused?"pausiert":L.phase==="break"?"macht Pause":`<span class="dot"></span>lernt`} · ${esc(L.tech)} · seit ${hm(min)}</div></div>${db?`<button class="btn ghost" data-cheer="${id}" style="padding:6px 12px;font-size:12px">Anfeuern</button>`:""}</div>`}).join("");
+  $$("#liveList [data-cheer]").forEach(b=>b.onclick=()=>{sendGift(b.dataset.cheer,"cheer");b.disabled=true;b.textContent="Angefeuert"});
 }
 setInterval(()=>{if(me&&view==="lernen")drawLive()},30000);
 
@@ -387,10 +424,20 @@ const fmt=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floo
 $("#btnStart").onclick=()=>{
   if(T){ // Pause/Weiter
     if(T.paused){T.phaseStart+=Date.now()-T.paused;T.paused=null}else T.paused=Date.now();
-  }else{const[w,b]=techLen();const c=curCourse();T={tech:tech.id,w,b,phase:"work",phaseStart:Date.now(),started:Date.now(),studied:0,rounds:0,cid:c?c.id:"",course:c?c.n:"",subject:$("#inSubject").value.trim(),paused:null}}
+  }else{const[w,b]=techLen();const c=curCourse();T={tech:tech.id,w,b,phase:"work",phaseStart:Date.now(),started:Date.now(),studied:0,rounds:0,cid:c?c.id:"",course:c?c.n:"",subject:$("#inSubject").value.trim(),paused:null,focus:focusOn,breaks:0};wake(focusOn)}
   persistT();runTick();setLive();if(T&&!T.paused&&Date.now()-T.started<1500)sfx("start");else sfx("click");
 };
 $("#btnStop").onclick=()=>finish(false);
+let focusOn=localStorage.getItem("ls_focus")==="1",wakeL=null;
+function drawFocus(){$("#focusChip").classList.toggle("on",T?!!T.focus:focusOn);$("#focusChip").textContent="Fokus-Modus"+(T&&T.focus?(T.breaks?` · ${T.breaks}x verlassen`:" · makellos"):focusOn?" an":"")}
+$("#focusChip").onclick=()=>{if(T)return toast("Fokus-Modus vor dem Start wählen");focusOn=!focusOn;localStorage.setItem("ls_focus",focusOn?"1":"0");drawFocus();
+  toast(focusOn?"Fokus an: App offen lassen = +25 % Münzen. Jedes Verlassen kostet 15 %.":"Fokus-Modus aus")};
+async function wake(on){try{if(on&&"wakeLock" in navigator&&!document.hidden)wakeL=await navigator.wakeLock.request("screen");else if(!on&&wakeL){wakeL.release();wakeL=null}}catch(e){}}
+document.addEventListener("visibilitychange",()=>{
+  if(!T||!T.focus)return;
+  if(document.hidden){if(T.phase==="work"&&!T.paused){T.awayAt=Date.now();persistT()}}
+  else{wake(true);if(T.awayAt){const away=Date.now()-T.awayAt;T.awayAt=null;if(away>10000){T.breaks++;sfx("pop");toast(`Fokus unterbrochen (${T.breaks}x) – bleib dran!`)}persistT();drawFocus()}}
+});
 function persistT(){T?localStorage.setItem("ls_timer",JSON.stringify(T)):localStorage.removeItem("ls_timer")}
 function restoreTimer(){if(T){tech=TECH.find(t=>t.id===T.tech)||TECH[0];$("#inSubject").value=T.subject||"";if(T.cid)courseId=T.cid}renderTech();drawCourses();runTick();if(T)setLive()}
 function runTick(){clearInterval(tick);tick=setInterval(step,500);step()}
@@ -417,10 +464,17 @@ function finish(){
   const day=new Date().toISOString().slice(0,10), yest=new Date(Date.now()-864e5).toISOString().slice(0,10);
   if(me.lastDay!==day){me.streak=me.lastDay===yest?(me.streak||0)+1:1;me.lastDay=day}
   let coins=Math.round(mins*(t.bonus||1))+T.rounds*5; if(me.streak>=3)coins=Math.round(coins*1.2);
+  let fnote="";if(T.focus){if(!T.breaks&&mins>=10){coins=Math.round(coins*1.25);me.focusClean=(me.focusClean||0)+1;fnote=" · Fokus makellos +25 %"}
+    else if(T.breaks){coins=Math.max(Math.round(coins*.4),Math.round(coins*(1-.15*T.breaks)));fnote=` · Fokus ${T.breaks}x unterbrochen`}}
+  const dk=dayKey(),gBefore=[dayMin(me,dk),weekMin(me)];
   const minBefore=me.totalMin;me.coins+=coins;me.totalMin+=mins;me.sessionCount=(me.sessionCount||(me.sessions||[]).length)+1;
   me.live=null;me.sessions=[{at:Date.now(),min:mins,tech:t.n,cid:T.cid||"",course:T.course||"",subject:T.subject||"",coins},...(me.sessions||[])].slice(0,300);
-  T=null;persistT();step();document.title="Huss";save();
-  toast(`Gespeichert: ${mins} Min · +${coins} Münzen`+(me.streak>=3?" (Streak-Bonus!)":""));
+  if(!me.daily)me.daily=daily(me);else me.daily[dk]=(me.daily[dk]||0)+mins;if(me.pet)me.pet.last=Date.now();
+  const G=goals();let gb="";
+  if(gBefore[0]<G.day&&dayMin(me,dk)>=G.day&&(me.goalHit||{}).day!==dk){me.coins+=20;me.goalHit={...(me.goalHit||{}),day:dk};gb+=" · Tagesziel geschafft +20"}
+  const wk=dayKey(new Date(weekStart()));if(gBefore[1]<G.week&&weekMin(me)>=G.week&&(me.goalHit||{}).week!==wk){me.coins+=100;me.goalHit={...(me.goalHit||{}),week:wk};gb+=" · Wochenziel geschafft +100"}
+  wake(false);T=null;persistT();step();document.title="Huss";save();
+  toast(`Gespeichert: ${mins} Min · +${coins} Münzen`+(me.streak>=3?" (Streak-Bonus!)":"")+fnote+gb);if(gb)confetti();
   afterProgress(minBefore);
 }
 // ---------- Töne ----------
@@ -574,7 +628,7 @@ function tileClick(i){
       const a=curIsland+":"+moveFrom,ra=me.rot[a],rb=me.rot[k];if(rb===undefined)delete me.rot[a];else me.rot[a]=rb;if(ra===undefined)delete me.rot[k];else me.rot[k]=ra;
       moveFrom=null;sfx("click");save()}render();return}
   if(!sel)return toast("Wähle zuerst etwas im Laden aus");
-  const s=shopById[sel]; if(me.totalMin<s.u)return;
+  const s=shopById[sel]; if(lockReason(s))return;
   if(me.coins<s.p)return toast("Nicht genug Münzen – ab ans Lernen!");
   if(s.layer==="ground"){const g=sel.slice(2);
     if(g==="grass"){if(!me.ground[k])return;delete me.ground[k]}else{if(me.ground[k]===g)return;me.ground[k]=g}
@@ -642,13 +696,13 @@ function drawBridgeBar(u){
     me.bridge=id;save()});
 }
 window.onWalkIsland=j=>{curIsland=j;moveFrom=null;render()};
-function drawGrid(u){drawIslandBar(u);drawBridgeBar(u);if(window.World)World.show({...u,avatar:avatarOf(u)},{myAvatar:avatarOf(me),mount:"#worldBox",editable:!viewing,moveFrom,island:curIsland,highlight:mode!=="build"||sel})}
+function drawGrid(u){drawIslandBar(u);drawBridgeBar(u);if(window.World)World.show({...u,avatar:avatarOf(u)},{myAvatar:avatarOf(me),pet:petView(u),mount:"#worldBox",editable:!viewing,moveFrom,island:curIsland,highlight:mode!=="build"||sel})}
 function drawShop(){
   $("#catBar").innerHTML=CATS.map(([k,n])=>`<span class="chip ${k===shopCat?"on":""}" data-cat="${k}">${n}</span>`).join("");
   $$("#catBar .chip").forEach(c=>c.onclick=()=>{shopCat=c.dataset.cat;drawShop();$("#shop").scrollLeft=0});
-  $("#shop").innerHTML=SHOP.filter(s=>s.c===shopCat&&!s.h).map(s=>{const lock=me.totalMin<s.u;
-    return `<div class="item ${sel===s.id?"on":""} ${lock?"locked":""}" data-s="${s.id}"><div class="e">${window.World?`<img alt="" src="${World.thumb(s.id)}">`:""}</div>${s.n}<small>${lock?"ab "+s.u+" Min":s.p+" Münzen"}</small></div>`}).join("");
-  $$("#shop .item").forEach(it=>it.onclick=()=>{if(it.classList.contains("locked"))return toast("Wird freigeschaltet, wenn du mehr lernst!");
+  $("#shop").innerHTML=SHOP.filter(s=>s.c===shopCat&&!s.h).map(s=>{const lr=lockReason(s),lock=!!lr;
+    return `<div class="item ${sel===s.id?"on":""} ${lock?"locked":""}" data-s="${s.id}"><div class="e">${window.World?`<img alt="" src="${World.thumb(s.id)}">`:""}</div>${s.n}<small>${lock?lr:s.ml?s.p+" · "+s.ml:s.p?s.p+" Münzen":"gratis"}</small></div>`}).join("");
+  $$("#shop .item").forEach(it=>it.onclick=()=>{if(it.classList.contains("locked"))return toast("Gesperrt: "+lockReason(shopById[it.dataset.s]));
     sel=sel===it.dataset.s?null:it.dataset.s;if(mode!=="build"){mode="build";$$("#shopCard [data-mode]").forEach(x=>x.classList.toggle("on",x.dataset.mode==="build"))}render()});
 }
 function visit(id){curIsland=0;viewing=id;show("stadt");viewing=id;render()}
@@ -671,7 +725,7 @@ const ACTIVE_MS=25000;
 function listenVisits(){
   if(!db)return; if(unsubV)unsubV();
   unsubV=db.collection("lernstadt_visits").where("group","==",me.group).onSnapshot(s=>{
-    visits={};s.forEach(d=>visits[d.id]=d.data());
+    visits={};gifts={};s.forEach(d=>{const x=d.data();if(x.kind)gifts[d.id]=x;else visits[d.id]=x});claimGifts();
     Object.values(visits).forEach(v=>{ // Begrüßung, wenn jemand neu reinkommt
       if(v.host===myId()&&v.here&&Date.now()-v.at<ACTIVE_MS&&greeted[v.visitor]!==v.since){greeted[v.visitor]=v.since;
         if(Date.now()-v.since<ACTIVE_MS)toast(`${v.visitorName} besucht gerade deine Welt!`)}
@@ -788,8 +842,9 @@ function render(){
   const L=level(me.totalMin),lo=30*(L-1)**2,hi=30*L**2;
   $("#coinBox").innerHTML=`<b></b>${String(me.coins).padStart(3,"0")}<small>Lv.${L}</small>`;
   $("#xpLvl").textContent="Lv."+L;$("#xpTxt").textContent=(hi-me.totalMin)+" Min bis Lv."+(L+1);$("#xpFill").style.width=Math.max(8,(me.totalMin-lo)/(hi-lo)*100)+"%";
-  if(view==="lernen"&&window.World)World.show(me,{mount:"#miniBox",mini:true,island:0});
-  if(view==="lernen"){drawLive();drawCourses();drawShelf();const day=new Date().toDateString();const today=(me.sessions||[]).filter(s=>new Date(s.at).toDateString()===day);
+  if(view==="lernen"&&window.World)World.show(me,{mount:"#miniBox",mini:true,island:0,pet:petView(me)});
+  drawFocus();drawReact();
+  if(view==="lernen"){drawLive();drawCourses();drawShelf();drawGoals();const day=new Date().toDateString();const today=(me.sessions||[]).filter(s=>new Date(s.at).toDateString()===day);
     $("#todayBox").innerHTML=today.length?today.map(s=>`${new Date(s.at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})} · ${[s.course,s.subject].filter(Boolean).map(esc).join(" – ")||"Lernen"} · ${s.min} Min · ${s.tech}`).join("<br>")+`<br><b>Summe: ${today.reduce((a,s)=>a+s.min,0)} Min</b>`:"Noch nichts gelernt heute – starte eine Session!"}
   if(view==="stadt"){const u=viewing?allUsers()[viewing]:me;
     $("#cityTitle").textContent=u.worldName||(viewing?`Welt von ${u.name}`:"Meine Welt");$("#btnRename").classList.toggle("hidden",!!viewing);
@@ -798,16 +853,86 @@ function render(){
   if(view==="battle"){const us=Object.entries(allUsers()).sort((a,b)=>weekMin(b[1])-weekMin(a[1]));const max=Math.max(1,...us.map(x=>weekMin(x[1])));
     $("#weekInfo").textContent="Wer lernt diese Woche am meisten? Reset jeden Montag. Tippe auf einen Namen, um die Stadt anzusehen.";
     $("#board").innerHTML="<tr><th>#</th><th>Name</th><th>Woche</th><th>Gesamt</th><th>Gebäude</th></tr>"+us.map(([id,u],i)=>`<tr><td>${["","",""][i]||i+1}</td><td><a href="#" data-id="${id}">${esc(u.name)}</a>${u.worldName?` <span class="muted">· ${esc(u.worldName)}</span>`:""} <span class="muted">Lvl ${level(u.totalMin)}${u.streak>=2?" · "+u.streak+" Tage Streak":""}</span><div class="bar"><div style="width:${weekMin(u)/max*100}%"></div></div></td><td>${hm(weekMin(u))}</td><td>${hm(u.totalMin)}</td><td>${allTiles(u).filter(Boolean).length}</td></tr>`).join("");
-    drawDuels();
+    drawDuels();drawSeason();
     $$("#board a").forEach(a=>a.onclick=e=>{e.preventDefault();visit(a.dataset.id)});
     const feed=us.flatMap(([,u])=>(u.sessions||[]).slice(0,10).map(s=>({...s,name:u.name}))).sort((a,b)=>b.at-a.at).slice(0,15);
     $("#feed").innerHTML=feed.map(s=>`<b>${esc(s.name)}</b> hat ${s.min} Min ${s.course?esc(s.course)+" ":""}gelernt (${s.tech}${s.subject?", "+esc(s.subject):""}) · ${new Date(s.at).toLocaleString([], {weekday:"short",hour:"2-digit",minute:"2-digit"})}`).join("<br>")||"Noch keine Sessions."}
-  if(view==="profil"){drawWardrobe();drawCourseStats();drawGuestbook();$("#pName").textContent=""+me.name+" · Gruppe „"+me.group+"“";
+  if(view==="profil"){drawWardrobe();drawCourseStats();drawGuestbook();drawPet();drawHeat();drawGiftLog();$("#pName").textContent=""+me.name+" · Gruppe „"+me.group+"“";
     const techs={};(me.sessions||[]).forEach(s=>techs[s.tech]=(techs[s.tech]||0)+s.min);
     $("#pStats").innerHTML=`Level <b>${level(me.totalMin)}</b> · Gesamt <b>${hm(me.totalMin)}</b> · Diese Woche <b>${hm(weekMin(me))}</b> · Streak <b>${me.streak||0} </b><br><br>`+Object.entries(techs).map(([k,v])=>`${k}: ${hm(v)}`).join("<br>");
     drawBadges();
     $("#syncInfo").textContent=db?"Online-Sync aktiv.":"Offline-Modus (nur dieses Gerät)."}
 }
+// ---------- Tageskeys, Ziele, Kalender ----------
+function dayKey(d=new Date()){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function daily(u){if(u.daily)return u.daily;const o={};(u.sessions||[]).forEach(s=>{const k=dayKey(new Date(s.at));o[k]=(o[k]||0)+s.min});return o}
+function dayMin(u,k){return daily(u)[k]||0}
+function goals(){return{day:120,week:600,...(me.goals||{})}}
+function ring(v,max,col,big,small){const r=44,c=2*Math.PI*r,f=Math.min(1,v/max);
+  return `<div><svg viewBox="0 0 104 104"><circle cx="52" cy="52" r="${r}" fill="none" stroke="#ffffff30" stroke-width="10"/><circle cx="52" cy="52" r="${r}" fill="none" stroke="${col}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${c*f} ${c}" transform="rotate(-90 52 52)"/>
+  <text x="52" y="52" text-anchor="middle" fill="#fff" font-size="19" font-weight="700">${big}</text><text x="52" y="70" text-anchor="middle" fill="#ffffffb0" font-size="11">${f>=1?"geschafft":Math.round(f*100)+" %"}</text></svg><div class="lbl">${small}</div></div>`}
+function drawGoals(){const G=goals(),d=dayMin(me,dayKey()),w=weekMin(me);
+  $("#goalBox").innerHTML=ring(d,G.day,"#8fe0b0",hm(d),"Heute · Ziel "+hm(G.day))+ring(w,G.week,"#ffd36b",hm(w),"Woche · Ziel "+hm(G.week))}
+$("#btnGoals").onclick=e=>{e.preventDefault();const G=goals();
+  const d=prompt("Tagesziel in Minuten (z.B. 120 = 2 Stunden):",G.day);if(d===null)return;const w=prompt("Wochenziel in Minuten (z.B. 600 = 10 Stunden):",G.week);if(w===null)return;
+  me.goals={day:Math.max(10,Math.min(960,+d||G.day)),week:Math.max(30,Math.min(5000,+w||G.week))};save();toast("Ziele gespeichert")};
+function drawHeat(){const D=daily(me),W=20,today=new Date();today.setHours(0,0,0,0);
+  const start=new Date(today);start.setDate(start.getDate()-((start.getDay()+6)%7)-(W-1)*7);let h="",act=0,best=["",0],sum=0;
+  for(let i=0;i<W*7;i++){const d=new Date(start);d.setDate(start.getDate()+i);const k=dayKey(d),m=D[k]||0;if(d>today){h+=`<i style="visibility:hidden"></i>`;continue}
+    if(m){act++;sum+=m}if(m>best[1])best=[d.toLocaleDateString([], {day:"numeric",month:"short"}),m];
+    const a=m?Math.min(1,.25+m/240):0;h+=`<i title="${d.toLocaleDateString([], {weekday:"short",day:"numeric",month:"short"})}: ${hm(m)}" class="${+d===+today?"today":""}" style="${m?`background:rgba(143,224,176,${a})`:""}"></i>`}
+  $("#heat").innerHTML=h;$("#heat").scrollLeft=9999;
+  $("#heatInfo").textContent=`Letzte ${W} Wochen: ${act} Lerntage · ${hm(sum)} gesamt`+(best[1]?` · Bester Tag: ${best[0]} (${hm(best[1])})`:"")}
+
+// ---------- Monats-Saison ----------
+const MONTHS=["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
+const ymOf=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
+function monthMin(u,ym){return Object.entries(daily(u)).filter(([k])=>k.startsWith(ym)).reduce((a,[,v])=>a+v,0)}
+function monthRank(ym){return Object.entries(allUsers()).map(([id,u])=>({id,u,m:monthMin(u,ym)})).filter(x=>x.m>0).sort((a,b)=>b.m-a.m)}
+function checkSeason(){if(!me)return;const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);const ym=ymOf(d);
+  if(me.seasonClaim===ym)return;if(me.created&&me.created>new Date(d.getFullYear(),d.getMonth()+1,1).getTime()){me.seasonClaim=ym;return save()}
+  const r=monthRank(ym).findIndex(x=>x.id===myId())+1;me.seasonClaim=ym;
+  if(r>=1&&r<=3){const prize=[0,300,200,100][r];me.trophies=[...(me.trophies||[]),{m:ym,r}];me.coins+=prize;save();
+    setTimeout(()=>{confetti();sfx("levelup");toast(`${MONTHS[d.getMonth()]}-Saison: Platz ${r}! Pokal + ${prize} Münzen. Stell ihn im Laden unter „Saison“ auf.`)},800)}else save()}
+function drawSeason(){const d=new Date(),ym=ymOf(d),end=new Date(d.getFullYear(),d.getMonth()+1,1),left=Math.ceil((end-d)/864e5);
+  $("#seasonTitle").textContent=MONTHS[d.getMonth()]+"-Saison";
+  $("#seasonInfo").textContent=`Noch ${left} ${left===1?"Tag":"Tage"}. Platz 1–3 bekommen am Monatsende einen Pokal für ihre Welt und 300 / 200 / 100 Münzen.`;
+  const rk=monthRank(ym),max=Math.max(1,...rk.map(x=>x.m));
+  $("#seasonBoard").innerHTML=rk.map((x,i)=>`<tr><td>${i+1}</td><td><b>${esc(x.u.name)}</b><div class="meter"><div style="width:${x.m/max*100}%;background:${["#ffd34a","#e6ecf3","#e0a060"][i]||"#fff"}"></div></div></td><td>${hm(x.m)}</td></tr>`).join("")||"<tr><td class='muted'>Noch niemand hat diesen Monat gelernt.</td></tr>";
+  const hall=Object.values(allUsers()).flatMap(u=>(u.trophies||[]).map(t=>({...t,name:u.name}))).sort((a,b)=>b.m.localeCompare(a.m)||a.r-b.r).slice(0,12);
+  $("#hall").innerHTML=hall.map(t=>`<div>${window.World?`<img alt="" src="${World.thumb("trophy"+t.r)}">`:""}<br><b>${esc(t.name)}</b><br>${MONTHS[+t.m.slice(5)-1].slice(0,3)} ${t.m.slice(2,4)}</div>`).join("")||"<span class='muted'>Noch keine Pokale vergeben.</span>"}
+
+// ---------- Haustier ----------
+const PET_TYPES=[["cat","Katze"],["dog","Hund"],["bunny","Hase"],["fox","Fuchs"],["panda","Panda"],["axolotl","Axolotl"]];
+function petView(u){const p=u&&u.pet;if(!p)return null;const grown=u.totalMin-(p.born||0);const lastAt=p.last||((u.sessions||[])[0]||{}).at||0;
+  return{type:p.type,stage:grown<300?0:grown<1500?1:2,sad:Date.now()-lastAt>2*864e5}}
+function drawPet(){const p=me.pet,el=$("#petCard");if(!window.World){el.textContent="";return}
+  if(!p){el.innerHTML=`<p class="muted">Such dir ein Haustier aus! Es folgt dir durch deine Welt und wächst, wenn du lernst. Lernst du 2 Tage nicht, wird es traurig.</p><div class="petpick">${PET_TYPES.map(([t,n])=>`<div style="text-align:center;font-size:12px"><img alt="" data-pet="${t}" src="${World.petThumb({type:t})}"><br>${n}</div>`).join("")}</div>`;
+    $$("#petCard [data-pet]").forEach(i=>i.onclick=()=>{const n=prompt("Wie soll dein Haustier heißen?",PET_TYPES.find(x=>x[0]===i.dataset.pet)[1]);if(!n)return;
+      me.pet={type:i.dataset.pet,name:n.trim().slice(0,20),born:me.totalMin,last:Date.now()};save();sfx("chime");toast(n+" wohnt jetzt in deiner Welt!")});return}
+  const v=petView(me),grown=me.totalMin-(p.born||0),next=v.stage===0?300:v.stage===1?1500:null;
+  el.innerHTML=`<div class="petbox"><img alt="" src="${World.petThumb({type:p.type})}"><div><b style="font-size:18px">${esc(p.name)}</b><br><span class="muted">${["Baby","Jung","Ausgewachsen"][v.stage]} · ${v.sad?"vermisst dich – lern was!":"glücklich"}</span>
+    ${next?`<div class="meter" style="width:180px"><div style="width:${grown/next*100}%"></div></div><span class="muted" style="font-size:12px">wächst nach ${hm(next-grown)} Lernen</span>`:""}
+    <br><a href="#" id="petRename" class="muted">umbenennen</a></div></div>`;
+  $("#petRename").onclick=e=>{e.preventDefault();const n=prompt("Neuer Name:",p.name);if(n){p.name=n.trim().slice(0,20);save()}}}
+
+// ---------- Reaktionen & Geschenke ----------
+let gifts={};
+async function sendGift(to,kind,coins=0){if(!db)return toast("Nur mit Online-Sync");
+  if(coins){if(me.coins<coins)return toast("Nicht genug Münzen");me.coins-=coins;save()}
+  const id="gift_"+myId()+"_"+Date.now()+"_"+Math.random().toString(36).slice(2,6);const u=allUsers()[to]||{};
+  await db.collection("lernstadt_visits").doc(id).set({kind,group:me.group,from:myId(),fromName:me.name,to,toName:u.name||"",coins,at:Date.now(),claimed:false});
+  sfx(coins?"coin":"chime");toast(kind==="heart"?"Herz verschickt":kind==="cheer"?"Angefeuert!":`${coins} Münzen an ${u.name} verschenkt`)}
+function claimGifts(){Object.entries(gifts).forEach(([id,g])=>{if(g.to!==myId()||g.claimed)return;g.claimed=true;
+  if(g.coins)me.coins+=g.coins;if(g.kind==="heart")me.hearts=(me.hearts||0)+1;save();
+  db.collection("lernstadt_visits").doc(id).set({claimed:true},{merge:true}).catch(()=>{});
+  toast(g.kind==="heart"?`${g.fromName} hat dir ein Herz geschickt`:g.kind==="cheer"?`${g.fromName} feuert dich an!`:`${g.fromName} hat dir ${g.coins} Münzen geschenkt!`);sfx("chime")})}
+function drawReact(){const on=view==="stadt"&&viewing&&db;$("#reactBar").classList.toggle("hidden",!on);if(!on)return;const u=allUsers()[viewing]||{};
+  $("#reactBar").innerHTML=`<button class="btn ghost" data-r="heart">Herz senden</button>${u.live?`<button class="btn ghost" data-r="cheer">Anfeuern</button>`:""}<button class="btn ghost" data-r="10">10 Münzen schenken</button><button class="btn ghost" data-r="25">25 schenken</button>`;
+  $$("#reactBar [data-r]").forEach(b=>b.onclick=()=>{const r=b.dataset.r;if(+r){if(confirm(`${r} Münzen an ${u.name} schenken?`))sendGift(viewing,"coins",+r)}else sendGift(viewing,r)})}
+function drawGiftLog(){const l=Object.values(gifts).filter(g=>g.to===myId()).sort((a,b)=>b.at-a.at).slice(0,8);
+  $("#giftLog").innerHTML=(me.hearts?`<b>${me.hearts} ${me.hearts===1?"Herz":"Herzen"}</b> bekommen<br>`:"")+l.map(g=>`${esc(g.fromName)}: ${g.kind==="heart"?"Herz":g.kind==="cheer"?"angefeuert":g.coins+" Münzen"} · ${ago(g.at)}`).join("<br>")}
+
 const hm=m=>m>=60?Math.floor(m/60)+"h "+(m%60)+"m":m+"m";
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 function toast(t){if(/gekauft|gehört jetzt dir/.test(t))sfx("coin");const e=$("#toast");e.textContent=t;e.classList.add("show");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("show"),2600)}
