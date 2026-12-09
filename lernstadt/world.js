@@ -1161,13 +1161,13 @@ function showRoom(r, o = {}) {
   const el = document.querySelector(o.mount); if (!el) return;
   roomOpts = o;
   if (mountEl !== el) { mountEl = el; el.prepend(renderer.domElement); isMini = false; controls.enabled = true; controls.autoRotate = false; resize(); }
-  if (!inRoom || (o.theme === "plane") !== wasPlane) { inRoom = true; wasPlane = o.theme === "plane"; setWalk(false); if (o.theme === "plane") camera.position.set(10.5, 8.5, 10.5); else camera.position.set(7.5, 7, 8.5); controls.target.set(0, .6, o.theme === "plane" ? -.8 : 0); controls.update(); }
+  if (!inRoom || (o.theme === "plane") !== wasPlane) { inRoom = true; wasPlane = o.theme === "plane"; setWalk(false); if (o.theme === "plane") camera.position.set(7, 9.4, 14.2); else camera.position.set(7.5, 7, 8.5); controls.target.set(0, .6, o.theme === "plane" ? -.8 : 0); controls.update(); }
   root.visible = ghostG.visible = bridgeG.visible = birdG.visible = false; roomG.visible = true;
   const k = JSON.stringify([r, o.garden, o.avatar, o.pet, o.students, o.board, o.clients, o.theme]); if (k !== roomKey) { roomKey = k; buildRoom(r, o); }
 }
 function leaveRoom() { if (!inRoom) return; inRoom = false; roomG.visible = false; root.visible = true; roomKey = ""; resetView(false); applyEnv(); }
 function animateRoom(t) {
-  if (!inRoom) return; rain.visible = snow.visible = false;
+  if (!inRoom) return; rain.visible = snow.visible = false; clouds.forEach(c => c.visible = false); seasonFx.visible = false;
   roomItemsG.traverse(o => { if (o.userData.glow && o.material && o.material.emissive) o.material.emissiveIntensity = .3 + env.dark * 1.2 + (o.userData.flame ? Math.sin(t * 15) * .3 : 0); });
   if (roomG.userData.lamp) roomG.userData.lamp.intensity = .4 + env.dark * 1.6;
   const p = roomG.userData.pet; if (p) p.userData.inner.position.y = Math.max(0, Math.sin(t * 3)) * .03;
