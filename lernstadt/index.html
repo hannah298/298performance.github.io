@@ -119,6 +119,21 @@
   .swatch.on{border-color:#fff;box-shadow:0 0 0 2px var(--acc)}
   .swrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
   .swrow b{font-size:13px;width:44px}
+  #semBox{position:relative;width:100%;aspect-ratio:1/1;max-height:60vh;border-radius:28px;overflow:hidden;touch-action:none}
+  #semBox canvas{display:block;width:100%;height:100%}
+  .exam{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #ffffff25}
+  .exam .days{min-width:58px;text-align:center;border-radius:14px;padding:6px 4px;font-weight:800;line-height:1.1;background:#ffffff30}
+  .exam .days small{display:block;font-size:10px;font-weight:600}
+  .cork{background:#d8b48a;border-radius:20px;padding:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:12px;min-height:60px;box-shadow:inset 0 0 0 6px #b98a5c}
+  .note{color:#3b3f78;padding:12px 10px 8px;border-radius:4px;font-size:14px;line-height:1.35;box-shadow:0 4px 10px #0002;position:relative;word-wrap:break-word}
+  .note:before{content:"";position:absolute;top:-5px;left:50%;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:#e8607a;box-shadow:0 2px 2px #0003}
+  .note small{display:block;margin-top:6px;opacity:.7;font-size:11px}
+  .note .x{position:absolute;right:4px;top:2px;cursor:pointer;opacity:.5;font-weight:700}
+  .vol{width:100%;accent-color:#fff}
+  .recap{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0;text-align:center}
+  .recap div{background:#ffffff40;border-radius:16px;padding:10px}
+  .recap b{display:block;font-size:22px}
+  #nav button{padding-left:4px;padding-right:4px}
 </style>
 </head>
 <body>
@@ -126,6 +141,7 @@
 <nav id="nav" class="hidden">
   <button data-v="lernen" class="on">Lernen</button>
   <button data-v="stadt">Stadt</button>
+  <button data-v="seminar">Seminar</button>
   <button data-v="battle">Battle</button>
   <button data-v="profil">Profil</button>
 </nav>
@@ -164,6 +180,10 @@
       </div>
       <p class="muted" style="text-align:center;font-size:12px;margin-top:12px">1 Minute = 1 Münze · volle Runde +5 · ab 3 Tagen Streak +20 %</p>
     </div>
+    <div class="card"><h2>Lern-Musik</h2><div class="chips" id="musicChips" style="justify-content:flex-start"></div><input type="range" class="vol" id="musicVol" min="0" max="100" value="50"></div>
+    <div class="card"><h2>Prüfungen</h2><div id="examList"></div>
+      <div class="row" style="margin-top:10px;align-items:flex-end"><label style="flex:2">Prüfung<input id="exName" maxlength="40" placeholder="z.B. Bio Klausur"></label><label style="flex:2">Datum<input type="date" id="exDate"></label><label style="flex:1">Std.<input type="number" id="exHours" value="10" min="1" max="200"></label></div>
+      <button class="btn ghost" id="btnExam" style="margin-top:8px">+ Prüfung eintragen</button></div>
     <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Meine Ziele</h2><a href="#" id="btnGoals" class="muted">Ziele ändern</a></div><div class="goals" id="goalBox" style="margin-top:8px"></div></div>
     <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Meine Abzeichen</h2><a href="#" id="toBadges" class="muted">alle ansehen</a></div><div class="shelf" id="shelf" style="margin-top:8px"></div></div>
     <div class="card"><h2>Heute</h2><div id="todayBox" class="muted"></div></div>
@@ -182,6 +202,9 @@
       <button id="wReset" title="Ansicht zurücksetzen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
     </div></div>
     <p class="muted" id="cityHint" style="text-align:center">Ziehen zum Drehen · Zwei Finger / Mausrad zum Zoomen</p>
+    <div class="card"><h2 id="pinTitle">Pinnwand</h2><div class="cork" id="cork"></div>
+      <div id="pinForm" class="hidden" style="margin-top:10px"><textarea id="pinText" maxlength="140" rows="2" placeholder="Schreib was Liebes, z.B. Du schaffst das!" style="width:100%;border-radius:14px;padding:10px;border:0;font:inherit"></textarea>
+      <div class="row" style="justify-content:space-between;margin-top:6px"><div class="swrow" id="pinCols"></div><button class="btn" id="btnPin">Anpinnen</button></div></div></div>
     <div class="card" id="shopCard">
       <div class="chips"><span class="chip on" data-mode="build">Bauen</span><span class="chip" data-mode="move">Verschieben</span><span class="chip" data-mode="rotate">Drehen</span><span class="chip" data-mode="sell">Abreißen</span></div>
       <div class="chips" id="catBar"></div>
@@ -202,6 +225,14 @@
       <div class="chips" id="fcatBar"></div>
       <div class="shop" id="fshop"></div>
     </div>
+  </section>
+
+  <!-- SEMINAR -->
+  <section id="v-seminar" class="hidden">
+    <h2 style="margin:0 0 4px">Seminarraum</h2>
+    <p class="muted" id="semInfo" style="margin:0 0 10px"></p>
+    <div id="semBox"></div>
+    <div class="card" style="margin-top:12px" id="semCtrl"></div>
   </section>
 
   <!-- BATTLE -->
@@ -236,7 +267,7 @@
       <div id="wardrobe"></div>
     </div>
     <div class="card"><h2>Mein Haustier</h2><div id="petCard"></div></div>
-    <div class="card"><h2>Lern-Kalender</h2><div class="heat" id="heat"></div><p class="muted" id="heatInfo" style="margin:8px 0 0"></p></div>
+    <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Lern-Kalender</h2><a href="#" id="btnRecap" class="muted">Wochenrückblick</a></div><div class="heat" id="heat"></div><p class="muted" id="heatInfo" style="margin:8px 0 0"></p></div>
     <div class="card"><h2>Meine Kurse</h2><div id="courseStats"></div>
       <button class="btn ghost" id="btnAddCourse2" style="margin-top:10px">+ Kurs hinzufügen</button></div>
     <div class="card"><h2>Gästebuch</h2><div id="giftLog" class="muted" style="margin-bottom:8px"></div><div id="guestbook" class="muted"></div></div>
@@ -353,7 +384,7 @@ function listenGroup(){
   if(db){unsub=db.collection("lernstadt").where("group","==",me.group).onSnapshot(s=>{
     others={};s.forEach(d=>{others[d.id]=d.data()});
     const mine=others[key(me.group,me.name)]; if(mine && mine.coins!==undefined && !timerRunning() && !dirty) me={...mine};
-    if(!seasonChecked){seasonChecked=true;checkSeason()}
+    if(!seasonChecked){seasonChecked=true;checkSeason();setTimeout(()=>showRecap(),1500)}
     render();
   })}else{others={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith("ls_u_")){const u=JSON.parse(localStorage.getItem(k));if(u.group===me.group)others[k.slice(5)]=u}}}
 }
@@ -489,7 +520,7 @@ function finish(){
   const day=new Date().toISOString().slice(0,10), yest=new Date(Date.now()-864e5).toISOString().slice(0,10);
   if(me.lastDay!==day){me.streak=me.lastDay===yest?(me.streak||0)+1:1;me.lastDay=day}
   let coins=Math.round(mins*(t.bonus||1))+T.rounds*5; if(me.streak>=3)coins=Math.round(coins*1.2);
-  let fnote="";if(T.focus){if(!T.breaks&&mins>=10){coins=Math.round(coins*1.25);me.focusClean=(me.focusClean||0)+1;fnote=" · Fokus makellos +25 %"}
+  let fnote="";if(T.cls){coins=Math.round(coins*1.1);fnote=" · gemeinsam +10 %";seat(false)}if(T.focus){if(!T.breaks&&mins>=10){coins=Math.round(coins*1.25);me.focusClean=(me.focusClean||0)+1;fnote=" · Fokus makellos +25 %"}
     else if(T.breaks){coins=Math.max(Math.round(coins*.4),Math.round(coins*(1-.15*T.breaks)));fnote=` · Fokus ${T.breaks}x unterbrochen`}}
   const dk=dayKey(),gBefore=[dayMin(me,dk),weekMin(me)];
   const minBefore=me.totalMin;me.coins+=coins;me.totalMin+=mins;me.sessionCount=(me.sessionCount||(me.sessions||[]).length)+1;
@@ -531,7 +562,7 @@ const SEASON_WARM=()=>{const m=new Date().getMonth();return m>=4&&m<=8};
 const SPK_ON='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
 const SPK_OFF='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
 function drawMute(){$("#btnMute").innerHTML=muted?SPK_OFF:SPK_ON;$("#btnMute").title=muted?"Ton einschalten":"Ton ausschalten"}
-$("#btnMute").onclick=()=>{muted=!muted;localStorage.setItem("ls_mute",muted?"1":"0");drawMute();if(muted)rainSound(false);else{ac();sfx("click")}};
+$("#btnMute").onclick=()=>{muted=!muted;localStorage.setItem("ls_mute",muted?"1":"0");drawMute();if(muted){rainSound(false);if(music){const k=musicKind;stopMusic();musicKind=k;drawMusic()}}else{ac();sfx("click");if(musicKind!=="off")startMusic(musicKind)}};
 drawMute();
 
 // ---------- Himmel & Wetter für die ganze App ----------
@@ -706,7 +737,7 @@ function drawWardrobe(){
 $("#btnRename").onclick=()=>{const n=prompt("Wie soll deine Welt heißen?",me.worldName||"");if(n===null)return;me.worldName=n.trim().slice(0,30);save();toast("Name gespeichert")};
 
 // ---------- Inseln ----------
-const ISLANDS=[{n:"Wiesen-Insel"},{n:"Blüten-Insel",lv:5,p:200},{n:"Strand-Insel",lv:10,p:500},{n:"Schnee-Insel",lv:15,p:1000}];
+const ISLANDS=[{n:"Wiesen-Insel"},{n:"Blüten-Insel",lv:5,p:200},{n:"Strand-Insel",lv:10,p:500},{n:"Schnee-Insel",lv:15,p:1000},{n:"Wolken-Insel",lv:20,p:1500},{n:"Lavendel-Insel",lv:25,p:2500},{n:"Kristall-Insel",lv:30,p:4000}];
 let curIsland=0;
 function getCity(u,k){return k===0?u.city:(u.islands||{})[k]}
 function ownedIslands(u){return ISLANDS.map((_,k)=>k).filter(k=>getCity(u,k))}
@@ -766,7 +797,7 @@ const ACTIVE_MS=25000;
 function listenVisits(){
   if(!db)return; if(unsubV)unsubV();
   unsubV=db.collection("lernstadt_visits").where("group","==",me.group).onSnapshot(s=>{
-    visits={};gifts={};s.forEach(d=>{const x=d.data();if(x.kind)gifts[d.id]=x;else visits[d.id]=x});claimGifts();
+    visits={};gifts={};s.forEach(d=>{const x=d.data();if(x.kind)gifts[d.id]=x;else visits[d.id]=x});claimGifts();checkNotes();if(view==="seminar")drawSeminar();if(view==="stadt")drawPins();
     Object.values(visits).forEach(v=>{ // Begrüßung, wenn jemand neu reinkommt
       if(v.host===myId()&&v.here&&Date.now()-v.at<ACTIVE_MS&&greeted[v.visitor]!==v.since){greeted[v.visitor]=v.since;
         if(Date.now()-v.since<ACTIVE_MS){toast(`${v.visitorName} besucht gerade deine Welt!`);notify("Besuch!",`${v.visitorName} besucht gerade deine Welt.`)}}
@@ -885,12 +916,12 @@ function render(){
   $("#xpLvl").textContent="Lv."+L;$("#xpTxt").textContent=(hi-me.totalMin)+" Min bis Lv."+(L+1);$("#xpFill").style.width=Math.max(8,(me.totalMin-lo)/(hi-lo)*100)+"%";
   if(view==="lernen"&&window.World)World.show(me,{mount:"#miniBox",mini:true,island:0,pet:petView(me)});
   drawFocus();drawReact();
-  if(view==="lernen"){drawLive();drawCourses();drawShelf();drawGoals();const day=new Date().toDateString();const today=(me.sessions||[]).filter(s=>new Date(s.at).toDateString()===day);
+  if(view==="lernen"){drawLive();drawCourses();drawShelf();drawGoals();drawExams();const day=new Date().toDateString();const today=(me.sessions||[]).filter(s=>new Date(s.at).toDateString()===day);
     $("#todayBox").innerHTML=today.length?today.map(s=>`${new Date(s.at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})} · ${[s.course,s.subject].filter(Boolean).map(esc).join(" – ")||"Lernen"} · ${s.min} Min · ${s.tech}`).join("<br>")+`<br><b>Summe: ${today.reduce((a,s)=>a+s.min,0)} Min</b>`:"Noch nichts gelernt heute – starte eine Session!"}
   if(view==="stadt"){const u=viewing?allUsers()[viewing]:me;
     $("#cityTitle").textContent=u.worldName||(viewing?`Welt von ${u.name}`:"Meine Welt");$("#btnRename").classList.toggle("hidden",!!viewing);
     $("#btnBack").classList.toggle("hidden",!viewing);$("#shopCard").classList.toggle("hidden",!!viewing);
-    drawHomeBar(u);drawGrid(u);if(!viewing)drawShop()}
+    drawHomeBar(u);drawPins();drawGrid(u);if(!viewing)drawShop()}
   if(view==="battle"){const us=Object.entries(allUsers()).sort((a,b)=>weekMin(b[1])-weekMin(a[1]));const max=Math.max(1,...us.map(x=>weekMin(x[1])));
     $("#weekInfo").textContent="Wer lernt diese Woche am meisten? Reset jeden Montag. Tippe auf einen Namen, um die Stadt anzusehen.";
     $("#board").innerHTML="<tr><th>#</th><th>Name</th><th>Woche</th><th>Gesamt</th><th>Gebäude</th></tr>"+us.map(([id,u],i)=>`<tr><td>${["","",""][i]||i+1}</td><td><a href="#" data-id="${id}">${esc(u.name)}</a>${u.worldName?` <span class="muted">· ${esc(u.worldName)}</span>`:""} <span class="muted">Lvl ${level(u.totalMin)}${u.streak>=2?" · "+u.streak+" Tage Streak":""}</span><div class="bar"><div style="width:${weekMin(u)/max*100}%"></div></div></td><td>${hm(weekMin(u))}</td><td>${hm(u.totalMin)}</td><td>${allTiles(u).filter(Boolean).length}</td></tr>`).join("");
@@ -899,6 +930,7 @@ function render(){
     const feed=us.flatMap(([,u])=>(u.sessions||[]).slice(0,10).map(s=>({...s,name:u.name}))).sort((a,b)=>b.at-a.at).slice(0,15);
     $("#feed").innerHTML=feed.map(s=>`<b>${esc(s.name)}</b> hat ${s.min} Min ${s.course?esc(s.course)+" ":""}gelernt (${s.tech}${s.subject?", "+esc(s.subject):""}) · ${new Date(s.at).toLocaleString([], {weekday:"short",hour:"2-digit",minute:"2-digit"})}`).join("<br>")||"Noch keine Sessions."}
   if(view==="innen")drawInterior();
+  if(view==="seminar")drawSeminar();
   if(view==="profil"){drawNotif();drawWardrobe();drawCourseStats();drawGuestbook();drawPet();drawHeat();drawGiftLog();$("#pName").textContent=""+me.name+" · Gruppe „"+me.group+"“";
     const techs={};(me.sessions||[]).forEach(s=>techs[s.tech]=(techs[s.tech]||0)+s.min);
     $("#pStats").innerHTML=`Level <b>${level(me.totalMin)}</b> · Gesamt <b>${hm(me.totalMin)}</b> · Diese Woche <b>${hm(weekMin(me))}</b> · Streak <b>${me.streak||0} </b><br><br>`+Object.entries(techs).map(([k,v])=>`${k}: ${hm(v)}`).join("<br>");
@@ -965,14 +997,14 @@ async function sendGift(to,kind,coins=0){if(!db)return toast("Nur mit Online-Syn
   const id="gift_"+myId()+"_"+Date.now()+"_"+Math.random().toString(36).slice(2,6);const u=allUsers()[to]||{};
   await db.collection("lernstadt_visits").doc(id).set({kind,group:me.group,from:myId(),fromName:me.name,to,toName:u.name||"",coins,at:Date.now(),claimed:false});
   sfx(coins?"coin":"chime");toast(kind==="heart"?"Herz verschickt":kind==="cheer"?"Angefeuert!":`${coins} Münzen an ${u.name} verschenkt`)}
-function claimGifts(){Object.entries(gifts).forEach(([id,g])=>{if(g.to!==myId()||g.claimed)return;g.claimed=true;
+function claimGifts(){Object.entries(gifts).forEach(([id,g])=>{if(!["heart","cheer","coins"].includes(g.kind)||g.to!==myId()||g.claimed)return;g.claimed=true;
   if(g.coins)me.coins+=g.coins;if(g.kind==="heart")me.hearts=(me.hearts||0)+1;save();
   db.collection("lernstadt_visits").doc(id).set({claimed:true},{merge:true}).catch(()=>{});
   const gt=g.kind==="heart"?`${g.fromName} hat dir ein Herz geschickt`:g.kind==="cheer"?`${g.fromName} feuert dich an!`:`${g.fromName} hat dir ${g.coins} Münzen geschenkt!`;toast(gt);notify("Huss",gt);sfx("chime")})}
 function drawReact(){const on=view==="stadt"&&viewing&&db;$("#reactBar").classList.toggle("hidden",!on);if(!on)return;const u=allUsers()[viewing]||{};
   $("#reactBar").innerHTML=`<button class="btn ghost" data-r="heart">Herz senden</button>${u.live?`<button class="btn ghost" data-r="cheer">Anfeuern</button>`:""}<button class="btn ghost" data-r="10">10 Münzen schenken</button><button class="btn ghost" data-r="25">25 schenken</button>`;
   $$("#reactBar [data-r]").forEach(b=>b.onclick=()=>{const r=b.dataset.r;if(+r){if(confirm(`${r} Münzen an ${u.name} schenken?`))sendGift(viewing,"coins",+r)}else sendGift(viewing,r)})}
-function drawGiftLog(){const l=Object.values(gifts).filter(g=>g.to===myId()).sort((a,b)=>b.at-a.at).slice(0,8);
+function drawGiftLog(){const l=Object.values(gifts).filter(g=>["heart","cheer","coins"].includes(g.kind)&&g.to===myId()).sort((a,b)=>b.at-a.at).slice(0,8);
   $("#giftLog").innerHTML=(me.hearts?`<b>${me.hearts} ${me.hearts===1?"Herz":"Herzen"}</b> bekommen<br>`:"")+l.map(g=>`${esc(g.fromName)}: ${g.kind==="heart"?"Herz":g.kind==="cheer"?"angefeuert":g.coins+" Münzen"} · ${ago(g.at)}`).join("<br>")}
 
 // ---------- Innenräume ----------
@@ -1061,6 +1093,122 @@ $("#btnNotif").onclick=async()=>{if(notifOK()){localStorage.setItem("ls_notify",
 let seenDuels=null;
 function notifyDuels(){const mine=Object.values(duels).filter(d=>d.status==="pending"&&d.b===myId()).map(d=>d.id);
   if(seenDuels)mine.filter(id=>!seenDuels.includes(id)).forEach(id=>notify("Duell-Herausforderung",`${duels[id].aName} fordert dich heraus (Einsatz ${duels[id].stake})`));seenDuels=mine}
+
+// ---------- Prüfungs-Countdown ----------
+$("#exDate").min=dayKey();
+const daysTo=d=>Math.round((new Date(d+"T00:00:00")-new Date(dayKey()+"T00:00:00"))/864e5);
+function examDone(e){return(me.sessions||[]).filter(s=>s.at>=e.created&&(e.cid?s.cid===e.cid:true)).reduce((a,s)=>a+s.min,0)}
+function drawExams(){const L=(me.exams||[]).filter(e=>daysTo(e.date)>=0).sort((a,b)=>a.date.localeCompare(b.date));
+  $("#examList").innerHTML=L.map(e=>{const d=daysTo(e.date),done=examDone(e),goal=e.hours*60,left=Math.max(0,goal-done),per=Math.ceil(left/Math.max(1,d));
+    const col=d<=3?"#ff9f9f":d<=10?"#ffd36b":"#8fe0b0";
+    return `<div class="exam"><div class="days" style="background:${col};color:#3b3f78">${d===0?"Heute":d}<small>${d===0?"":d===1?"Tag":"Tage"}</small></div><div style="flex:1"><b>${esc(e.name)}</b>${e.course?` <span class="muted">· ${esc(e.course)}</span>`:""}
+      <div class="meter"><div style="width:${Math.min(100,done/goal*100)}%"></div></div><span class="muted" style="font-size:12px">${hm(done)} von ${hm(goal)} vorbereitet${left?` · Empfehlung: ${hm(per)} pro Tag`:" · geschafft!"}</span></div>
+      <span class="muted" data-delex="${e.id}" style="cursor:pointer;padding:4px">x</span></div>`}).join("")||`<p class="muted" style="margin:0">Trag deine nächsten Prüfungen ein. Lernzeit im gewählten Kurs zählt automatisch zur Vorbereitung.</p>`;
+  $$("[data-delex]").forEach(x=>x.onclick=()=>{if(!confirm("Prüfung löschen?"))return;me.exams=me.exams.filter(e=>e.id!==x.dataset.delex);save()})}
+$("#btnExam").onclick=()=>{const n=$("#exName").value.trim(),d=$("#exDate").value,h=+$("#exHours").value||10;
+  if(!n||!d)return toast("Bitte Name und Datum eintragen");if(daysTo(d)<0)return toast("Das Datum liegt in der Vergangenheit");const c=curCourse();
+  me.exams=[...(me.exams||[]),{id:"e"+Date.now(),name:n,date:d,hours:h,cid:c?c.id:"",course:c?c.n:"",created:Date.now()}];$("#exName").value="";save();
+  toast(c?`Prüfung eingetragen – Lernzeit in ${c.n} zählt dazu`:"Prüfung eingetragen – wähle oben einen Kurs, damit nur passende Lernzeit zählt")};
+
+// ---------- Lern-Musik ----------
+const MUSIC=[["off","Aus"],["rain","Regen"],["cafe","Café"],["fire","Kaminfeuer"],["forest","Wald"],["lofi","Lo-Fi"]];
+let music=null,musicKind="off",musicVol=+(localStorage.getItem("ls_mvol")||50);
+$("#musicVol").value=musicVol;
+function noiseBuf(a,brown){const n=a.sampleRate*3,b=a.createBuffer(1,n,a.sampleRate),d=b.getChannelData(0);let l=0;for(let i=0;i<n;i++){const w=Math.random()*2-1;if(brown){l=(l+.02*w)/1.02;d[i]=l*3.5}else d[i]=w}return b}
+function stopMusic(){if(!music)return;clearInterval(music.iv);try{music.out.gain.setTargetAtTime(0,music.a.currentTime,.3)}catch(e){}const m=music;setTimeout(()=>m.nodes.forEach(n=>{try{n.stop()}catch(e){}}),800);music=null}
+function startMusic(kind){stopMusic();musicKind=kind;localStorage.setItem("ls_music",kind);drawMusic();if(kind==="off"||muted)return;
+  const a=ac();if(!a)return;const out=a.createGain();out.gain.value=0;out.connect(a.destination);out.gain.setTargetAtTime(musicVol/100*.6,a.currentTime,.5);
+  const m={a,out,nodes:[],iv:null};music=m;
+  const loop=(brown,type,freq,q,vol)=>{const s=a.createBufferSource();s.buffer=noiseBuf(a,brown);s.loop=true;const f=a.createBiquadFilter();f.type=type;f.frequency.value=freq;f.Q.value=q||.7;const g=a.createGain();g.gain.value=vol;s.connect(f).connect(g).connect(out);s.start();m.nodes.push(s);return g};
+  const blip=(f,d,v,type="sine",when=0)=>{const o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.value=f;const t=a.currentTime+when;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(out);o.start(t);o.stop(t+d+.05)};
+  const burst=(f,d,v)=>{const s=a.createBufferSource();s.buffer=noiseBuf(a,false);const fl=a.createBiquadFilter();fl.type="bandpass";fl.frequency.value=f;fl.Q.value=2;const g=a.createGain();const t=a.currentTime;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);s.connect(fl).connect(g).connect(out);s.start(t,Math.random()*2);s.stop(t+d+.05)};
+  if(kind==="rain"){loop(false,"lowpass",1400,.5,.5);loop(false,"highpass",4000,.5,.06);m.iv=setInterval(()=>{for(let i=0;i<3;i++)if(Math.random()<.6)burst(2500+Math.random()*2500,.03,.25)},120)}
+  if(kind==="cafe"){loop(true,"bandpass",500,.6,.9);loop(true,"lowpass",250,.5,.5);m.iv=setInterval(()=>{if(Math.random()<.25)blip(2600+Math.random()*1500,.25,.04,"sine");if(Math.random()<.12){blip(1800,.12,.03);blip(2400,.18,.025,"sine",.08)}},500)}
+  if(kind==="fire"){loop(true,"lowpass",380,.5,1);m.iv=setInterval(()=>{const n=Math.random()<.3?3:1;for(let i=0;i<n;i++)if(Math.random()<.5)burst(1500+Math.random()*3000,.02+Math.random()*.04,.5)},150)}
+  if(kind==="forest"){loop(true,"lowpass",600,.4,.45);loop(false,"bandpass",900,.4,.03);m.iv=setInterval(()=>{if(Math.random()<.18){const f=2600+Math.random()*1800;for(let i=0;i<2+Math.random()*3;i++){blip(f+i*120,.08,.05,"sine",i*.11)}}},700)}
+  if(kind==="lofi"){loop(false,"bandpass",3000,1,.015);let bar=0;const CH=[[261.6,329.6,392,493.9],[220,261.6,329.6,392],[174.6,220,261.6,329.6],[196,246.9,293.7,349.2]];
+    const play=()=>{const ch=CH[bar%4],b=2.4;ch.forEach((f,i)=>{blip(f/2,b*.95,.05,"triangle",i*.02);blip(f,b*.6,.025,"sine",.6+i*.12)});
+      [0,1.2].forEach(t=>blip(55,.35,.35,"sine",t));[.6,1.8].forEach(t=>burst(200,.12,.25));[0,.3,.6,.9,1.2,1.5,1.8,2.1].forEach(t=>{const s=a.createBufferSource();s.buffer=noiseBuf(a,false);const f=a.createBiquadFilter();f.type="highpass";f.frequency.value=7000;const g=a.createGain(),tt=a.currentTime+t;g.gain.setValueAtTime(.06,tt);g.gain.exponentialRampToValueAtTime(.0001,tt+.05);s.connect(f).connect(g).connect(out);s.start(tt);s.stop(tt+.08)});
+      if(Math.random()<.7)[0,1,2].forEach(i=>blip(ch[(i*2+bar)%4]*2,.4,.03,"sine",.3+i*.6+Math.random()*.1));bar++};play();m.iv=setInterval(play,2400)}}
+function drawMusic(){$("#musicChips").innerHTML=MUSIC.map(([k,n])=>`<span class="chip ${k===musicKind?"on":""}" data-mus="${k}">${n}</span>`).join("");
+  $$("#musicChips [data-mus]").forEach(c=>c.onclick=()=>{if(muted&&c.dataset.mus!=="off")toast("Ton ist aus – oben am Lautsprecher einschalten");startMusic(c.dataset.mus)})}
+$("#musicVol").oninput=e=>{musicVol=+e.target.value;localStorage.setItem("ls_mvol",musicVol);if(music)music.out.gain.setTargetAtTime(musicVol/100*.6,music.a.currentTime,.1)};
+drawMusic();
+
+// ---------- Wochenrückblick ----------
+function weekStats(ws){const we=ws+7*864e5,D=daily(me);let total=0,days=0,best=["",0];
+  for(let i=0;i<7;i++){const d=new Date(ws+i*864e5+3600e3),k=dayKey(d),m=D[k]||0;total+=m;if(m)days++;if(m>best[1])best=[d.toLocaleDateString("de-DE",{weekday:"long"}),m]}
+  const ss=(me.sessions||[]).filter(s=>s.at>=ws&&s.at<we),cs={};ss.forEach(s=>{if(s.course)cs[s.course]=(cs[s.course]||0)+s.min});
+  const top=Object.entries(cs).sort((a,b)=>b[1]-a[1])[0];return{total,days,best,n:ss.length,top}}
+function weekMinOf(u,ws){const D=daily(u);let t=0;for(let i=0;i<7;i++)t+=D[dayKey(new Date(ws+i*864e5+3600e3))]||0;return t}
+function showRecap(force){const ws=weekStart()-7*864e5,k=dayKey(new Date(ws));if(!force&&(me.recapSeen===k||(me.created&&me.created>weekStart())))return;
+  const A=weekStats(ws),B=weekStats(ws-7*864e5),diff=B.total?Math.round((A.total-B.total)/B.total*100):null;
+  const rk=Object.entries(allUsers()).map(([id,u])=>[id,weekMinOf(u,ws)]).sort((a,b)=>b[1]-a[1]);const pos=rk.findIndex(x=>x[0]===myId())+1;
+  me.recapSeen=k;save();
+  $("#celebrateBox").innerHTML=`<p style="font-weight:700;letter-spacing:1px;margin:0">WOCHENRÜCKBLICK</p><h3 style="margin:4px 0">${new Date(ws).toLocaleDateString("de-DE",{day:"numeric",month:"short"})} – ${new Date(ws+6*864e5).toLocaleDateString("de-DE",{day:"numeric",month:"short"})}</h3>
+    <div class="recap"><div><b>${hm(A.total)}</b>gelernt</div><div><b>${diff===null?"–":(diff>=0?"+":"")+diff+" %"}</b>zur Woche davor</div><div><b>${A.days}/7</b>Lerntage</div><div><b>${A.n}</b>Sessions</div></div>
+    <p style="margin:6px 0">${A.top?`Am meisten: <b>${esc(A.top[0])}</b> (${hm(A.top[1])})<br>`:""}${A.best[1]?`Bester Tag: <b>${A.best[0]}</b> (${hm(A.best[1])})<br>`:""}${rk.length>1&&A.total?`Platz <b>${pos}</b> von ${rk.length} in deiner Gruppe`:""}</p>
+    <p class="muted" style="margin:6px 0">${A.total===0?"Neue Woche, neue Chance – du schaffst das!":diff!==null&&diff>0?"Stark, du hast dich gesteigert!":A.days>=5?"Super konstant geblieben!":"Weiter so – jede Minute zählt."}</p>
+    <button class="btn" id="celebrateOk" style="margin-top:6px">Los geht's</button>`;
+  $("#celebrate").classList.remove("hidden");if(A.total)confetti();$("#celebrateOk").onclick=()=>$("#celebrate").classList.add("hidden")}
+$("#btnRecap").onclick=e=>{e.preventDefault();showRecap(true)};
+
+// ---------- Pinnwand ----------
+const PINC=["#fff59d","#ffd1dc","#c8f2d8","#cfe3ff","#e6d6ff"];let pinCol=PINC[0];
+function notesFor(id){return Object.entries(gifts).filter(([,g])=>g.kind==="note"&&g.to===id&&!g.removed).sort((a,b)=>b[1].at-a[1].at)}
+function drawPins(){const host=viewing||myId(),u=allUsers()[host]||{},L=notesFor(host);
+  $("#pinTitle").textContent=viewing?`Pinnwand von ${u.name}`:"Meine Pinnwand";
+  $("#cork").innerHTML=L.map(([id,n])=>`<div class="note" style="background:${n.color};transform:rotate(${((id.charCodeAt(id.length-1)%7)-3)*1.2}deg)">${!viewing||n.from===myId()?`<span class="x" data-unpin="${id}">x</span>`:""}${esc(n.text)}<small>${esc(n.fromName)} · ${ago(n.at)}</small></div>`).join("")||`<p class="muted" style="margin:0;color:#5a4030">${viewing?"Noch leer – hinterlass die erste liebe Nachricht!":"Hier pinnen deine Freunde liebe Nachrichten an, wenn sie dich besuchen."}</p>`;
+  $("#pinForm").classList.toggle("hidden",!viewing||!db);
+  $("#pinCols").innerHTML=PINC.map(c=>`<span class="swatch ${c===pinCol?"on":""}" data-pc="${c}" style="background:${c}"></span>`).join("");
+  $$("#pinCols [data-pc]").forEach(x=>x.onclick=()=>{pinCol=x.dataset.pc;drawPins()});
+  $$("#cork [data-unpin]").forEach(x=>x.onclick=()=>{if(!confirm("Notiz abnehmen?"))return;gifts[x.dataset.unpin].removed=true;db.collection("lernstadt_visits").doc(x.dataset.unpin).set({removed:true},{merge:true});drawPins()})}
+$("#btnPin").onclick=async()=>{const t=$("#pinText").value.trim();if(!t||!viewing||!db)return;const u=allUsers()[viewing]||{};
+  const id="note_"+myId()+"_"+Date.now()+"_"+Math.random().toString(36).slice(2,6);
+  const n={kind:"note",group:me.group,from:myId(),fromName:me.name,to:viewing,toName:u.name||"",text:t.slice(0,140),color:pinCol,at:Date.now()};gifts[id]=n;
+  await db.collection("lernstadt_visits").doc(id).set(n);$("#pinText").value="";sfx("place");toast("Angepinnt!");drawPins()};
+let seenNotes=JSON.parse(localStorage.getItem("ls_seen_notes")||"null");
+function checkNotes(){if(!me)return;const mine=notesFor(myId()).map(([id])=>id);if(seenNotes){const nw=notesFor(myId()).filter(([id])=>!seenNotes.includes(id));
+    nw.forEach(([,n])=>{toast(`${n.fromName} hat dir etwas an die Pinnwand geheftet`);notify("Neue Nachricht",`${n.fromName}: ${n.text}`)})}
+  seenNotes=mine;localStorage.setItem("ls_seen_notes",JSON.stringify(mine))}
+
+// ---------- Seminarraum (gemeinsam lernen) ----------
+const SEATS=[13,15,17,19,21,23,25,27,29];
+const CLASS_ITEMS=(()=>{const it=Array(36).fill(null);SEATS.forEach(i=>it[i]="f_schooldesk");it[3]="f_teacherdesk";it[0]="f_plant";it[5]="f_plant";it[30]="f_bookshelf";it[35]="f_clock";it[11]="f_water";return it})();
+const SEM_TECH=[["pomodoro",25,5,"Pomodoro 25/5"],["deep",50,10,"Deep Work 50/10"],["sprint",15,3,"Sprint 15/3"]];
+let semTech=0,semTopicV="";
+const cls=()=>{const c=Object.values(gifts).find(g=>g.kind==="class"&&g.group===me.group);if(!c||!c.active)return null;
+  const any=seated().length;return any||Date.now()-c.start<120e3?c:null};
+const seated=()=>Object.values(gifts).filter(g=>g.kind==="seat"&&g.here&&Date.now()-g.at<4*3600e3).sort((a,b)=>a.since-b.since);
+const inClass=()=>T&&T.cls;
+function classPhase(c,now=Date.now()){const cyc=(c.w+c.b)*60e3,el=Math.max(0,now-c.start),n=Math.floor(el/cyc),r=el%cyc;
+  return r<c.w*60e3?{phase:"work",phaseStart:c.start+n*cyc,round:n,left:c.w*60e3-r}:{phase:"break",phaseStart:c.start+n*cyc+c.w*60e3,round:n,left:cyc-r}}
+async function seat(here){if(!db)return;await db.collection("lernstadt_visits").doc("seat_"+myId()).set({kind:"seat",group:me.group,user:myId(),name:me.name,avatar:avatarOf(me),here,at:Date.now(),since:here?(T&&T.started)||Date.now():0})}
+async function startClass(){if(T)return toast("Beende zuerst deine laufende Session");const [id,w,b,n]=SEM_TECH[semTech];
+  const c={kind:"class",group:me.group,active:true,tech:id,techName:n,w,b,start:Date.now(),by:myId(),byName:me.name,topic:$("#semTopic").value.trim().slice(0,40)};
+  gifts["class_"+me.group]=c;await db.collection("lernstadt_visits").doc("class_"+me.group).set(c);joinClass()}
+function joinClass(){const c=cls();if(!c)return;if(T&&!T.cls)return toast("Beende zuerst deine laufende Session");
+  const P=classPhase(c),cc=curCourse();T={tech:c.tech,w:c.w,b:c.b,phase:P.phase,phaseStart:P.phaseStart,started:Date.now(),studied:P.phase==="work"?-Math.floor((Date.now()-P.phaseStart)/60000):0,rounds:0,
+    cid:cc?cc.id:"",course:cc?cc.n:"",subject:c.topic||"",paused:null,cls:c.start,focus:false,breaks:0};
+  persistT();runTick();setLive();seat(true);sfx("start");toast("Du sitzt im Seminarraum – viel Erfolg!");render()}
+function leaveClass(){seat(false);finish()}
+setInterval(()=>{if(me&&inClass()&&!document.hidden)seat(true)},60e3);
+setInterval(()=>{if(me&&view==="seminar")updateBoard()},1000);
+function updateBoard(){const c=cls();if(!window.World)return;
+  if(!c)return World.drawBoard(["Seminarraum","--:--","Starte eine gemeinsame Session!"]);
+  if(inClass()&&T.cls!==c.start){} // andere Session: eigener Timer läuft weiter
+  const P=classPhase(c),n=seated().length;
+  World.drawBoard([c.topic||c.techName,fmt(P.left/1000),`${P.phase==="work"?"Lernphase":"Pause"} · Runde ${P.round+1} · ${n} ${n===1?"Person":"Personen"} dabei`])}
+function drawSeminar(){if(!me)return;const c=cls(),S=seated(),joined=inClass()&&c&&T.cls===c.start;
+  $("#semInfo").textContent=!db?"Nur mit Online-Sync verfügbar.":c?`${c.byName} hat eine ${c.techName}-Session gestartet. Alle lernen mit demselben Timer – gemeinsam gibt es +10 % Münzen.`:"Hier lernt ihr zusammen wie im Klassenzimmer: Einer startet, alle anderen setzen sich dazu.";
+  if(window.World)World.showRoom({wall:"mint",floor:"light",items:CLASS_ITEMS,rot:{}},{mount:"#semBox",editable:false,board:true,seats:SEATS,students:c?S.slice(0,9).map(x=>({avatar:x.avatar,name:x.name,me:x.user===myId()})):[]});
+  updateBoard();
+  $("#semCtrl").innerHTML=!db?"":!c?`<h2>Gemeinsame Session starten</h2><div class="chips" style="justify-content:flex-start">${SEM_TECH.map((t,i)=>`<span class="chip ${i===semTech?"on":""}" data-st="${i}">${t[3]}</span>`).join("")}</div>
+      <input id="semTopic" maxlength="40" value="${esc(semTopicV)}" placeholder="Thema an der Tafel (optional), z.B. Mathe-Lerngruppe"><button class="btn big" id="semStart" style="margin-top:10px">Session starten</button>`
+    :`<h2>${S.length} im Raum</h2><p class="muted" style="margin:0 0 10px">${S.map(x=>esc(x.name)).join(", ")||"Noch niemand – setz dich dazu!"}</p>
+      ${joined?`<button class="btn ghost" id="semLeave">Raum verlassen und speichern</button>`:`<button class="btn big" id="semJoin">Hinsetzen und mitlernen</button>`}`;
+  $$("#semCtrl [data-st]").forEach(x=>x.onclick=()=>{semTech=+x.dataset.st;drawSeminar()});
+  if($("#semTopic"))$("#semTopic").oninput=e=>semTopicV=e.target.value;if($("#semStart"))$("#semStart").onclick=startClass;if($("#semJoin"))$("#semJoin").onclick=joinClass;if($("#semLeave"))$("#semLeave").onclick=leaveClass}
 
 const hm=m=>m>=60?Math.floor(m/60)+"h "+(m%60)+"m":m+"m";
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
