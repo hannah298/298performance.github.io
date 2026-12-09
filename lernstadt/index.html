@@ -49,6 +49,10 @@
   .chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;justify-content:center}
   .chip{background:var(--glass2);padding:9px 16px;border-radius:30px;cursor:pointer;font-size:14px;font-weight:600;transition:.2s;user-select:none}
   .chip.on{background:#fff;color:var(--deep)}
+  .liveRow{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}.liveRow:last-child{border:0}
+  .liveRow img{width:46px;height:46px;border-radius:50%;background:#ffffff50;flex:none}
+  .liveRow .dot{width:9px;height:9px;border-radius:50%;background:#7ff0a8;box-shadow:0 0 8px #7ff0a8;display:inline-block;margin-right:6px}
+  .cdot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
   .timer{font-weight:300;font-size:clamp(68px,20vw,112px);line-height:1;text-align:center;font-variant-numeric:tabular-nums;margin:4px 0 6px;letter-spacing:2px;text-shadow:0 4px 30px #3b3f7830}
   .phase{text-align:center;font-weight:600;color:var(--soft);font-size:15px}
   #worldBox{position:relative;width:100%;aspect-ratio:1/1;max-height:62vh;border-radius:28px;overflow:hidden;touch-action:none}
@@ -102,9 +106,11 @@
 
   <!-- LERNEN -->
   <section id="v-lernen" class="hidden">
+    <div class="card hidden" id="liveCard"><h2>Gerade am Lernen</h2><div id="liveList"></div></div>
     <div class="card bare">
       <div class="phase" id="phase">Bereit</div>
       <div class="timer" id="timer">25:00</div>
+      <div class="chips" id="courseChips"></div>
       <div class="chips" id="techChips"></div>
       <div id="customBox" class="row hidden" style="max-width:360px;margin:0 auto">
         <label style="flex:1">Lernen (Min)<input type="number" id="cWork" value="40" min="1" max="180"></label>
@@ -113,7 +119,7 @@
       <div id="miniBox"></div>
       <div class="xp"><div id="xpFill"></div><span><b id="xpLvl">Lv.1</b><b id="xpTxt"></b></span></div>
       <p class="muted" id="techDesc" style="text-align:center;margin:10px 0"></p>
-      <div style="max-width:360px;margin:0 auto"><input id="inSubject" maxlength="40" placeholder="Was lernst du? z.B. Mathe – Integrale"></div>
+      <div style="max-width:360px;margin:0 auto"><input id="inSubject" maxlength="40" placeholder="Thema (optional), z.B. Integrale"></div>
       <div class="row" style="justify-content:center;margin-top:6px">
         <button class="btn big" id="btnStart">Start</button>
         <button class="btn ghost" id="btnStop">Beenden</button>
@@ -170,6 +176,8 @@
       <div style="text-align:center"><img id="avPrev" alt="" style="width:160px;height:160px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#ffffffd0,#ffffff50)"></div>
       <div id="wardrobe"></div>
     </div>
+    <div class="card"><h2>Meine Kurse</h2><div id="courseStats"></div>
+      <button class="btn ghost" id="btnAddCourse2" style="margin-top:10px">+ Kurs hinzufügen</button></div>
     <div class="card"><h2>Gästebuch</h2><div id="guestbook" class="muted"></div></div>
     <div class="card"><h2>Abzeichen</h2><div id="badges" class="chips"></div></div>
     <div class="card"><button class="btn ghost" id="btnLogout">Abmelden</button> <p class="muted" id="syncInfo"></p></div>
@@ -302,6 +310,57 @@ function show(v){view=v;$$("main>section").forEach(s=>s.classList.add("hidden"))
 let tech=TECH[0], T=JSON.parse(localStorage.getItem("ls_timer")||"null"), tick=null;
 const timerRunning=()=>!!T;
 function techLen(){if(tech.id==="custom")return[+$("#cWork").value||40,+$("#cBreak").value||8];return[tech.w,tech.b]}
+// ---------- Kurse ----------
+const CCOL=["#ff9f9f","#ffd36b","#8fe0b0","#8fc8ff","#c9a7ff","#ffb3d9","#9fe7e7","#ffbf8a"];
+let courseId=localStorage.getItem("ls_course")||"";
+const courses=()=>me.courses||[];
+const curCourse=()=>courses().find(c=>c.id===courseId)||null;
+function addCourse(){const n=prompt("Name des Kurses (z.B. Mathe, Bio, Englisch):");if(!n||!n.trim())return;
+  const c={id:"c"+Date.now().toString(36),n:n.trim().slice(0,30),c:CCOL[courses().length%CCOL.length]};
+  me.courses=[...courses(),c];courseId=c.id;localStorage.setItem("ls_course",courseId);save();toast(`Kurs „${c.n}“ angelegt`)}
+function renameCourse(id){const c=courses().find(x=>x.id===id);const n=prompt("Neuer Name:",c.n);if(!n||!n.trim())return;
+  me.courses=courses().map(x=>x.id===id?{...x,n:n.trim().slice(0,30)}:x);save()}
+function deleteCourse(id){const c=courses().find(x=>x.id===id);if(!confirm(`Kurs „${c.n}“ löschen? Deine gelernte Zeit bleibt erhalten.`))return;
+  me.courses=courses().filter(x=>x.id!==id);if(courseId===id)courseId="";save()}
+function drawCourses(){
+  $("#courseChips").innerHTML=courses().map(c=>`<span class="chip ${c.id===courseId?"on":""}" data-c="${c.id}"><span class="cdot" style="background:${c.c}"></span>${esc(c.n)}</span>`).join("")+
+    `<span class="chip" id="btnAddCourse">+ Kurs</span>`;
+  $$("#courseChips [data-c]").forEach(x=>x.onclick=()=>{if(T)return toast("Erst die laufende Session beenden");courseId=courseId===x.dataset.c?"":x.dataset.c;localStorage.setItem("ls_course",courseId);drawCourses()});
+  $("#btnAddCourse").onclick=addCourse;
+}
+$("#btnAddCourse2").onclick=addCourse;
+function drawCourseStats(){
+  const ws=weekStart(),by={};
+  (me.sessions||[]).forEach(s=>{const k=s.cid||"_"+(s.course||"");by[k]=by[k]||{t:0,w:0};by[k].t+=s.min;if(s.at>=ws)by[k].w+=s.min});
+  $("#courseStats").innerHTML=courses().map(c=>{const b=by[c.id]||{t:0,w:0};
+    return `<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span><span class="cdot" style="background:${c.c}"></span><b>${esc(c.n)}</b> <span class="muted">· Woche ${hm(b.w)} · gesamt ${hm(b.t)}</span></span>
+      <span><a href="#" data-ren="${c.id}">Umbenennen</a> · <a href="#" data-del="${c.id}">Löschen</a></span></div>`}).join("")||'<p class="muted">Noch keine Kurse. Leg deine Fächer an und wähle vor dem Lernen den passenden Kurs.</p>';
+  $$("#courseStats [data-ren]").forEach(a=>a.onclick=e=>{e.preventDefault();renameCourse(a.dataset.ren)});
+  $$("#courseStats [data-del]").forEach(a=>a.onclick=e=>{e.preventDefault();deleteCourse(a.dataset.del)});
+}
+
+// ---------- Live-Status: wer lernt gerade? ----------
+function setLive(){
+  if(!me)return;
+  if(!T){if(me.live){me.live=null;save()}return}
+  const c=T.cid?courses().find(x=>x.id===T.cid):null;
+  me.live={since:T.started||Date.now(),tech:(TECH.find(x=>x.id===T.tech)||{}).n||"",course:c?c.n:(T.course||""),col:c?c.c:"",subject:T.subject||"",phase:T.phase,paused:!!T.paused,ping:Date.now()};
+  save();
+}
+setInterval(()=>{if(me&&T)setLive()},120000);
+const LIVE_MAX=4*3600e3;
+const avCache={};
+function avImg(u){const a=avatarOf(u),k=JSON.stringify(a);if(!avCache[k]&&window.World)avCache[k]=World.avatarThumb(a);return avCache[k]||""}
+function drawLive(){
+  const list=Object.entries(allUsers()).filter(([id,u])=>id!==myId()&&u.live&&Date.now()-u.live.since<LIVE_MAX).sort((a,b)=>a[1].live.since-b[1].live.since);
+  $("#liveCard").classList.toggle("hidden",!list.length);
+  $("#liveList").innerHTML=list.map(([id,u])=>{const L=u.live,min=Math.max(0,Math.round((Date.now()-L.since)/60000));
+    const what=[L.course,L.subject].filter(Boolean).map(esc).join(" – ")||"Freies Lernen";
+    return `<div class="liveRow"><img alt="" src="${avImg(u)}"><div style="flex:1"><b>${esc(u.name)}</b><div class="muted" style="line-height:1.4">${L.col?`<span class="cdot" style="background:${L.col}"></span>`:""}${what}</div>
+      <div class="muted" style="font-size:12px">${L.paused?"pausiert":L.phase==="break"?"macht Pause":`<span class="dot"></span>lernt`} · ${esc(L.tech)} · seit ${hm(min)}</div></div></div>`}).join("");
+}
+setInterval(()=>{if(me&&view==="lernen")drawLive()},30000);
+
 $("#techChips").innerHTML=TECH.map(t=>`<span class="chip" data-t="${t.id}">${t.n}</span>`).join("");
 $$("#techChips .chip").forEach(c=>c.onclick=()=>{if(T)return toast("Erst die laufende Session beenden");tech=TECH.find(t=>t.id===c.dataset.t);renderTech()});
 function renderTech(){$$("#techChips .chip").forEach(c=>c.classList.toggle("on",c.dataset.t===tech.id));$("#techDesc").textContent=tech.d;
@@ -310,12 +369,12 @@ const fmt=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floo
 $("#btnStart").onclick=()=>{
   if(T){ // Pause/Weiter
     if(T.paused){T.phaseStart+=Date.now()-T.paused;T.paused=null}else T.paused=Date.now();
-  }else{const[w,b]=techLen();T={tech:tech.id,w,b,phase:"work",phaseStart:Date.now(),studied:0,rounds:0,subject:$("#inSubject").value.trim(),paused:null}}
-  persistT();runTick();
+  }else{const[w,b]=techLen();const c=curCourse();T={tech:tech.id,w,b,phase:"work",phaseStart:Date.now(),started:Date.now(),studied:0,rounds:0,cid:c?c.id:"",course:c?c.n:"",subject:$("#inSubject").value.trim(),paused:null}}
+  persistT();runTick();setLive();
 };
 $("#btnStop").onclick=()=>finish(false);
 function persistT(){T?localStorage.setItem("ls_timer",JSON.stringify(T)):localStorage.removeItem("ls_timer")}
-function restoreTimer(){if(T){tech=TECH.find(t=>t.id===T.tech)||TECH[0];$("#inSubject").value=T.subject||""}renderTech();runTick()}
+function restoreTimer(){if(T){tech=TECH.find(t=>t.id===T.tech)||TECH[0];$("#inSubject").value=T.subject||"";if(T.cid)courseId=T.cid}renderTech();drawCourses();runTick();if(T)setLive()}
 function runTick(){clearInterval(tick);tick=setInterval(step,500);step()}
 function step(){
   if(!T){$("#btnStart").textContent="Start";$("#phase").textContent="Bereit";clearInterval(tick);return}
@@ -328,7 +387,7 @@ function step(){
   if(left<=0){
     if(T.phase==="work"){T.studied+=T.w;T.rounds++;T.phase="break";beep();toast("Runde geschafft! +"+T.w+" Min ")}
     else{T.phase="work";beep();toast("Pause vorbei – weiter geht's!")}
-    T.phaseStart=Date.now();persistT();
+    T.phaseStart=Date.now();persistT();setLive();
   }
 }
 function finish(){
@@ -336,12 +395,12 @@ function finish(){
   let mins=T.studied;
   if(T.phase==="work"){const now=T.paused||Date.now();mins+=Math.floor((now-T.phaseStart)/60000)}
   const t=TECH.find(x=>x.id===T.tech);
-  if(mins<1){T=null;persistT();step();document.title="Huss";return toast("Unter 1 Minute – nichts gespeichert")}
+  if(mins<1){T=null;persistT();step();setLive();document.title="Huss";return toast("Unter 1 Minute – nichts gespeichert")}
   const day=new Date().toISOString().slice(0,10), yest=new Date(Date.now()-864e5).toISOString().slice(0,10);
   if(me.lastDay!==day){me.streak=me.lastDay===yest?(me.streak||0)+1:1;me.lastDay=day}
   let coins=Math.round(mins*(t.bonus||1))+T.rounds*5; if(me.streak>=3)coins=Math.round(coins*1.2);
   me.coins+=coins;me.totalMin+=mins;
-  me.sessions=[{at:Date.now(),min:mins,tech:t.n,subject:T.subject||"",coins},...(me.sessions||[])].slice(0,300);
+  me.live=null;me.sessions=[{at:Date.now(),min:mins,tech:t.n,cid:T.cid||"",course:T.course||"",subject:T.subject||"",coins},...(me.sessions||[])].slice(0,300);
   T=null;persistT();step();document.title="Huss";save();
   toast(`Gespeichert: ${mins} Min · +${coins} Münzen`+(me.streak>=3?" (Streak-Bonus!)":""));
 }
@@ -569,8 +628,8 @@ function render(){
   $("#coinBox").innerHTML=`<b></b>${String(me.coins).padStart(3,"0")}<small>Lv.${L}</small>`;
   $("#xpLvl").textContent="Lv."+L;$("#xpTxt").textContent=(hi-me.totalMin)+" Min bis Lv."+(L+1);$("#xpFill").style.width=Math.max(8,(me.totalMin-lo)/(hi-lo)*100)+"%";
   if(view==="lernen"&&window.World)World.show(me,{mount:"#miniBox",mini:true,island:0});
-  if(view==="lernen"){const day=new Date().toDateString();const today=(me.sessions||[]).filter(s=>new Date(s.at).toDateString()===day);
-    $("#todayBox").innerHTML=today.length?today.map(s=>`${new Date(s.at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})} · ${s.tech} · ${s.min} Min ${s.subject?"· "+esc(s.subject):""}`).join("<br>")+`<br><b>Summe: ${today.reduce((a,s)=>a+s.min,0)} Min</b>`:"Noch nichts gelernt heute – starte eine Session!"}
+  if(view==="lernen"){drawLive();drawCourses();const day=new Date().toDateString();const today=(me.sessions||[]).filter(s=>new Date(s.at).toDateString()===day);
+    $("#todayBox").innerHTML=today.length?today.map(s=>`${new Date(s.at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})} · ${[s.course,s.subject].filter(Boolean).map(esc).join(" – ")||"Lernen"} · ${s.min} Min · ${s.tech}`).join("<br>")+`<br><b>Summe: ${today.reduce((a,s)=>a+s.min,0)} Min</b>`:"Noch nichts gelernt heute – starte eine Session!"}
   if(view==="stadt"){const u=viewing?allUsers()[viewing]:me;
     $("#cityTitle").textContent=u.worldName||(viewing?`Welt von ${u.name}`:"Meine Welt");$("#btnRename").classList.toggle("hidden",!!viewing);
     $("#btnBack").classList.toggle("hidden",!viewing);$("#shopCard").classList.toggle("hidden",!!viewing);
@@ -581,8 +640,8 @@ function render(){
     drawDuels();
     $$("#board a").forEach(a=>a.onclick=e=>{e.preventDefault();visit(a.dataset.id)});
     const feed=us.flatMap(([,u])=>(u.sessions||[]).slice(0,10).map(s=>({...s,name:u.name}))).sort((a,b)=>b.at-a.at).slice(0,15);
-    $("#feed").innerHTML=feed.map(s=>`<b>${esc(s.name)}</b> hat ${s.min} Min gelernt (${s.tech}${s.subject?", "+esc(s.subject):""}) · ${new Date(s.at).toLocaleString([], {weekday:"short",hour:"2-digit",minute:"2-digit"})}`).join("<br>")||"Noch keine Sessions."}
-  if(view==="profil"){drawWardrobe();drawGuestbook();$("#pName").textContent=""+me.name+" · Gruppe „"+me.group+"“";
+    $("#feed").innerHTML=feed.map(s=>`<b>${esc(s.name)}</b> hat ${s.min} Min ${s.course?esc(s.course)+" ":""}gelernt (${s.tech}${s.subject?", "+esc(s.subject):""}) · ${new Date(s.at).toLocaleString([], {weekday:"short",hour:"2-digit",minute:"2-digit"})}`).join("<br>")||"Noch keine Sessions."}
+  if(view==="profil"){drawWardrobe();drawCourseStats();drawGuestbook();$("#pName").textContent=""+me.name+" · Gruppe „"+me.group+"“";
     const techs={};(me.sessions||[]).forEach(s=>techs[s.tech]=(techs[s.tech]||0)+s.min);
     $("#pStats").innerHTML=`Level <b>${level(me.totalMin)}</b> · Gesamt <b>${hm(me.totalMin)}</b> · Diese Woche <b>${hm(weekMin(me))}</b> · Streak <b>${me.streak||0} </b><br><br>`+Object.entries(techs).map(([k,v])=>`${k}: ${hm(v)}`).join("<br>");
     const B=[[60,"Erste Stunde"],[300,"5 Stunden"],[600,"10 Stunden"],[1500,"25 Stunden"],[3000,"50 Stunden"]];
