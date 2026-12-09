@@ -381,7 +381,7 @@ function renderPill(){
   const tk=P.taken[iso(today())];
   $('#btn-take').style.display=pi.active&&!tk?'block':'none';
 }
-function togglePill(k,act){if(!act)return;if(parse(k)>today())return toast('Das liegt in der Zukunft');if(S.pill.taken[k])delete S.pill.taken[k];else S.pill.taken[k]='nachgetragen';save();render()}
+function togglePill(k,act){if(!act)return;if(parse(k)>today())return toast('Das liegt in der Zukunft');const lbl=fmtL(parse(k));if(S.pill.taken[k]){if(!confirm(`Pille vom ${lbl} als NICHT genommen markieren?`))return;delete S.pill.taken[k]}else{if(!confirm(`Pille vom ${lbl} als genommen eintragen?`))return;S.pill.taken[k]='nachgetragen'}save();render()}
 
 let calM=new Date();calM.setDate(1);
 function renderCal(){
