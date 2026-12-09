@@ -1246,7 +1246,7 @@ function checkNotes(){if(!me)return;const mine=notesFor(myId()).map(([id])=>id);
 const SEATS=[13,15,17,19,21,23,25,27,29];
 const CLASS_ITEMS=(()=>{const it=Array(36).fill(null);SEATS.forEach(i=>it[i]="f_schooldesk");it[3]="f_teacherdesk";it[0]="f_plant";it[5]="f_plant";it[30]="f_bookshelf";it[35]="f_clock";it[11]="f_water";return it})();
 const SEM_TECH=[["pomo",25,5,"Pomodoro 25/5"],["deep",50,10,"Deep Work 50/10"],["sprint",15,3,"Sprint 15/3"],["free",0,0,"Stoppuhr"]];
-let semTech=0,semTopicV="",semRoom="class";
+let semTech=0,semTopicV="",semRoom="class",semSel=null;
 // Räume: Möbel [Feld, id, Drehung]; Sitzplätze ergeben sich aus den Sitzmöbeln
 function mkRoom(list){const it=Array(36).fill(null),rot={};list.forEach(([i,id,r])=>{it[i]=id;if(r)rot[i]=r});return{items:it,rot}}
 const SEM_ROOMS={
@@ -1260,44 +1260,50 @@ const SEAT_OFF={f_schooldesk:[[0,.42,1]],f_planeseat:[[0,0,1]],f_chair:[[0,0,0]]
 function seatsOf(R){const out=[];R.items.forEach((id,i)=>(SEAT_OFF[id]||[]).forEach(([lx,lz,back])=>{const a=(R.rot[i]||0)*Math.PI/2;
   out.push({i,dx:lx*Math.cos(a)+lz*Math.sin(a),dz:-lx*Math.sin(a)+lz*Math.cos(a),ry:a+(back?Math.PI:0),y:id==="f_schooldesk"?0:.12})}));
   return out.sort((p,q)=>Math.floor(p.i/6)-Math.floor(q.i/6)||p.i-q.i)}
-const cls=()=>{const c=Object.values(gifts).find(g=>g.kind==="class"&&g.group===me.group);if(!c||!c.active)return null;
-  const any=seated().length;return any||Date.now()-c.start<120e3?c:null};
-const seated=()=>Object.values(gifts).filter(g=>g.kind==="seat"&&g.here&&g.group===me.group&&Date.now()-g.at<5*60e3).sort((a,b)=>a.since-b.since);
+// mehrere Seminare gleichzeitig: jedes hat eine eigene Kennung (cid)
+const classes=()=>Object.entries(gifts).filter(([k,g])=>g.kind==="class"&&g.group===me.group&&g.active).map(([k,g])=>({...g,cid:g.cid||k}))
+  .filter(c=>seated(c.cid).length||Date.now()-c.start<120e3||(T&&T.clsId===c.cid)).sort((a,b)=>a.start-b.start);
+const myClass=()=>T&&T.cls?classes().find(c=>c.cid===T.clsId||(!T.clsId&&c.start===T.cls)):null;
+const cls=()=>{const L=classes(),m=myClass();if(semSel==="new")return null;return m&&(!semSel||semSel===m.cid)?m:L.find(c=>c.cid===semSel)||m||L[0]||null};
+const seated=id=>Object.values(gifts).filter(g=>g.kind==="seat"&&g.here&&g.group===me.group&&Date.now()-g.at<5*60e3&&(id===undefined||(g.cls||"class_"+g.group)===id)).sort((a,b)=>a.since-b.since);
 const inClass=()=>T&&T.cls;
 function classPhase(c,now=Date.now()){if(!c.w)return{phase:"work",phaseStart:c.start,round:0,left:Math.max(0,now-c.start),free:true};const cyc=(c.w+c.b)*60e3,el=Math.max(0,now-c.start),n=Math.floor(el/cyc),r=el%cyc;
   return r<c.w*60e3?{phase:"work",phaseStart:c.start+n*cyc,round:n,left:c.w*60e3-r}:{phase:"break",phaseStart:c.start+n*cyc+c.w*60e3,round:n,left:cyc-r}}
-async function seat(here){if(!db||!me)return;const d={kind:"seat",group:me.group,user:myId(),name:me.name,avatar:avatarOf(me),here,at:Date.now(),since:here?(T&&T.started)||Date.now():0};gifts["seat_"+myId()]=d;if(view==="seminar")setTimeout(drawSeminar,0);try{await db.collection("lernstadt_visits").doc("seat_"+myId()).set(d)}catch(e){}}
+async function seat(here){if(!db||!me)return;const d={kind:"seat",group:me.group,cls:(T&&T.clsId)||"",user:myId(),name:me.name,avatar:avatarOf(me),here,at:Date.now(),since:here?(T&&T.started)||Date.now():0};gifts["seat_"+myId()]=d;if(view==="seminar")setTimeout(drawSeminar,0);try{await db.collection("lernstadt_visits").doc("seat_"+myId()).set(d)}catch(e){}}
 async function startClass(){if(T)return toast("Beende zuerst deine laufende Session");const [id,w,b,n]=SEM_TECH[semTech];
-  const c={kind:"class",group:me.group,active:true,tech:id,techName:n,w,b,room:semRoom,start:Date.now(),by:myId(),byName:me.name,topic:$("#semTopic").value.trim().slice(0,40)};
-  gifts["class_"+me.group]=c;await db.collection("lernstadt_visits").doc("class_"+me.group).set(c);joinClass()}
+  const cid="class_"+me.group+"_"+myId(),c={kind:"class",cid,group:me.group,active:true,tech:id,techName:n,w,b,room:semRoom,start:Date.now(),by:myId(),byName:me.name,topic:$("#semTopic").value.trim().slice(0,40)};
+  gifts[cid]=c;semSel=cid;joinClass();try{await db.collection("lernstadt_visits").doc(cid).set(c)}catch(e){}}
 function classWork(T,from,to){if(!T.w)return{min:Math.floor(Math.max(0,to-from)/60000),rounds:0};
   const cyc=(T.w+T.b)*60e3,W=T.w*60e3,f=Math.max(from,T.cls),wk=x=>{const e=Math.max(0,x-T.cls),n=Math.floor(e/cyc);return n*W+Math.min(W,e%cyc)};
   const ms=Math.max(0,wk(to)-wk(f)),done=n=>Math.floor((Math.max(0,n-T.cls)+cyc-W)/cyc);return{min:Math.floor(ms/60000),rounds:Math.max(0,done(to)-done(f))}}
-function joinClass(){const c=cls();if(!c)return;if(T&&!T.cls)return toast("Beende zuerst deine laufende Session");
+function joinClass(){const c=cls();if(!c)return;if(T&&!T.cls)return toast("Beende zuerst deine laufende Session");if(T&&T.cls)return toast("Du sitzt schon in einem anderen Seminar");
   const P=classPhase(c),cc=curCourse();T={tech:c.tech,w:c.w,b:c.b,phase:P.phase,phaseStart:P.phaseStart,started:Date.now(),studied:P.phase==="work"?-Math.floor((Date.now()-P.phaseStart)/60000):0,rounds:0,
-    cid:cc?cc.id:"",course:cc?cc.n:"",subject:c.topic||"",paused:null,cls:c.start,joined:Date.now(),focus:false,breaks:0};
+    cid:cc?cc.id:"",course:cc?cc.n:"",subject:c.topic||"",paused:null,cls:c.start,clsId:c.cid,joined:Date.now(),focus:false,breaks:0};
   persistT();runTick();setLive();seat(true);sfx("start");toast("Du sitzt im Seminarraum – viel Erfolg!");render()}
-function leaveClass(){if(document.activeElement)document.activeElement.blur();const wasT=T;seat(false);finish();if(T===wasT&&T){T=null;persistT();step();setLive()}render()}
+function leaveClass(){if(document.activeElement)document.activeElement.blur();const wasT=T;const mc=myClass();
+  if(mc&&mc.by===myId()&&seated(mc.cid).filter(x=>x.user!==myId()).length===0&&db){gifts[mc.cid]={...gifts[mc.cid],active:false};db.collection("lernstadt_visits").doc(mc.cid).set({active:false},{merge:true}).catch(()=>{})}seat(false);finish();if(T===wasT&&T){T=null;persistT();step();setLive()}render()}
 setInterval(()=>{if(me&&inClass()&&!document.hidden)seat(true)},60e3);
 document.addEventListener("visibilitychange",()=>{if(me&&inClass()&&!document.hidden)seat(true)});
 setInterval(()=>{if(me&&view==="seminar")updateBoard()},1000);
 setInterval(()=>{if(me&&view==="seminar")drawSeminar()},4000);
 function updateBoard(){const c=cls();if(!window.World)return;
   if(!c)return World.drawBoard([SEM_ROOMS[semRoom].n,"--:--","Starte eine gemeinsame Session!"]);
-  if(inClass()&&T.cls!==c.start){} // andere Session: eigener Timer läuft weiter
-  const P=classPhase(c),n=seated().length;
+  const P=classPhase(c),n=seated(c.cid).length;
   World.drawBoard([c.topic||c.techName,fmt(P.left/1000),`${P.free?"Stoppuhr läuft":P.phase==="work"?"Lernphase · Runde "+(P.round+1):"Pause · Runde "+(P.round+1)} · ${n} ${n===1?"Person":"Personen"} dabei`])}
-function drawSeminar(){if(!me)return;const c=cls(),S=seated(),joined=inClass()&&c&&T.cls===c.start;
-  $("#semInfo").textContent=!db?"Nur mit Online-Sync verfügbar.":c?`${c.byName} hat eine ${c.techName}-Session im Raum „${(SEM_ROOMS[c.room]||SEM_ROOMS.class).n}“ gestartet. Alle lernen mit demselben ${c.w?"Timer":"Stoppuhr-Zeit"} – gemeinsam gibt es +10 % Münzen.`:"Hier lernt ihr zusammen wie im Klassenzimmer: Einer startet, alle anderen setzen sich dazu.";
+function drawSeminar(){if(!me)return;const L=classes(),c=cls(),S=c?seated(c.cid):[],mc=myClass(),joined=!!(mc&&c&&mc.cid===c.cid);
+  const RN=k=>(SEM_ROOMS[k]||SEM_ROOMS.class).n;
+  $("#semInfo").textContent=!db?"Nur mit Online-Sync verfügbar.":c?`${L.length>1?L.length+" Seminare laufen gerade. ":""}${c.byName} hat eine ${c.techName}-Session im Raum „${(SEM_ROOMS[c.room]||SEM_ROOMS.class).n}“ gestartet. Alle lernen mit ${c.w?"demselben Timer":"derselben Stoppuhr"} – gemeinsam gibt es +10 % Münzen.`:"Hier lernt ihr zusammen wie im Klassenzimmer: Einer startet, alle anderen setzen sich dazu.";
   const RT=c?(c.room||"class"):semRoom,R=SEM_ROOMS[RT]||SEM_ROOMS.class,ST=seatsOf(R);
   if(window.World)World.showRoom({wall:R.wall,floor:R.floor,items:R.items,rot:R.rot},{mount:"#semBox",editable:false,board:true,theme:RT,seats:ST,students:c?S.slice(0,ST.length).map(x=>{const lm=chatMsgs().filter(m=>m.from===x.user).pop();return{avatar:x.avatar,name:x.name,me:x.user===myId(),say:lm&&Date.now()-lm.at<8000?lm.text:""}}):[]});
   updateBoard();
   const ae=document.activeElement;if(ae&&(ae.id==="chatIn"||ae.id==="semTopic")&&$("#semCtrl").contains(ae)){drawChat();return}
-  $("#semCtrl").innerHTML=!db?"":!c?`<h2>Raum wählen</h2><div class="chips" style="justify-content:flex-start">${Object.entries(SEM_ROOMS).map(([k,r])=>`<span class="chip ${k===semRoom?"on":""}" data-sr="${k}">${r.n}</span>`).join("")}</div>
+  const tabs=!db?"":`<h2>Seminare</h2><div class="chips" style="justify-content:flex-start;margin-bottom:12px">${L.map(x=>`<span class="chip ${c&&x.cid===c.cid?"on":""}" data-cls="${esc(x.cid)}">${esc(x.byName)} · ${RN(x.room)} · ${seated(x.cid).length}${mc&&mc.cid===x.cid?" · hier sitzt du":""}</span>`).join("")}<span class="chip ${!c?"on":""}" data-cls="new">+ Eigenes Seminar</span></div>`;
+  $("#semCtrl").innerHTML=!db?"":tabs+(!c?(mc?`<p class="muted">Du sitzt gerade im Seminar von ${esc(mc.byName)}. Verlasse es zuerst, um ein eigenes zu starten.</p>`:`<h2>Raum wählen</h2><div class="chips" style="justify-content:flex-start">${Object.entries(SEM_ROOMS).map(([k,r])=>`<span class="chip ${k===semRoom?"on":""}" data-sr="${k}">${r.n}</span>`).join("")}</div>
       <h2 style="margin-top:12px">Gemeinsame Session starten</h2><div class="chips" style="justify-content:flex-start">${SEM_TECH.map((t,i)=>`<span class="chip ${i===semTech?"on":""}" data-st="${i}">${t[3]}</span>`).join("")}</div>
-      <input id="semTopic" maxlength="40" value="${esc(semTopicV)}" placeholder="Thema an der Tafel (optional), z.B. Mathe-Lerngruppe"><button class="btn big" id="semStart" style="margin-top:10px">Session starten</button>`
+      <input id="semTopic" maxlength="40" value="${esc(semTopicV)}" placeholder="Thema an der Tafel (optional), z.B. Mathe-Lerngruppe"><button class="btn big" id="semStart" style="margin-top:10px">Session starten</button>`)
     :`<h2>${S.length} im Raum${S.length>=ST.length?" (voll)":""}</h2><p class="muted" style="margin:0 0 10px">${S.map(x=>esc(x.name)).join(", ")||"Noch niemand – setz dich dazu!"}</p>
-      ${joined?`<button class="btn ghost" id="semLeave">Raum verlassen und speichern</button>`:`<button class="btn big" id="semJoin">Hinsetzen und mitlernen</button>`}`;
+      ${joined?`<button class="btn ghost" id="semLeave">Raum verlassen und speichern</button>`:mc?`<p class="muted">Du sitzt gerade im Seminar von ${esc(mc.byName)}.</p>`:`<button class="btn big" id="semJoin">Hinsetzen und mitlernen</button>`}`);
+  $$("#semCtrl [data-cls]").forEach(x=>x.onclick=()=>{semSel=x.dataset.cls;sfx("click");drawSeminar()});
   $$("#semCtrl [data-sr]").forEach(x=>x.onclick=()=>{semRoom=x.dataset.sr;sfx("click");drawSeminar()});
   $$("#semCtrl [data-st]").forEach(x=>x.onclick=()=>{semTech=+x.dataset.st;drawSeminar()});
   if(db){const prev=$("#chatIn")?$("#chatIn").value:"";$("#semCtrl").insertAdjacentHTML("beforeend",`<h2 style="margin-top:14px">Chat</h2><div class="chat" id="chatBox"></div>
