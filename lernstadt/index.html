@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lernstadt – lerne, baue, battle</title>
+<meta name="theme-color" content="#7cc6a4">
+<style>
+  :root{--bg:#f4f1ea;--card:#fff;--ink:#2d2a32;--muted:#8a8494;--acc:#7cc6a4;--acc2:#f6a6b2;--gold:#f5c04a;--line:#e7e1d6}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
+  header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--acc);color:#fff;position:sticky;top:0;z-index:5}
+  header h1{font-size:20px;margin:0}
+  .coins{background:#fff3;padding:4px 10px;border-radius:20px;font-weight:600}
+  nav{display:flex;gap:4px;padding:8px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:50px;z-index:4}
+  nav button{flex:1;border:0;background:none;padding:10px 4px;border-radius:10px;font-size:14px;cursor:pointer;color:var(--muted)}
+  nav button.on{background:var(--bg);color:var(--ink);font-weight:600}
+  main{max-width:720px;margin:0 auto;padding:16px}
+  .card{background:var(--card);border-radius:16px;padding:16px;margin-bottom:14px;box-shadow:0 2px 6px #0000000d}
+  h2{font-size:17px;margin:0 0 10px}
+  .btn{border:0;background:var(--acc);color:#fff;padding:11px 16px;border-radius:12px;font-size:15px;font-weight:600;cursor:pointer}
+  .btn.alt{background:var(--acc2)}.btn.ghost{background:var(--bg);color:var(--ink)}
+  .btn:disabled{opacity:.4}
+  input,select{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;font-size:15px;margin:4px 0 10px;background:#fff}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+  .chip{border:1px solid var(--line);background:#fff;border-radius:20px;padding:7px 12px;cursor:pointer;font-size:14px}
+  .chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+  .timer{font-size:64px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;margin:8px 0}
+  .phase{text-align:center;color:var(--muted);margin-bottom:10px}
+  .grid{display:grid;gap:3px;background:#a8d98a;padding:6px;border-radius:14px;user-select:none}
+  .tile{aspect-ratio:1;background:#bfe6a1;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:clamp(16px,5vw,30px);cursor:pointer;position:relative}
+  .tile.road{background:#d9d2c3}.tile.water{background:#9fd6f0}
+  .tile.sel{outline:3px solid var(--gold)}
+  .shop{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+  .item{border:2px solid var(--line);border-radius:12px;padding:8px;text-align:center;cursor:pointer;background:#fff}
+  .item.on{border-color:var(--gold);background:#fff9e8}
+  .item.locked{opacity:.4;cursor:not-allowed}
+  .item .e{font-size:28px}.item small{display:block;color:var(--muted)}
+  table{width:100%;border-collapse:collapse}td,th{padding:8px 4px;text-align:left;border-bottom:1px solid var(--line);font-size:14px}
+  .muted{color:var(--muted);font-size:13px}
+  .bar{height:8px;background:var(--bg);border-radius:6px;overflow:hidden}.bar>div{height:100%;background:var(--acc)}
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;opacity:0;transition:.3s;pointer-events:none;z-index:9}
+  .toast.show{opacity:1}
+  .hidden{display:none}
+  a{color:#4a9a77}
+</style>
+</head>
+<body>
+<header><h1>🏙️ Lernstadt</h1><div class="row"><span class="coins" id="coinBox">🪙 0</span></div></header>
+<nav id="nav" class="hidden">
+  <button data-v="lernen" class="on">⏱️ Lernen</button>
+  <button data-v="stadt">🏘️ Stadt</button>
+  <button data-v="battle">⚔️ Battle</button>
+  <button data-v="profil">👤 Profil</button>
+</nav>
+<main>
+  <!-- LOGIN -->
+  <section id="v-login" class="card">
+    <h2>Willkommen in der Lernstadt!</h2>
+    <p class="muted">Lernt gemeinsam, sammelt Münzen und baut eure eigene kleine Stadt. Alle mit demselben <b>Gruppen-Code</b> sehen sich gegenseitig.</p>
+    <label>Dein Name<input id="inName" maxlength="20" placeholder="z.B. Lena"></label>
+    <label>Gruppen-Code<input id="inGroup" maxlength="30" placeholder="z.B. lerncrew-2026"></label>
+    <label>PIN (damit nur du dein Profil benutzt)<input id="inPin" type="password" inputmode="numeric" maxlength="8" placeholder="4–8 Ziffern"></label>
+    <button class="btn" id="btnLogin">Los geht's</button>
+    <p class="muted" id="modeInfo"></p>
+  </section>
+
+  <!-- LERNEN -->
+  <section id="v-lernen" class="hidden">
+    <div class="card">
+      <h2>Lerntechnik</h2>
+      <div class="chips" id="techChips"></div>
+      <div id="customBox" class="row hidden">
+        <label style="flex:1">Lernen (Min)<input type="number" id="cWork" value="40" min="1" max="180"></label>
+        <label style="flex:1">Pause (Min)<input type="number" id="cBreak" value="8" min="1" max="60"></label>
+      </div>
+      <p class="muted" id="techDesc"></p>
+      <label>Fach / Thema<input id="inSubject" maxlength="40" placeholder="z.B. Mathe – Integrale"></label>
+    </div>
+    <div class="card">
+      <div class="phase" id="phase">Bereit</div>
+      <div class="timer" id="timer">25:00</div>
+      <div class="row" style="justify-content:center">
+        <button class="btn" id="btnStart">▶ Start</button>
+        <button class="btn ghost" id="btnStop">■ Beenden & speichern</button>
+      </div>
+      <p class="muted" style="text-align:center">1 Minute Lernen = 1 🪙 · volle Runde = +5 🪙 Bonus · Streak-Bonus ab 3 Tagen</p>
+    </div>
+    <div class="card"><h2>Heute</h2><div id="todayBox" class="muted"></div></div>
+  </section>
+
+  <!-- STADT -->
+  <section id="v-stadt" class="hidden">
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><h2 id="cityTitle">Meine Stadt</h2><button class="btn ghost hidden" id="btnBack">← Zurück zu meiner Stadt</button></div>
+      <div class="grid" id="grid"></div>
+      <p class="muted" id="cityHint">Wähle unten etwas aus und tippe auf ein Feld. Tippe auf ein Gebäude ohne Auswahl, um es zu verschieben.</p>
+    </div>
+    <div class="card" id="shopCard">
+      <h2>Laden</h2>
+      <div class="chips"><span class="chip on" data-mode="build">🔨 Bauen</span><span class="chip" data-mode="move">↔️ Verschieben</span><span class="chip" data-mode="sell">🗑️ Abreißen (50% zurück)</span></div>
+      <div class="shop" id="shop"></div>
+    </div>
+  </section>
+
+  <!-- BATTLE -->
+  <section id="v-battle" class="hidden">
+    <div class="card">
+      <h2>⚔️ Wochen-Battle</h2>
+      <p class="muted" id="weekInfo"></p>
+      <table id="board"></table>
+    </div>
+    <div class="card"><h2>📜 Letzte Lernsessions</h2><div id="feed" class="muted"></div></div>
+  </section>
+
+  <!-- PROFIL -->
+  <section id="v-profil" class="hidden">
+    <div class="card"><h2 id="pName"></h2><div id="pStats"></div></div>
+    <div class="card"><h2>Abzeichen</h2><div id="badges" class="chips"></div></div>
+    <div class="card"><button class="btn ghost" id="btnLogout">Abmelden</button> <p class="muted" id="syncInfo"></p></div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<!-- Firebase (für Sync zwischen Geräten). Konfiguration unten eintragen. -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+/* ======= HIER EURE FIREBASE-KONFIGURATION EINFÜGEN (siehe README.md) ======= */
+const FIREBASE_CONFIG = null;
+/* z.B.:
+const FIREBASE_CONFIG = {
+  apiKey: "...", authDomain: "...firebaseapp.com", projectId: "...",
+  storageBucket: "...", messagingSenderId: "...", appId: "..."
+};
+*/
+</script>
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const SIZE=8;
+
+// ---------- Lerntechniken ----------
+const TECH=[
+ {id:"pomo",n:"🍅 Pomodoro",w:25,b:5,d:"25 Min fokussiert lernen, 5 Min Pause. Klassiker!"},
+ {id:"deep",n:"🧠 Deep Work",w:50,b:10,d:"50 Min tiefe Konzentration, 10 Min Pause."},
+ {id:"sprint",n:"⚡ Sprint",w:15,b:3,d:"Kurze 15-Min-Sprints – ideal für Vokabeln & Karteikarten."},
+ {id:"feyn",n:"🗣️ Feynman",w:20,b:5,d:"Erkläre das Thema in eigenen Worten, als würdest du es einem Kind beibringen. +10% Münzen.",bonus:1.1},
+ {id:"recall",n:"🃏 Active Recall",w:30,b:5,d:"Karteikarten / Fragen beantworten ohne nachzuschauen. +10% Münzen.",bonus:1.1},
+ {id:"free",n:"⏳ Stoppuhr",w:0,b:0,d:"Freies Lernen ohne feste Zeit – die Uhr zählt hoch."},
+ {id:"custom",n:"⚙️ Eigene",w:40,b:8,d:"Stell dir deine eigenen Lern- und Pausenzeiten ein."},
+];
+
+// ---------- Gebäude ----------
+const SHOP=[
+ {id:"tree",e:"🌳",n:"Baum",p:10,u:0},{id:"flower",e:"🌷",n:"Blumen",p:8,u:0},
+ {id:"road",e:"",n:"Weg",p:3,u:0,ground:"road"},{id:"water",e:"",n:"Teich",p:12,u:0,ground:"water"},
+ {id:"house",e:"🏠",n:"Häuschen",p:40,u:0},{id:"bench",e:"🪑",n:"Bank",p:15,u:30},
+ {id:"cafe",e:"☕",n:"Café",p:80,u:60},{id:"bakery",e:"🥐",n:"Bäckerei",p:90,u:90},
+ {id:"flowershop",e:"💐",n:"Blumenladen",p:100,u:120},{id:"icecream",e:"🍦",n:"Eisdiele",p:120,u:180},
+ {id:"books",e:"📚",n:"Buchladen",p:150,u:240},{id:"fountain",e:"⛲",n:"Brunnen",p:180,u:300},
+ {id:"cinema",e:"🎬",n:"Kino",p:250,u:480},{id:"school",e:"🏫",n:"Schule",p:300,u:600},
+ {id:"castle",e:"🏰",n:"Schloss",p:600,u:1200},{id:"ferris",e:"🎡",n:"Riesenrad",p:800,u:1800},
+ {id:"rocket",e:"🚀",n:"Raumstation",p:1500,u:3000},
+];
+const shopById=Object.fromEntries(SHOP.map(s=>[s.id,s]));
+
+// ---------- Speicherung ----------
+const db = FIREBASE_CONFIG ? (firebase.initializeApp(FIREBASE_CONFIG), firebase.firestore()) : null;
+let me=null, others={}, viewing=null, unsub=null;
+const key=(g,n)=>(g+"__"+n).toLowerCase().replace(/[^a-z0-9_äöüß-]/g,"_");
+async function hash(s){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+function blank(name,group,pinHash){return{name,group,pinHash,coins:30,totalMin:0,sessions:[],city:Array(SIZE*SIZE).fill(null),streak:0,lastDay:null,created:Date.now()}}
+async function loadUser(id){
+  if(db){const d=await db.collection("lernstadt").doc(id).get();return d.exists?d.data():null}
+  return JSON.parse(localStorage.getItem("ls_u_"+id)||"null");
+}
+let saveT=null;
+function save(){clearTimeout(saveT);saveT=setTimeout(async()=>{
+  const id=key(me.group,me.name);
+  if(db) await db.collection("lernstadt").doc(id).set(me);
+  else localStorage.setItem("ls_u_"+id,JSON.stringify(me));
+},300);render()}
+function listenGroup(){
+  if(unsub)unsub();
+  if(db){unsub=db.collection("lernstadt").where("group","==",me.group).onSnapshot(s=>{
+    others={};s.forEach(d=>{others[d.id]=d.data()});
+    const mine=others[key(me.group,me.name)]; if(mine && mine.coins!==undefined && !timerRunning()) me={...mine};
+    render();
+  })}else{others={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith("ls_u_")){const u=JSON.parse(localStorage.getItem(k));if(u.group===me.group)others[k.slice(5)]=u}}}
+}
+
+// ---------- Login ----------
+$("#modeInfo").textContent = db ? "✅ Online-Sync aktiv – Fortschritt wird auf allen Geräten gespeichert." : "⚠️ Offline-Modus: Firebase ist noch nicht eingerichtet, Daten bleiben nur auf diesem Gerät (siehe README).";
+$("#btnLogin").onclick=async()=>{
+  const name=$("#inName").value.trim(), group=$("#inGroup").value.trim().toLowerCase(), pin=$("#inPin").value.trim();
+  if(!name||!group||pin.length<4) return toast("Bitte Name, Gruppen-Code und PIN (mind. 4) eingeben");
+  const ph=await hash(group+"|"+pin); const id=key(group,name);
+  let u; try{u=await loadUser(id)}catch(e){return toast("Verbindung fehlgeschlagen: "+e.message)}
+  if(u && u.pinHash!==ph) return toast("Falsche PIN für diesen Namen");
+  if(!u){u=blank(name,group,ph);toast("Neue Stadt gegründet! 🎉 30 Startmünzen")}
+  me=u; localStorage.setItem("ls_session",JSON.stringify({name,group,ph}));
+  start();
+};
+async function autoLogin(){const s=JSON.parse(localStorage.getItem("ls_session")||"null");if(!s)return;
+  try{const u=await loadUser(key(s.group,s.name));if(u&&u.pinHash===s.ph){me=u;start()}}catch(e){}}
+function start(){$("#v-login").classList.add("hidden");$("#nav").classList.remove("hidden");listenGroup();show("lernen");restoreTimer()}
+$("#btnLogout").onclick=()=>{localStorage.removeItem("ls_session");location.reload()};
+
+// ---------- Navigation ----------
+let view="lernen";
+$$("#nav button").forEach(b=>b.onclick=()=>show(b.dataset.v));
+function show(v){view=v;$$("main>section").forEach(s=>s.classList.add("hidden"));$("#v-"+v).classList.remove("hidden");
+  $$("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));if(v!=="stadt")viewing=null;render()}
+
+// ---------- Timer ----------
+let tech=TECH[0], T=JSON.parse(localStorage.getItem("ls_timer")||"null"), tick=null;
+const timerRunning=()=>!!T;
+function techLen(){if(tech.id==="custom")return[+$("#cWork").value||40,+$("#cBreak").value||8];return[tech.w,tech.b]}
+$("#techChips").innerHTML=TECH.map(t=>`<span class="chip" data-t="${t.id}">${t.n}</span>`).join("");
+$$("#techChips .chip").forEach(c=>c.onclick=()=>{if(T)return toast("Erst die laufende Session beenden");tech=TECH.find(t=>t.id===c.dataset.t);renderTech()});
+function renderTech(){$$("#techChips .chip").forEach(c=>c.classList.toggle("on",c.dataset.t===tech.id));$("#techDesc").textContent=tech.d;
+  $("#customBox").classList.toggle("hidden",tech.id!=="custom");if(!T){const[w]=techLen();$("#timer").textContent=w?fmt(w*60):"00:00"}}
+const fmt=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return(h?h+":":"")+String(m).padStart(2,"0")+":"+String(x).padStart(2,"0")};
+$("#btnStart").onclick=()=>{
+  if(T){ // Pause/Weiter
+    if(T.paused){T.phaseStart+=Date.now()-T.paused;T.paused=null}else T.paused=Date.now();
+  }else{const[w,b]=techLen();T={tech:tech.id,w,b,phase:"work",phaseStart:Date.now(),studied:0,rounds:0,subject:$("#inSubject").value.trim(),paused:null}}
+  persistT();runTick();
+};
+$("#btnStop").onclick=()=>finish(false);
+function persistT(){T?localStorage.setItem("ls_timer",JSON.stringify(T)):localStorage.removeItem("ls_timer")}
+function restoreTimer(){if(T){tech=TECH.find(t=>t.id===T.tech)||TECH[0];$("#inSubject").value=T.subject||""}renderTech();runTick()}
+function runTick(){clearInterval(tick);tick=setInterval(step,500);step()}
+function step(){
+  if(!T){$("#btnStart").textContent="▶ Start";$("#phase").textContent="Bereit";clearInterval(tick);return}
+  const now=T.paused||Date.now(), el=(now-T.phaseStart)/1000;
+  $("#btnStart").textContent=T.paused?"▶ Weiter":"⏸ Pause";
+  if(T.w===0){$("#timer").textContent=fmt(el);$("#phase").textContent="📖 Freies Lernen"+(T.paused?" (pausiert)":"");return}
+  const len=(T.phase==="work"?T.w:T.b)*60, left=len-el;
+  $("#phase").textContent=(T.phase==="work"?"📖 Lernphase":"☕ Pause")+` · Runde ${T.rounds+1}`+(T.paused?" (pausiert)":"");
+  $("#timer").textContent=fmt(left); document.title=fmt(left)+" – Lernstadt";
+  if(left<=0){
+    if(T.phase==="work"){T.studied+=T.w;T.rounds++;T.phase="break";beep();toast("Runde geschafft! +"+T.w+" Min 🎉")}
+    else{T.phase="work";beep();toast("Pause vorbei – weiter geht's!")}
+    T.phaseStart=Date.now();persistT();
+  }
+}
+function finish(){
+  if(!T)return;
+  let mins=T.studied;
+  if(T.phase==="work"){const now=T.paused||Date.now();mins+=Math.floor((now-T.phaseStart)/60000)}
+  const t=TECH.find(x=>x.id===T.tech);
+  if(mins<1){T=null;persistT();step();document.title="Lernstadt";return toast("Unter 1 Minute – nichts gespeichert")}
+  const day=new Date().toISOString().slice(0,10), yest=new Date(Date.now()-864e5).toISOString().slice(0,10);
+  if(me.lastDay!==day){me.streak=me.lastDay===yest?(me.streak||0)+1:1;me.lastDay=day}
+  let coins=Math.round(mins*(t.bonus||1))+T.rounds*5; if(me.streak>=3)coins=Math.round(coins*1.2);
+  me.coins+=coins;me.totalMin+=mins;
+  me.sessions=[{at:Date.now(),min:mins,tech:t.n,subject:T.subject||"",coins},...(me.sessions||[])].slice(0,300);
+  T=null;persistT();step();document.title="Lernstadt";save();
+  toast(`Gespeichert: ${mins} Min · +${coins} 🪙`+(me.streak>=3?" (Streak-Bonus!)":""));
+}
+function beep(){try{const a=new AudioContext(),o=a.createOscillator();o.connect(a.destination);o.frequency.value=660;o.start();o.stop(a.currentTime+.4)}catch(e){}
+  if(navigator.vibrate)navigator.vibrate(300)}
+
+// ---------- Stadt ----------
+let sel=null, mode="build", moveFrom=null;
+$$("#shopCard .chips .chip").forEach(c=>c.onclick=()=>{mode=c.dataset.mode;moveFrom=null;sel=null;$$("#shopCard .chips .chip").forEach(x=>x.classList.toggle("on",x===c));render()});
+function tileClick(i){
+  if(viewing)return;
+  const c=me.city;
+  if(mode==="sell"){if(!c[i])return;const s=shopById[c[i]];me.coins+=Math.floor(s.p/2);c[i]=null;save();return}
+  if(mode==="move"){if(moveFrom===null){if(c[i])moveFrom=i}else{[c[i],c[moveFrom]]=[c[moveFrom],c[i]];moveFrom=null;save()}render();return}
+  if(!sel)return toast("Wähle zuerst etwas im Laden aus");
+  const s=shopById[sel]; if(me.totalMin<s.u)return;
+  if(me.coins<s.p)return toast("Nicht genug Münzen – ab ans Lernen! 📚");
+  if(c[i]){const old=shopById[c[i]];me.coins+=Math.floor(old.p/2)}
+  me.coins-=s.p;c[i]=sel;save();
+}
+function drawGrid(u){
+  const g=$("#grid");g.style.gridTemplateColumns=`repeat(${SIZE},1fr)`;
+  g.innerHTML=(u.city||[]).map((id,i)=>{const s=id&&shopById[id];
+    return `<div class="tile ${s&&s.ground?s.ground:""} ${moveFrom===i?"sel":""}" data-i="${i}">${s?s.e:""}</div>`}).join("");
+  $$("#grid .tile").forEach(t=>t.onclick=()=>tileClick(+t.dataset.i));
+}
+function drawShop(){
+  $("#shop").innerHTML=SHOP.map(s=>{const lock=me.totalMin<s.u;
+    return `<div class="item ${sel===s.id?"on":""} ${lock?"locked":""}" data-s="${s.id}"><div class="e">${s.e||(s.ground==="road"?"🟫":"🟦")}</div>${s.n}<small>${lock?"🔒 ab "+s.u+" Min":"🪙 "+s.p}</small></div>`}).join("");
+  $$("#shop .item").forEach(it=>it.onclick=()=>{if(it.classList.contains("locked"))return toast("Wird freigeschaltet, wenn du mehr lernst!");
+    sel=sel===it.dataset.s?null:it.dataset.s;if(mode!=="build"){mode="build";$$("#shopCard .chips .chip").forEach(x=>x.classList.toggle("on",x.dataset.mode==="build"))}render()});
+}
+function visit(id){viewing=id;show("stadt");viewing=id;render()}
+$("#btnBack").onclick=()=>{viewing=null;render()};
+
+// ---------- Battle ----------
+function weekStart(){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getTime()}
+function weekMin(u){const ws=weekStart();return(u.sessions||[]).filter(s=>s.at>=ws).reduce((a,s)=>a+s.min,0)}
+function level(min){return Math.floor(Math.sqrt(min/30))+1}
+function allUsers(){const o={...others};o[key(me.group,me.name)]=me;return o}
+
+// ---------- Render ----------
+function render(){
+  if(!me)return;
+  $("#coinBox").textContent="🪙 "+me.coins+" · Lvl "+level(me.totalMin);
+  if(view==="lernen"){const day=new Date().toDateString();const today=(me.sessions||[]).filter(s=>new Date(s.at).toDateString()===day);
+    $("#todayBox").innerHTML=today.length?today.map(s=>`${new Date(s.at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})} · ${s.tech} · ${s.min} Min ${s.subject?"· "+esc(s.subject):""}`).join("<br>")+`<br><b>Summe: ${today.reduce((a,s)=>a+s.min,0)} Min</b>`:"Noch nichts gelernt heute – starte eine Session!"}
+  if(view==="stadt"){const u=viewing?allUsers()[viewing]:me;
+    $("#cityTitle").textContent=viewing?`🏘️ Stadt von ${u.name}`:"🏘️ Meine Stadt";
+    $("#btnBack").classList.toggle("hidden",!viewing);$("#shopCard").classList.toggle("hidden",!!viewing);$("#cityHint").classList.toggle("hidden",!!viewing);
+    drawGrid(u);if(!viewing)drawShop()}
+  if(view==="battle"){const us=Object.entries(allUsers()).sort((a,b)=>weekMin(b[1])-weekMin(a[1]));const max=Math.max(1,...us.map(x=>weekMin(x[1])));
+    $("#weekInfo").textContent="Wer lernt diese Woche am meisten? Reset jeden Montag. Tippe auf einen Namen, um die Stadt anzusehen.";
+    $("#board").innerHTML="<tr><th>#</th><th>Name</th><th>Woche</th><th>Gesamt</th><th>🏠</th></tr>"+us.map(([id,u],i)=>`<tr><td>${["🥇","🥈","🥉"][i]||i+1}</td><td><a href="#" data-id="${id}">${esc(u.name)}</a> <span class="muted">Lvl ${level(u.totalMin)}${u.streak>=2?" 🔥"+u.streak:""}</span><div class="bar"><div style="width:${weekMin(u)/max*100}%"></div></div></td><td>${hm(weekMin(u))}</td><td>${hm(u.totalMin)}</td><td>${(u.city||[]).filter(Boolean).length}</td></tr>`).join("");
+    $$("#board a").forEach(a=>a.onclick=e=>{e.preventDefault();visit(a.dataset.id)});
+    const feed=us.flatMap(([,u])=>(u.sessions||[]).slice(0,10).map(s=>({...s,name:u.name}))).sort((a,b)=>b.at-a.at).slice(0,15);
+    $("#feed").innerHTML=feed.map(s=>`<b>${esc(s.name)}</b> hat ${s.min} Min gelernt (${s.tech}${s.subject?", "+esc(s.subject):""}) · ${new Date(s.at).toLocaleString([], {weekday:"short",hour:"2-digit",minute:"2-digit"})}`).join("<br>")||"Noch keine Sessions."}
+  if(view==="profil"){$("#pName").textContent="👤 "+me.name+" · Gruppe „"+me.group+"“";
+    const techs={};(me.sessions||[]).forEach(s=>techs[s.tech]=(techs[s.tech]||0)+s.min);
+    $("#pStats").innerHTML=`Level <b>${level(me.totalMin)}</b> · Gesamt <b>${hm(me.totalMin)}</b> · Diese Woche <b>${hm(weekMin(me))}</b> · Streak <b>${me.streak||0} 🔥</b><br><br>`+Object.entries(techs).map(([k,v])=>`${k}: ${hm(v)}`).join("<br>");
+    const B=[[60,"⏱️ Erste Stunde"],[300,"📘 5 Stunden"],[600,"🎓 10 Stunden"],[1500,"🏆 25 Stunden"],[3000,"👑 50 Stunden"]];
+    $("#badges").innerHTML=B.map(([m,n])=>`<span class="chip ${me.totalMin>=m?"on":""}">${me.totalMin>=m?n:"🔒 "+n}</span>`).join("")+(me.streak>=7?'<span class="chip on">🔥 7-Tage-Streak</span>':"");
+    $("#syncInfo").textContent=db?"Online-Sync aktiv.":"Offline-Modus (nur dieses Gerät)."}
+}
+const hm=m=>m>=60?Math.floor(m/60)+"h "+(m%60)+"m":m+"m";
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("show");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("show"),2600)}
+renderTech();autoLogin();
+</script>
+</body>
+</html>
