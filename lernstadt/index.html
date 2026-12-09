@@ -3,7 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Lernstadt – lerne, baue, battle</title>
+<title>Huss</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Huss">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-180.png">
 <meta name="theme-color" content="#68aee6">
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Quicksand:wght@300;400;500;600;700&display=swap');
@@ -74,7 +81,7 @@
 </style>
 </head>
 <body>
-<header><h1>Lernstadt</h1><div class="row"><span class="coins" id="coinBox"></span></div></header>
+<header><h1>Huss</h1><div class="row"><span class="coins" id="coinBox"></span></div></header>
 <nav id="nav" class="hidden">
   <button data-v="lernen" class="on">Lernen</button>
   <button data-v="stadt">Stadt</button>
@@ -84,7 +91,7 @@
 <main>
   <!-- LOGIN -->
   <section id="v-login" class="card">
-    <h2>Willkommen in der Lernstadt!</h2>
+    <h2>Willkommen bei Huss!</h2>
     <p class="muted">Lernt gemeinsam, sammelt Münzen und baut eure eigene kleine Stadt. Alle mit demselben <b>Gruppen-Code</b> sehen sich gegenseitig.</p>
     <label>Dein Name<input id="inName" maxlength="20" placeholder="z.B. Lena"></label>
     <label>Gruppen-Code<input id="inGroup" maxlength="30" placeholder="z.B. lerncrew-2026"></label>
@@ -287,7 +294,7 @@ function step(){
   if(T.w===0){$("#timer").textContent=fmt(el);$("#phase").textContent="Freies Lernen"+(T.paused?" (pausiert)":"");return}
   const len=(T.phase==="work"?T.w:T.b)*60, left=len-el;
   $("#phase").textContent=(T.phase==="work"?"Lernphase":"Pause")+` · Runde ${T.rounds+1}`+(T.paused?" (pausiert)":"");
-  $("#timer").textContent=fmt(left); document.title=fmt(left)+" – Lernstadt";
+  $("#timer").textContent=fmt(left); document.title=fmt(left)+" – Huss";
   if(left<=0){
     if(T.phase==="work"){T.studied+=T.w;T.rounds++;T.phase="break";beep();toast("Runde geschafft! +"+T.w+" Min ")}
     else{T.phase="work";beep();toast("Pause vorbei – weiter geht's!")}
@@ -299,13 +306,13 @@ function finish(){
   let mins=T.studied;
   if(T.phase==="work"){const now=T.paused||Date.now();mins+=Math.floor((now-T.phaseStart)/60000)}
   const t=TECH.find(x=>x.id===T.tech);
-  if(mins<1){T=null;persistT();step();document.title="Lernstadt";return toast("Unter 1 Minute – nichts gespeichert")}
+  if(mins<1){T=null;persistT();step();document.title="Huss";return toast("Unter 1 Minute – nichts gespeichert")}
   const day=new Date().toISOString().slice(0,10), yest=new Date(Date.now()-864e5).toISOString().slice(0,10);
   if(me.lastDay!==day){me.streak=me.lastDay===yest?(me.streak||0)+1:1;me.lastDay=day}
   let coins=Math.round(mins*(t.bonus||1))+T.rounds*5; if(me.streak>=3)coins=Math.round(coins*1.2);
   me.coins+=coins;me.totalMin+=mins;
   me.sessions=[{at:Date.now(),min:mins,tech:t.n,subject:T.subject||"",coins},...(me.sessions||[])].slice(0,300);
-  T=null;persistT();step();document.title="Lernstadt";save();
+  T=null;persistT();step();document.title="Huss";save();
   toast(`Gespeichert: ${mins} Min · +${coins} Münzen`+(me.streak>=3?" (Streak-Bonus!)":""));
 }
 function beep(){try{const a=new AudioContext(),o=a.createOscillator();o.connect(a.destination);o.frequency.value=660;o.start();o.stop(a.currentTime+.4)}catch(e){}
