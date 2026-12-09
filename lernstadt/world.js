@@ -221,7 +221,8 @@ const MODELS = {
 // ---------- Figuren ----------
 const SKIN = { s1: 0xffe0c4, s2: 0xf1c27d, s3: 0xc68642, s4: 0x8d5524 };
 const HAIR = { brown: 0x6b4423, black: 0x2b2b33, blonde: 0xf2d16b, red: 0xc8553d, pink: 0xf6a6c1, blue: 0x7fa8e8, white: 0xf4f4f4 };
-const TOPS = { coral: C.coral, blue: C.blue, mint: C.mint, yellow: C.yellow, purple: C.purple, pink: C.pink, black: 0x3a3a48, white: 0xf7f7f7, green: 0x6fbf5a };
+const TOPS = { coral: C.coral, blue: C.blue, mint: C.mint, yellow: C.yellow, purple: C.purple, pink: C.pink, black: 0x3a3a48, white: 0xf7f7f7, green: 0x6fbf5a,
+  denim: 0x4a6a9a, navy: 0x2f3a6a, khaki: 0xc9b48a, grey: 0x9aa0ad, brown: 0x8a5a3e, red: 0xd9545f, beige: 0xeadcc4, lilac: 0xcbb6ea, sage: 0x9fbf98, cream: 0xf6ecd8 };
 const HATS = {
   party: () => roof(.14, .16, C.yellow, .69, 10),
   cap: () => grp(at(new THREE.Mesh(new THREE.SphereGeometry(.14, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), M(C.red)), 0, .56, 0), at(box(.16, .02, .12, C.red, 0), 0, .57, .12)),
@@ -242,20 +243,65 @@ const ACCS = {
   wings: () => { const g = new THREE.Group(); [-1, 1].forEach(x => { const w = ball(.1, 0xdff3ff, x * .1, .32, -.14, 1); w.scale.set(1, 1.4, .2); w.rotation.z = x * .5; w.material = new THREE.MeshStandardMaterial({ color: 0xdff3ff, transparent: true, opacity: .75, flatShading: true }); g.add(w); }); return g; },
   balloon: () => grp(at(box(.006, .5, .006, 0x888888, 0), .16, .45, 0), ball(.09, C.pink, .16, .74, 0, 1)),
 };
+const sm = (c) => mats["s" + c] || (mats["s" + c] = new THREE.MeshStandardMaterial({ color: c, roughness: .8 })); // weich schattiert für Figuren
+const sball = (r, c, x, y, z) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), sm(c)); m.position.set(x, y, z); return m; };
+const scyl = (rt, rb, h, c, x, y, z) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, 14), sm(c)); m.position.set(x, y, z); return m; };
+const HAIRSTYLES = {
+  short: (c) => [at(cap(.136, c, 2.2), 0, .51, 0)],
+  long: (c) => { const b = scyl(.13, .14, .26, c, 0, .4, -.05); b.scale.z = .65; return [at(cap(.137, c, 2.1), 0, .51, 0), b]; },
+  bob: (c) => { const b = scyl(.145, .15, .14, c, 0, .47, -.01); b.scale.z = .95; return [at(cap(.14, c, 2.1), 0, .51, 0), b]; },
+  bun: (c) => [at(cap(.136, c, 2.2), 0, .51, 0), sball(.065, c, 0, .66, -.05)],
+  pony: (c) => { const t = scyl(.045, .02, .22, c, 0, .44, -.16); t.rotation.x = .35; return [at(cap(.136, c, 2.2), 0, .51, 0), sball(.04, c, 0, .56, -.14), t]; },
+  curly: (c) => { const out = [at(cap(.14, c, 2.3), 0, .51, 0)]; for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2; out.push(sball(.05, c, Math.cos(a) * .12, .56 + Math.sin(k * 1.7) * .03, Math.sin(a) * .12 - .02)); } return out; },
+  buzz: (c) => [at(cap(.133, c, 2.6), 0, .5, 0)],
+  braids: (c) => { const out = [at(cap(.137, c, 2.2), 0, .51, 0)]; [-1, 1].forEach(x => { for (let k = 0; k < 4; k++) out.push(sball(.032, c, x * .1, .44 - k * .055, -.04)); }); return out; },
+};
+function cap(r, c, cut) { const h = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 10, 0, Math.PI * 2, 0, Math.PI / cut), sm(c)); h.rotation.x = -.3; return h; }
+const AVS = new Set();
 function makeAvatar(av = {}) {
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(.13, .14, 4, 10), M(TOPS[av.top] || C.coral)); body.position.y = .22;
-  const head = ball(.13, SKIN[av.skin] || SKIN.s1, 0, .5, 0, 1);
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(.135, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2.2), M(HAIR[av.hair] || HAIR.brown));
-  hair.position.y = .51; hair.rotation.x = -.35;
-  const eyeL = ball(.02, 0x333344, -.05, .51, .118), eyeR = ball(.02, 0x333344, .05, .51, .118);
-  const chL = ball(.022, 0xf6a6b8, -.085, .47, .1), chR = ball(.022, 0xf6a6b8, .085, .47, .1);
-  g.add(body, head, hair, eyeL, eyeR, chL, chR);
-  if (av.hat && HATS[av.hat]) g.add(HATS[av.hat]());
-  if (av.acc && ACCS[av.acc]) g.add(ACCS[av.acc]());
+  const g = new THREE.Group(), skin = SKIN[av.skin] || SKIN.s1, topC = TOPS[av.top] || C.coral;
+  const dress = av.bottom === "dress", botC = TOPS[av.bcol] || (dress ? topC : TOPS.denim), shoeC = TOPS[av.shoes] || 0xf7f7f7;
+  // Beine (Gelenk an der Hüfte, damit sie laufen und sitzen können)
+  const legs = []; [-1, 1].forEach(sd => { const hip = new THREE.Group(); hip.position.set(sd * .052, .19, 0);
+    const bare = dress || av.bottom === "skirt", shorts = av.bottom === "shorts";
+    if (bare || shorts) { hip.add(scyl(.04, .036, shorts ? .1 : .17, skin, 0, shorts ? -.13 : -.09, 0)); if (shorts) hip.add(scyl(.05, .048, .09, botC, 0, -.04, 0)); }
+    else hip.add(scyl(.048, .042, .17, botC, 0, -.085, 0));
+    const shoe = new THREE.Mesh(new THREE.SphereGeometry(.05, 12, 8), sm(shoeC)); shoe.scale.set(.9, .6, 1.4); shoe.position.set(0, -.17, .02); hip.add(shoe);
+    g.add(hip); legs.push(hip); });
+  // Oberkörper (bewegt sich beim Gehen leicht mit)
+  const body = new THREE.Group(); body.position.y = .22; const up = new THREE.Group(); up.position.y = -.22; body.add(up);
+  const style = av.topStyle || "tee";
+  const torso = scyl(.095, .112, .2, dress ? botC : topC, 0, .28, 0); torso.scale.z = .8; up.add(torso);
+  if (dress) { const sk = scyl(.1, .17, .16, botC, 0, .16, 0); sk.scale.z = .85; up.add(sk); }
+  else if (av.bottom === "skirt") { const sk = scyl(.11, .155, .11, botC, 0, .16, 0); sk.scale.z = .85; up.add(sk); }
+  else up.add(at(scyl(.112, .108, .06, botC, 0, 0, 0), 0, .19, 0));
+  if (style === "hoodie") { const hood = new THREE.Mesh(new THREE.TorusGeometry(.08, .03, 8, 16), sm(topC)); hood.position.set(0, .38, -.06); hood.rotation.x = 1.2; up.add(hood, at(scyl(.008, .008, .07, 0xf7f7f7, 0, 0, 0), -.03, .33, .085), at(scyl(.008, .008, .07, 0xf7f7f7, 0, 0, 0), .03, .33, .085)); }
+  if (style === "sweater") up.add(at(new THREE.Mesh(new THREE.TorusGeometry(.055, .018, 6, 16), sm(topC)), 0, .375, 0)), up.children[up.children.length - 1].rotation.x = Math.PI / 2;
+  if (style === "shirt") { up.add(at(scyl(.006, .006, .16, 0xf7f7f7, 0, 0, 0), 0, .29, .09)); [-1, 1].forEach(x => { const col = rbox(.05, .03, .04, 0xf7f7f7, x * .03, .37, .06); col.rotation.z = x * .5; up.add(col); }); }
+  up.add(scyl(.035, .04, .05, skin, 0, .385, 0));
+  // Arme
+  [-1, 1].forEach(sd => { const sh = new THREE.Group(); sh.position.set(sd * .118, .355, 0); sh.rotation.z = sd * .18;
+    const sleeveC = dress ? botC : topC, longS = style === "hoodie" || style === "sweater" || style === "shirt", tank = style === "tank" || (dress && !av.top);
+    if (tank) sh.add(scyl(.032, .03, .17, skin, 0, -.085, 0));
+    else if (longS) sh.add(scyl(.036, .033, .16, sleeveC, 0, -.08, 0));
+    else { sh.add(scyl(.038, .036, .07, sleeveC, 0, -.035, 0), scyl(.03, .028, .1, skin, 0, -.11, 0)); }
+    sh.add(sball(.032, skin, 0, -.175, 0)); up.add(sh); });
+  // Kopf
+  up.add(sball(.13, skin, 0, .5, 0));
+  [-1, 1].forEach(x => up.add(sball(.019, 0x333344, x * .048, .505, .118), sball(.024, 0xf6a6b8, x * .085, .465, .1), sball(.022, skin, x * .128, .49, 0)));
+  const mouth = new THREE.Mesh(new THREE.TorusGeometry(.018, .005, 4, 10, Math.PI), sm(0x7a3a3a)); mouth.position.set(0, .455, .124); mouth.rotation.z = Math.PI; up.add(mouth);
+  (HAIRSTYLES[av.style] || HAIRSTYLES.short)(HAIR[av.hair] || HAIR.brown).forEach(m => up.add(m));
+  if (av.hat && HATS[av.hat]) up.add(HATS[av.hat]());
+  if (av.acc && ACCS[av.acc]) up.add(ACCS[av.acc]());
+  g.add(body);
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
-  g.userData.body = body;
+  g.userData.body = body; body.userData.legs = legs; body.userData.ly = .22; AVS.add(body);
   return g;
+}
+function sitPose(a) { const b = a.userData.body; if (b && b.userData.legs) { b.userData.sit = true; b.userData.legs.forEach(l => { l.rotation.x = -Math.PI / 2; l.position.z = .02; }); } }
+function animateLegs(t) { // Beine schwingen, wenn die Figur hüpft (= läuft)
+  AVS.forEach(b => { if (!b.parent) { AVS.delete(b); return; } if (b.userData.sit) return; const dy = b.position.y - .22, moving = Math.abs(dy) > .012 || Math.abs(b.userData.ly - b.position.y) > .004;
+    b.userData.ly = b.position.y; b.userData.legs.forEach((l, k) => { const target = moving ? Math.sin(t * 12 + (k ? Math.PI : 0)) * .55 : 0; l.rotation.x += (target - l.rotation.x) * .35; }); });
 }
 // ---------- Fahrzeuge ----------
 function wheel(r, col = 0x3a3a48) { const w = new THREE.Group(); const t = new THREE.Mesh(new THREE.TorusGeometry(r, r * .28, 6, 14), M(col)); t.rotation.y = Math.PI / 2; w.add(t); w.userData.wheel = 1; return w; }
@@ -678,7 +724,7 @@ function makeCat(col) { const g = new THREE.Group(); const b = ball(.1, col, 0, 
   g.add(b, h, at(roof(.03, .06, col, 0, 3), -.04, .26, .14), at(roof(.03, .06, col, 0, 3), .04, .26, .14), ball(.012, 0x333344, -.03, .2, .205), ball(.012, 0x333344, .03, .2, .205));
   const tail = box(.025, .025, .2, col, 0); tail.position.set(0, .16, -.2); tail.rotation.x = .7; g.add(tail); g.userData.tail = tail; g.traverse(o => o.castShadow = true); return g; }
 function randAvatar(seed) { const pick = (arr, o = 0) => arr[Math.floor(rnd(seed + o + arr.length) * arr.length)];
-  return { skin: pick(["s1", "s2", "s3", "s4"]), hair: pick(Object.keys(HAIR), 1), top: pick(Object.keys(TOPS), 2), hat: rnd(seed + 2) < .45 ? pick(Object.keys(HATS), 3) : "", acc: rnd(seed + 5) < .25 ? pick(["glasses", "scarf", "backpack", "balloon"], 4) : "" }; }
+  return { skin: pick(["s1", "s2", "s3", "s4"]), hair: pick(Object.keys(HAIR), 1), style: pick(Object.keys(HAIRSTYLES), 6), topStyle: pick(["tee", "tee", "hoodie", "sweater", "shirt", "tank"], 7), bottom: pick(["pants", "pants", "jeans", "shorts", "skirt", "dress"], 8), bcol: pick(["denim", "navy", "khaki", "grey", "black", "beige", "pink", "lilac", "sage", "red"], 9), shoes: pick(["white", "black", "brown", "red", "pink"], 10), top: pick(Object.keys(TOPS), 2), hat: rnd(seed + 2) < .45 ? pick(Object.keys(HATS), 3) : "", acc: rnd(seed + 5) < .25 ? pick(["glasses", "scarf", "backpack", "balloon"], 4) : "" }; }
 function bubble(text, w = .9) {
   const cv = document.createElement("canvas"); cv.width = 320; cv.height = 110; const x = cv.getContext("2d"); x.font = "700 30px Nunito, sans-serif";
   let t = text; while (x.measureText(t).width > 280 && t.length > 4) t = t.slice(0, -2); if (t !== text) t += "…"; const tw = Math.min(300, x.measureText(t).width + 36);
@@ -791,7 +837,7 @@ function loop() {
   scene.traverse(o => { if (o.userData.spin) o.rotation.z += dt * .4; if (o.userData.float) o.position.y = .08 + Math.sin(t * 1.3 + o.parent.id) * .08; });
   if (resident.userData.body) resident.userData.body.position.y = .22 + Math.abs(Math.sin(t * 2)) * .02;
   guestG.visible = !isMini; if (!isMini) moveGuests(dt, t);
-  animateLife(dt, t); animateSeason(dt, t); animateRide(dt, t); animateFx(dt, t); animatePet(dt, t); animateRoom(t);
+  animateLife(dt, t); animateLegs(t); animateSeason(dt, t); animateRide(dt, t); animateFx(dt, t); animatePet(dt, t); animateRoom(t);
   fallTex.offset.y -= dt * .9;
   if (rain.visible) { const p = rainGeo.attributes.position.array; for (let i = 0; i < RAIN_N; i++) { const o = i * 6; p[o + 1] -= dt * 14; p[o + 4] -= dt * 14; if (p[o + 4] < -6) { p[o + 1] += 16; p[o + 4] += 16; } } rainGeo.attributes.position.needsUpdate = true; }
   if (snow.visible) { const p = snowGeo.attributes.position.array; for (let i = 0; i < SNOW_N; i++) { p[i * 3 + 1] -= dt * .9; p[i * 3] += Math.sin(t + i) * dt * .2; if (p[i * 3 + 1] < -6) p[i * 3 + 1] += 16; } snowGeo.attributes.position.needsUpdate = true; }
@@ -1153,7 +1199,7 @@ function buildRoom(r, o) {
     items.forEach((id, i) => { (SPOTS[id] || []).forEach((sp, j) => {
       const must = j === 0 && (id === "f_couch" || id === "f_reception" || (id === "f_armchair" && items.includes("f_therachair") && !items.includes("f_couch")));
       if (!must && rnd(slot0 + i * 3.1 + j) > o.clients.fill) return; n++;
-      const a = makeAvatar(randAvatar(slot0 + i * 7 + j)); a.scale.setScalar(.85); const g = new THREE.Group(); g.add(a);
+      const a = makeAvatar(randAvatar(slot0 + i * 7 + j)); a.scale.setScalar(.85); const g = new THREE.Group(); g.add(a); if (sp[0] !== "lie" && !sp[2]) sitPose(a);
       g.position.set(i % RS - RH + .5, .04, Math.floor(i / RS) - RH + .5); g.rotation.y = (rot[i] || 0) * Math.PI / 2;
       if (sp[0] === "lie") { a.rotation.set(0, 0, Math.PI / 2); a.position.set(.32, .5, 0); }
       else { a.position.set(sp[0], sp[2] ? 0 : .1, sp[1] + (sp[2] ? .3 : .12)); a.rotation.y = sp[2] ? Math.PI : 0; }
@@ -1163,7 +1209,7 @@ function buildRoom(r, o) {
     roomG.userData.clientCount = n;
   }
   if (o.students) { o.students.forEach((st, k) => { let sp = o.seats[k]; if (sp === undefined) return; if (typeof sp === "number") sp = { i: sp, dz: .42, ry: Math.PI };
-      const a = makeAvatar(st.avatar || {}); a.position.set(sp.i % RS - RH + .5 + (sp.dx || 0), .04 + (sp.y || 0), Math.floor(sp.i / RS) - RH + .5 + (sp.dz || 0)); a.rotation.y = sp.ry ?? Math.PI; roomG.add(a);
+      const a = makeAvatar(st.avatar || {}); sitPose(a); a.position.set(sp.i % RS - RH + .5 + (sp.dx || 0), .04 + (sp.y || 0), Math.floor(sp.i / RS) - RH + .5 + (sp.dz || 0)); a.rotation.y = sp.ry ?? Math.PI; roomG.add(a);
       const lbl = nameTag(st.name, st.me); lbl.position.set(a.position.x, .95, a.position.z); roomG.add(lbl);
       if (st.say) { const b = bubble(st.say, 1.7); b.position.set(a.position.x, 1.35, a.position.z); roomG.add(b); } }); }
   else if (o.avatar) { const a = makeAvatar(o.avatar); a.position.set(RH - 1, .04, RH - .6); a.rotation.y = -.5;
