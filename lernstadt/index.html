@@ -210,7 +210,7 @@ const SHOP=[
 const shopById=Object.fromEntries(SHOP.map(s=>[s.id,s]));
 
 // ---------- Speicherung ----------
-const db = FIREBASE_CONFIG ? (firebase.initializeApp(FIREBASE_CONFIG), firebase.firestore()) : null;
+const db = (FIREBASE_CONFIG && window.firebase) ?(firebase.initializeApp(FIREBASE_CONFIG), firebase.firestore()) : null;
 let me=null, others={}, viewing=null, unsub=null;
 const key=(g,n)=>(g+"__"+n).toLowerCase().replace(/[^a-z0-9_äöüß-]/g,"_");
 async function hash(s){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
@@ -236,11 +236,15 @@ function listenGroup(){
 
 // ---------- Login ----------
 $("#modeInfo").textContent = db ? "Online-Sync aktiv – Fortschritt wird auf allen Geräten gespeichert." : "Offline-Modus: Firebase ist noch nicht eingerichtet, Daten bleiben nur auf diesem Gerät (siehe README).";
+$$("#v-login input").forEach(i=>i.onkeydown=e=>{if(e.key==="Enter")$("#btnLogin").click()});
 $("#btnLogin").onclick=async()=>{
   const name=$("#inName").value.trim(), group=$("#inGroup").value.trim().toLowerCase(), pin=$("#inPin").value.trim();
   if(!name||!group||pin.length<4) return toast("Bitte Name, Gruppen-Code und PIN (mind. 4) eingeben");
   const ph=await hash(group+"|"+pin); const id=key(group,name);
-  let u; try{u=await loadUser(id)}catch(e){return toast("Verbindung fehlgeschlagen: "+e.message)}
+  const btn=$("#btnLogin");btn.disabled=true;btn.textContent="Verbinde …";
+  let u; try{u=await Promise.race([loadUser(id),new Promise((_,r)=>setTimeout(()=>r(new Error("Keine Antwort von der Datenbank. Ist die Firestore-Datenbank angelegt und sind die Regeln veröffentlicht?")),12000))])}
+  catch(e){btn.disabled=false;btn.textContent="Los geht's";$("#modeInfo").textContent="Fehler: "+e.message;return toast("Verbindung fehlgeschlagen")}
+  btn.disabled=false;btn.textContent="Los geht's";
   if(u && u.pinHash!==ph) return toast("Falsche PIN für diesen Namen");
   if(!u){u=blank(name,group,ph);toast("Neue Stadt gegründet! 30 Startmünzen")}
   me=u; localStorage.setItem("ls_session",JSON.stringify({name,group,ph}));
