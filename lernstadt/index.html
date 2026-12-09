@@ -248,7 +248,6 @@
       <div class="prow"><div id="miniBox"></div><div class="goals" id="goalBox"></div></div>
     </div>
     <div class="card"><h2>Heute</h2><div id="todayBox" class="muted"></div></div>
-    <div class="card"><h2>Lern-Musik</h2><div class="chips scroll" id="musicChips"></div><input type="range" class="vol" id="musicVol" min="0" max="100" value="50"></div>
     <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Meine Abzeichen</h2><a href="#" id="toBadges" class="muted">alle ansehen</a></div><div class="shelf" id="shelf" style="margin-top:8px"></div></div>
   </section>
 
@@ -1245,7 +1244,7 @@ $("#btnExam").onclick=()=>{const n=$("#exName").value.trim(),d=$("#exDate").valu
 // ---------- Lern-Musik ----------
 const MUSIC=[["off","Aus"],["rain","Regen"],["cafe","Café"],["fire","Kaminfeuer"],["forest","Wald"],["lofi","Lo-Fi"]];
 let music=null,musicKind="off",musicVol=+(localStorage.getItem("ls_mvol")||50);
-$("#musicVol").value=musicVol;
+localStorage.removeItem("ls_music");
 function noiseBuf(a,brown){const n=a.sampleRate*3,b=a.createBuffer(1,n,a.sampleRate),d=b.getChannelData(0);let l=0;for(let i=0;i<n;i++){const w=Math.random()*2-1;if(brown){l=(l+.02*w)/1.02;d[i]=l*3.5}else d[i]=w}return b}
 function stopMusic(){if(!music)return;clearInterval(music.iv);try{music.out.gain.setTargetAtTime(0,music.a.currentTime,.3)}catch(e){}const m=music;setTimeout(()=>m.nodes.forEach(n=>{try{n.stop()}catch(e){}}),800);music=null}
 function startMusic(kind){stopMusic();musicKind=kind;localStorage.setItem("ls_music",kind);drawMusic();if(kind==="off"||muted)return;
@@ -1262,9 +1261,9 @@ function startMusic(kind){stopMusic();musicKind=kind;localStorage.setItem("ls_mu
     const play=()=>{const ch=CH[bar%4],b=2.4;ch.forEach((f,i)=>{blip(f/2,b*.95,.05,"triangle",i*.02);blip(f,b*.6,.025,"sine",.6+i*.12)});
       [0,1.2].forEach(t=>blip(55,.35,.35,"sine",t));[.6,1.8].forEach(t=>burst(200,.12,.25));[0,.3,.6,.9,1.2,1.5,1.8,2.1].forEach(t=>{const s=a.createBufferSource();s.buffer=noiseBuf(a,false);const f=a.createBiquadFilter();f.type="highpass";f.frequency.value=7000;const g=a.createGain(),tt=a.currentTime+t;g.gain.setValueAtTime(.06,tt);g.gain.exponentialRampToValueAtTime(.0001,tt+.05);s.connect(f).connect(g).connect(out);s.start(tt);s.stop(tt+.08)});
       if(Math.random()<.7)[0,1,2].forEach(i=>blip(ch[(i*2+bar)%4]*2,.4,.03,"sine",.3+i*.6+Math.random()*.1));bar++};play();m.iv=setInterval(play,2400)}}
-function drawMusic(){$("#musicChips").innerHTML=MUSIC.map(([k,n])=>`<span class="chip ${k===musicKind?"on":""}" data-mus="${k}">${n}</span>`).join("");
+function drawMusic(){if(!$("#musicChips"))return;$("#musicChips").innerHTML=MUSIC.map(([k,n])=>`<span class="chip ${k===musicKind?"on":""}" data-mus="${k}">${n}</span>`).join("");
   $$("#musicChips [data-mus]").forEach(c=>c.onclick=()=>{if(muted&&c.dataset.mus!=="off")toast("Ton ist aus – oben am Lautsprecher einschalten");startMusic(c.dataset.mus)})}
-$("#musicVol").oninput=e=>{musicVol=+e.target.value;localStorage.setItem("ls_mvol",musicVol);if(music)music.out.gain.setTargetAtTime(musicVol/100*.6,music.a.currentTime,.1)};
+if($("#musicVol"))$("#musicVol").oninput=e=>{musicVol=+e.target.value;localStorage.setItem("ls_mvol",musicVol);if(music)music.out.gain.setTargetAtTime(musicVol/100*.6,music.a.currentTime,.1)};
 drawMusic();
 
 // ---------- Wochenrückblick ----------
