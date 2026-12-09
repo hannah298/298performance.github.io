@@ -134,6 +134,24 @@
   .recap div{background:#ffffff40;border-radius:16px;padding:10px}
   .recap b{display:block;font-size:22px}
   #nav button{padding-left:4px;padding-right:4px}
+  .dtabs{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:8px}
+  .dtabs span{text-align:center;padding:7px 0;border-radius:12px;background:var(--glass2);cursor:pointer;font-weight:700;font-size:13px;position:relative}
+  .dtabs span.on{background:#fff;color:var(--deep)}
+  .dtabs span.today:after{content:"";position:absolute;left:50%;bottom:3px;width:5px;height:5px;margin-left:-2px;border-radius:50%;background:currentColor}
+  .dtabs small{display:block;font-size:10px;font-weight:600;opacity:.7}
+  .pl{display:flex;gap:10px;align-items:center;padding:9px 10px;border-radius:16px;background:#ffffff22;margin-bottom:6px;border-left:5px solid #fff}
+  .pl.now{background:#ffffff55}
+  .pl.done{opacity:.65}
+  .pl .tm{min-width:52px;font-weight:800;font-size:13px;line-height:1.2}
+  .pl .tm small{display:block;font-weight:600;opacity:.75}
+  .pl .btn{padding:6px 12px;font-size:12px}
+  #planForm label{font-size:13px}
+  .chat{max-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;margin:8px 0}
+  .msg{background:#ffffff30;padding:7px 11px;border-radius:14px 14px 14px 4px;max-width:85%;align-self:flex-start;font-size:14px}
+  .msg.me{background:#fff;color:var(--deep);border-radius:14px 14px 4px 14px;align-self:flex-end}
+  .msg b{font-size:12px;display:block;opacity:.8}
+  .wish{display:flex;gap:10px;align-items:center;background:#fff;color:var(--deep);border-radius:18px;padding:8px 12px;margin:0 0 10px;font-weight:600;font-size:14px}
+  .wish img{width:44px;height:44px}
 </style>
 </head>
 <body>
@@ -180,6 +198,9 @@
       </div>
       <p class="muted" style="text-align:center;font-size:12px;margin-top:12px">1 Minute = 1 Münze · volle Runde +5 · ab 3 Tagen Streak +20 %</p>
     </div>
+    <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Mein Plan</h2><a href="#" id="btnPlanAdd" class="muted">+ Eintrag</a></div>
+      <div class="dtabs" id="dtabs" style="margin-top:8px"></div><div id="planList"></div>
+      <div id="planForm" class="hidden" style="margin-top:8px"></div></div>
     <div class="card"><h2>Lern-Musik</h2><div class="chips" id="musicChips" style="justify-content:flex-start"></div><input type="range" class="vol" id="musicVol" min="0" max="100" value="50"></div>
     <div class="card"><h2>Prüfungen</h2><div id="examList"></div>
       <div class="row" style="margin-top:10px;align-items:flex-end"><label style="flex:2">Prüfung<input id="exName" maxlength="40" placeholder="z.B. Bio Klausur"></label><label style="flex:2">Datum<input type="date" id="exDate"></label><label style="flex:1">Std.<input type="number" id="exHours" value="10" min="1" max="200"></label></div>
@@ -196,6 +217,7 @@
     <div class="chips" id="islandBar" style="justify-content:flex-start"></div>
     <div class="chips hidden" id="bridgeBar" style="justify-content:flex-start;margin-top:-4px"></div>
     <div class="react hidden" id="reactBar"></div>
+    <div class="wish hidden" id="wishBar"></div>
     <p class="muted hidden" id="guestInfo" style="margin:0 0 8px;font-weight:600"></p>
     <div id="worldBox"><div class="worldTools">
       <button id="wWalk" title="Spazieren gehen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="13" cy="4" r="2"/><path d="M9 21l3-6 3 3v3M12 15l-1-5 4 2 3 1M11 10l-3 2-1 3"/></svg></button>
@@ -217,6 +239,7 @@
     <div class="row" style="justify-content:space-between;margin-bottom:10px"><div class="row" style="gap:6px"><h2 id="inTitle" style="margin:0">Mein Zuhause</h2><button class="btn ghost hidden" id="inRename" style="padding:6px 10px;font-size:13px">Umbenennen</button></div><button class="btn ghost" id="inBack">← Welt</button></div>
     <div class="chips" id="bldBar" style="justify-content:flex-start"></div>
     <div class="chips" id="roomBar" style="justify-content:flex-start;margin-top:-4px"></div>
+    <div class="wish hidden" id="feeBar"></div>
     <div id="roomBox"></div>
     <p class="muted" style="text-align:center">Ziehen zum Drehen · Zwei Finger / Mausrad zum Zoomen</p>
     <div class="card" id="inShop">
@@ -720,7 +743,7 @@ function tileClick(i){
     if(g==="grass"){if(!me.ground[k])return;delete me.ground[k]}else{if(me.ground[k]===g)return;me.ground[k]=g}
     me.coins-=s.p;sfx("place");save();return}
   if(c[i]){const old=shopById[c[i]];me.coins+=Math.floor(old.p/2)}
-  me.coins-=s.p;c[i]=sel;delete me.rot[k];sfx("place");save();
+  me.coins-=s.p;c[i]=sel;delete me.rot[k];sfx("place");save();checkWish(curIsland);
 }
 // ---------- Figur & Kleidung ----------
 const WARDROBE=[
@@ -782,7 +805,7 @@ function drawBridgeBar(u){
     me.bridge=id;save()});
 }
 window.onWalkIsland=j=>{curIsland=j;moveFrom=null;render()};
-function drawGrid(u){drawIslandBar(u);drawBridgeBar(u);if(window.World)World.show({...u,avatar:avatarOf(u)},{myAvatar:avatarOf(me),pet:petView(u),mount:"#worldBox",editable:!viewing,moveFrom,island:curIsland,highlight:mode!=="build"||sel})}
+function drawGrid(u){drawIslandBar(u);drawBridgeBar(u);const wv=!viewing&&wishFor(curIsland);if(window.World)World.show({...u,avatar:avatarOf(u),wishText:wv?shopById[wv.id].n+"?":""},{myAvatar:avatarOf(me),pet:petView(u),mount:"#worldBox",editable:!viewing,moveFrom,island:curIsland,highlight:mode!=="build"||sel})}
 function drawShop(){
   $("#catBar").innerHTML=CATS.map(([k,n])=>`<span class="chip ${k===shopCat?"on":""}" data-cat="${k}">${n}</span>`).join("");
   $$("#catBar .chip").forEach(c=>c.onclick=()=>{shopCat=c.dataset.cat;drawShop();$("#shop").scrollLeft=0});
@@ -811,7 +834,7 @@ const ACTIVE_MS=25000;
 function listenVisits(){
   if(!db)return; if(unsubV)unsubV();
   unsubV=db.collection("lernstadt_visits").where("group","==",me.group).onSnapshot(s=>{
-    visits={};gifts={};s.forEach(d=>{const x=d.data();if(x.kind)gifts[d.id]=x;else visits[d.id]=x});claimGifts();checkNotes();if(view==="seminar")drawSeminar();if(view==="stadt")drawPins();
+    visits={};gifts={};s.forEach(d=>{const x=d.data();if(x.kind)gifts[d.id]=x;else visits[d.id]=x});claimGifts();checkNotes();chatNotify();if(view==="seminar")drawSeminar();if(view==="stadt")drawPins();
     Object.values(visits).forEach(v=>{ // Begrüßung, wenn jemand neu reinkommt
       if(v.host===myId()&&v.here&&Date.now()-v.at<ACTIVE_MS&&greeted[v.visitor]!==v.since){greeted[v.visitor]=v.since;
         if(Date.now()-v.since<ACTIVE_MS){toast(`${v.visitorName} besucht gerade deine Welt!`);notify("Besuch!",`${v.visitorName} besucht gerade deine Welt.`)}}
@@ -930,12 +953,12 @@ function render(){
   $("#xpLvl").textContent="Lv."+L;$("#xpTxt").textContent=(hi-me.totalMin)+" Min bis Lv."+(L+1);$("#xpFill").style.width=Math.max(8,(me.totalMin-lo)/(hi-lo)*100)+"%";
   if(view==="lernen"&&window.World)World.show(me,{mount:"#miniBox",mini:true,island:0,pet:petView(me)});
   drawFocus();drawReact();
-  if(view==="lernen"){drawLive();drawCourses();drawShelf();drawGoals();drawExams();const day=new Date().toDateString();const today=(me.sessions||[]).filter(s=>new Date(s.at).toDateString()===day);
+  if(view==="lernen"){drawLive();drawCourses();drawShelf();drawGoals();drawExams();if(!planEdit)drawPlan();const day=new Date().toDateString();const today=(me.sessions||[]).filter(s=>new Date(s.at).toDateString()===day);
     $("#todayBox").innerHTML=today.length?today.map(s=>`${new Date(s.at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})} · ${[s.course,s.subject].filter(Boolean).map(esc).join(" – ")||"Lernen"} · ${s.min} Min · ${s.tech}`).join("<br>")+`<br><b>Summe: ${today.reduce((a,s)=>a+s.min,0)} Min</b>`:"Noch nichts gelernt heute – starte eine Session!"}
   if(view==="stadt"){const u=viewing?allUsers()[viewing]:me;
     $("#cityTitle").textContent=u.worldName||(viewing?`Welt von ${u.name}`:"Meine Welt");$("#btnRename").classList.toggle("hidden",!!viewing);
     $("#btnBack").classList.toggle("hidden",!viewing);$("#shopCard").classList.toggle("hidden",!!viewing);
-    drawHomeBar(u);drawPins();drawGrid(u);if(!viewing)drawShop()}
+    drawHomeBar(u);drawPins();drawWish();drawGrid(u);if(!viewing)drawShop()}
   if(view==="battle"){const us=Object.entries(allUsers()).sort((a,b)=>weekMin(b[1])-weekMin(a[1]));const max=Math.max(1,...us.map(x=>weekMin(x[1])));
     $("#weekInfo").textContent="Wer lernt diese Woche am meisten? Reset jeden Montag. Tippe auf einen Namen, um die Stadt anzusehen.";
     $("#board").innerHTML="<tr><th>#</th><th>Name</th><th>Woche</th><th>Gesamt</th><th>Gebäude</th></tr>"+us.map(([id,u],i)=>`<tr><td>${["","",""][i]||i+1}</td><td><a href="#" data-id="${id}">${esc(u.name)}</a>${u.worldName?` <span class="muted">· ${esc(u.worldName)}</span>`:""} <span class="muted">Lvl ${level(u.totalMin)}${u.streak>=2?" · "+u.streak+" Tage Streak":""}</span><div class="bar"><div style="width:${weekMin(u)/max*100}%"></div></div></td><td>${hm(weekMin(u))}</td><td>${hm(u.totalMin)}</td><td>${allTiles(u).filter(Boolean).length}</td></tr>`).join("");
@@ -943,7 +966,7 @@ function render(){
     $$("#board a").forEach(a=>a.onclick=e=>{e.preventDefault();visit(a.dataset.id)});
     const feed=us.flatMap(([,u])=>(u.sessions||[]).slice(0,10).map(s=>({...s,name:u.name}))).sort((a,b)=>b.at-a.at).slice(0,15);
     $("#feed").innerHTML=feed.map(s=>`<b>${esc(s.name)}</b> hat ${s.min} Min ${s.course?esc(s.course)+" ":""}gelernt (${s.tech}${s.subject?", "+esc(s.subject):""}) · ${new Date(s.at).toLocaleString([], {weekday:"short",hour:"2-digit",minute:"2-digit"})}`).join("<br>")||"Noch keine Sessions."}
-  if(view==="innen")drawInterior();
+  if(view==="innen"){drawInterior();drawFee()}
   if(view==="seminar")drawSeminar();
   drawGroups();
   if(view==="profil"){drawNotif();drawWardrobe();drawCourseStats();drawGuestbook();drawPet();drawHeat();drawGiftLog();$("#pName").textContent=""+me.name+" · Gruppe „"+me.group+"“";
@@ -1067,7 +1090,7 @@ function drawInterior(){
   $("#roomBar").innerHTML=rb;
   $$("#roomBar [data-room]").forEach(c=>c.onclick=()=>{inRoomId=c.dataset.room;imoveFrom=null;if(curRoomDef()[3])fcat="garten";render()});
   $$("#roomBar [data-buyroom]").forEach(c=>c.onclick=()=>buyRoom(c.dataset.buyroom));
-  if(window.World)World.showRoom(room,{mount:"#roomBox",editable:!inUser,garden,avatar:avatarOf(u),pet:petView(u)});
+  if(window.World)World.showRoom(room,{mount:"#roomBox",editable:!inUser,garden,avatar:avatarOf(u),pet:petView(u),clients:inBld==="practice"?clientsOpt(u):null});
   $("#inShop").classList.toggle("hidden",!!inUser);if(inUser)return;
   $$("#inShop [data-imode]").forEach(c=>{c.classList.toggle("on",c.dataset.imode===imode);c.onclick=()=>{imode=c.dataset.imode;imoveFrom=null;render()}});
   $("#inStyle").innerHTML=garden?"":`<div class="swrow"><b>Wand</b>${Object.entries(WALLC).map(([k,c])=>`<span class="swatch ${room.wall===k?"on":""}" data-wall="${k}" style="background:${c}"></span>`).join("")}</div>
@@ -1209,6 +1232,7 @@ function joinClass(){const c=cls();if(!c)return;if(T&&!T.cls)return toast("Beend
 function leaveClass(){seat(false);finish()}
 setInterval(()=>{if(me&&inClass()&&!document.hidden)seat(true)},60e3);
 setInterval(()=>{if(me&&view==="seminar")updateBoard()},1000);
+setInterval(()=>{if(me&&view==="seminar")drawSeminar()},4000);
 function updateBoard(){const c=cls();if(!window.World)return;
   if(!c)return World.drawBoard(["Seminarraum","--:--","Starte eine gemeinsame Session!"]);
   if(inClass()&&T.cls!==c.start){} // andere Session: eigener Timer läuft weiter
@@ -1216,13 +1240,19 @@ function updateBoard(){const c=cls();if(!window.World)return;
   World.drawBoard([c.topic||c.techName,fmt(P.left/1000),`${P.phase==="work"?"Lernphase":"Pause"} · Runde ${P.round+1} · ${n} ${n===1?"Person":"Personen"} dabei`])}
 function drawSeminar(){if(!me)return;const c=cls(),S=seated(),joined=inClass()&&c&&T.cls===c.start;
   $("#semInfo").textContent=!db?"Nur mit Online-Sync verfügbar.":c?`${c.byName} hat eine ${c.techName}-Session gestartet. Alle lernen mit demselben Timer – gemeinsam gibt es +10 % Münzen.`:"Hier lernt ihr zusammen wie im Klassenzimmer: Einer startet, alle anderen setzen sich dazu.";
-  if(window.World)World.showRoom({wall:"mint",floor:"light",items:CLASS_ITEMS,rot:{}},{mount:"#semBox",editable:false,board:true,seats:SEATS,students:c?S.slice(0,9).map(x=>({avatar:x.avatar,name:x.name,me:x.user===myId()})):[]});
+  if(window.World)World.showRoom({wall:"mint",floor:"light",items:CLASS_ITEMS,rot:{}},{mount:"#semBox",editable:false,board:true,seats:SEATS,students:c?S.slice(0,9).map(x=>{const lm=chatMsgs().filter(m=>m.from===x.user).pop();return{avatar:x.avatar,name:x.name,me:x.user===myId(),say:lm&&Date.now()-lm.at<8000?lm.text:""}}):[]});
   updateBoard();
+  const ae=document.activeElement;if(ae&&(ae.id==="chatIn"||ae.id==="semTopic")&&$("#semCtrl").contains(ae)){drawChat();return}
   $("#semCtrl").innerHTML=!db?"":!c?`<h2>Gemeinsame Session starten</h2><div class="chips" style="justify-content:flex-start">${SEM_TECH.map((t,i)=>`<span class="chip ${i===semTech?"on":""}" data-st="${i}">${t[3]}</span>`).join("")}</div>
       <input id="semTopic" maxlength="40" value="${esc(semTopicV)}" placeholder="Thema an der Tafel (optional), z.B. Mathe-Lerngruppe"><button class="btn big" id="semStart" style="margin-top:10px">Session starten</button>`
     :`<h2>${S.length} im Raum</h2><p class="muted" style="margin:0 0 10px">${S.map(x=>esc(x.name)).join(", ")||"Noch niemand – setz dich dazu!"}</p>
       ${joined?`<button class="btn ghost" id="semLeave">Raum verlassen und speichern</button>`:`<button class="btn big" id="semJoin">Hinsetzen und mitlernen</button>`}`;
   $$("#semCtrl [data-st]").forEach(x=>x.onclick=()=>{semTech=+x.dataset.st;drawSeminar()});
+  if(db){const prev=$("#chatIn")?$("#chatIn").value:"";$("#semCtrl").insertAdjacentHTML("beforeend",`<h2 style="margin-top:14px">Chat</h2><div class="chat" id="chatBox"></div>
+    <div class="chips" style="justify-content:flex-start">${QUICK.map(q=>`<span class="chip" data-q="${q}" style="padding:6px 11px;font-size:12px">${q}</span>`).join("")}</div>
+    <div class="row"><input id="chatIn" maxlength="160" placeholder="Nachricht …" style="flex:1"><button class="btn" id="chatSend">Senden</button></div>`);
+    $("#chatIn").value=prev;drawChat();$$("#semCtrl [data-q]").forEach(x=>x.onclick=()=>sendChat(x.dataset.q));
+    const go=()=>{sendChat($("#chatIn").value);$("#chatIn").value=""};$("#chatSend").onclick=go;$("#chatIn").onkeydown=e=>{if(e.key==="Enter")go()}}
   if($("#semTopic"))$("#semTopic").oninput=e=>semTopicV=e.target.value;if($("#semStart"))$("#semStart").onclick=startClass;if($("#semJoin"))$("#semJoin").onclick=joinClass;if($("#semLeave"))$("#semLeave").onclick=leaveClass}
 
 // ---------- Mehrere Gruppen ----------
@@ -1248,6 +1278,90 @@ $("#btnJoinGrp").onclick=async()=>{const g=$("#grpCode").value.trim().toLowerCas
 async function leaveGroup(g){const G=me.groups||[];if(G.length<2)return;if(!confirm(`Gruppe „${g}“ verlassen? Deine Welt bleibt erhalten.`))return;
   me.groups=G.filter(x=>x!==g);const aid=key(g,me.name);if(db&&aid!==myId())db.collection("lernstadt").doc(aid).set({removed:true},{merge:true}).catch(()=>{});
   if(me.group===g)switchGroup(me.groups[0]);else save()}
+
+// ---------- Stundenplan & Lernplaner ----------
+const WD=["Mo","Di","Mi","Do","Fr","Sa","So"],WDL=["Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag","Sonntag"];
+const PKIND={study:["Lernen","#8fe0b0"],class:["Stundenplan","#8fc8ff"],other:["Termin","#ffd36b"]};
+const wdOf=d=>(d.getDay()+6)%7;
+let planDay=wdOf(new Date()),planEdit=null;
+function dateOfWd(wd){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-wdOf(d)+wd);return d}
+function planFor(wd){const dk=dayKey(dateOfWd(wd));return(me.plan||[]).filter(e=>e.date?e.date===dk:(e.days||[]).includes(wd)&&(!e.until||dk<=e.until)&&(!e.skip||!e.skip.includes(dk)))
+  .sort((a,b)=>(a.start||"").localeCompare(b.start||""))}
+function planDone(e,dk){const D=new Date(dk+"T00:00:00").getTime();return(me.sessions||[]).filter(s=>s.at>=D&&s.at<D+864e5&&(!e.cid||s.cid===e.cid)).reduce((a,s)=>a+s.min,0)}
+function drawPlan(){const today=wdOf(new Date());
+  $("#dtabs").innerHTML=WD.map((n,i)=>`<span class="${i===planDay?"on":""} ${i===today?"today":""}" data-pd="${i}">${n}<small>${dateOfWd(i).getDate()}.</small></span>`).join("");
+  $$("#dtabs [data-pd]").forEach(x=>x.onclick=()=>{planDay=+x.dataset.pd;drawPlan()});
+  const dk=dayKey(dateOfWd(planDay)),now=new Date(),nm=now.getHours()*60+now.getMinutes(),L=planFor(planDay);
+  $("#planList").innerHTML=L.map(e=>{const col=(courses().find(c=>c.id===e.cid)||{}).c||PKIND[e.kind][1],st=e.start?+e.start.slice(0,2)*60+ +e.start.slice(3):null;
+    const isNow=planDay===today&&st!==null&&nm>=st&&nm<st+e.dur,done=e.kind==="study"?planDone(e,dk):0,ok=e.kind==="study"&&done>=e.dur,past=dk<dayKey();
+    const end=st!==null?String(Math.floor((st+e.dur)/60)%24).padStart(2,"0")+":"+String((st+e.dur)%60).padStart(2,"0"):"";
+    return `<div class="pl ${isNow?"now":""} ${ok?"done":""}" style="border-left-color:${col}"><div class="tm">${e.start||"flexibel"}<small>${end||hm(e.dur)}</small></div>
+      <div style="flex:1" data-pe="${e.id}"><b>${esc(e.title||e.course||PKIND[e.kind][0])}</b><div class="muted" style="font-size:12px">${PKIND[e.kind][0]}${e.course&&e.title?" · "+esc(e.course):""}${e.kind==="study"?` · ${hm(Math.min(done,e.dur))} / ${hm(e.dur)}${ok?" geschafft":""}`:""}${e.date?"":" · wöchentlich"}</div></div>
+      ${e.kind==="study"&&!ok&&!past&&planDay===today&&!T?`<button class="btn" data-pgo="${e.id}">Starten</button>`:""}</div>`}).join("")||`<p class="muted" style="margin:4px 0">Nichts geplant für ${WDL[planDay]}. Tippe auf „+ Eintrag“ für Lernzeiten, Stundenplan oder Termine.</p>`;
+  $$("[data-pgo]").forEach(b=>b.onclick=()=>{const e=me.plan.find(x=>x.id===b.dataset.pgo);if(e.cid)courseId=e.cid;drawCourses();$("#inSubject").value=e.title||"";window.scrollTo({top:0,behavior:"smooth"});$("#btnStart").click()});
+  $$("[data-pe]").forEach(x=>x.onclick=()=>openPlanForm(me.plan.find(e=>e.id===x.dataset.pe)))}
+function openPlanForm(e){planEdit=e?{...e,days:[...(e.days||[])]}:{kind:"study",title:"",cid:courseId||"",days:[planDay],date:"",start:"",dur:60,once:false};const f=planEdit;
+  const cs=courses();
+  $("#planForm").innerHTML=`<div class="chips" style="justify-content:flex-start">${Object.entries(PKIND).map(([k,[n]])=>`<span class="chip ${f.kind===k?"on":""}" data-pk="${k}">${n}</span>`).join("")}</div>
+    <div class="row"><label style="flex:2">Titel<input id="pfTitle" maxlength="40" value="${esc(f.title)}" placeholder="${f.kind==="class"?"z.B. Vorlesung Statistik":f.kind==="other"?"z.B. Sport":"z.B. Kapitel 3 wiederholen"}"></label>
+      <label style="flex:1">Kurs<select id="pfCourse"><option value="">–</option>${cs.map(c=>`<option value="${c.id}" ${c.id===f.cid?"selected":""}>${esc(c.n)}</option>`).join("")}</select></label></div>
+    <div class="chips" style="justify-content:flex-start;margin:6px 0"><span class="chip ${!f.once?"on":""}" data-po="0">Jede Woche</span><span class="chip ${f.once?"on":""}" data-po="1">Nur einmal</span></div>
+    ${f.once?`<label>Datum<input type="date" id="pfDate" value="${f.date||dayKey(dateOfWd(planDay))}"></label>`:`<div class="dtabs">${WD.map((n,i)=>`<span class="${f.days.includes(i)?"on":""}" data-pday="${i}">${n}</span>`).join("")}</div>`}
+    <div class="row"><label style="flex:1">Uhrzeit (leer = flexibel)<input type="time" id="pfStart" value="${f.start||""}"></label><label style="flex:1">Dauer (Min)<input type="number" id="pfDur" min="5" max="600" value="${f.dur}"></label></div>
+    <div class="row" style="margin-top:8px"><button class="btn" id="pfSave">Speichern</button>${f.id?`<button class="btn ghost" id="pfDel">Löschen</button>${!f.date?`<button class="btn ghost" id="pfSkip">Nur diese Woche weg</button>`:""}`:""}<button class="btn ghost" id="pfCancel">Abbrechen</button></div>`;
+  $("#planForm").classList.remove("hidden");
+  const keep=()=>{f.title=$("#pfTitle").value;f.cid=$("#pfCourse").value;f.start=$("#pfStart").value;f.dur=+$("#pfDur").value||60;if($("#pfDate"))f.date=$("#pfDate").value};
+  $$("#planForm [data-pk]").forEach(x=>x.onclick=()=>{keep();f.kind=x.dataset.pk;openPlanForm(f)});
+  $$("#planForm [data-po]").forEach(x=>x.onclick=()=>{keep();f.once=x.dataset.po==="1";openPlanForm(f)});
+  $$("#planForm [data-pday]").forEach(x=>x.onclick=()=>{keep();const i=+x.dataset.pday;f.days=f.days.includes(i)?f.days.filter(d=>d!==i):[...f.days,i];openPlanForm(f)});
+  $("#pfCancel").onclick=()=>{planEdit=null;$("#planForm").classList.add("hidden")};
+  $("#pfSave").onclick=()=>{keep();if(!f.once&&!f.days.length)return toast("Wähle mindestens einen Tag");const c=courses().find(x=>x.id===f.cid);
+    const e={id:f.id||"p"+Date.now(),kind:f.kind,title:f.title.trim(),cid:f.cid,course:c?c.n:"",start:f.start,dur:Math.max(5,f.dur),skip:f.skip||[]};
+    if(f.once)e.date=f.date||dayKey();else e.days=f.days.sort();
+    me.plan=[...(me.plan||[]).filter(x=>x.id!==e.id),e];planEdit=null;$("#planForm").classList.add("hidden");sfx("place");save()};
+  if($("#pfDel"))$("#pfDel").onclick=()=>{me.plan=me.plan.filter(x=>x.id!==f.id);planEdit=null;$("#planForm").classList.add("hidden");save()};
+  if($("#pfSkip"))$("#pfSkip").onclick=()=>{const x=me.plan.find(x=>x.id===f.id);x.skip=[...(x.skip||[]),dayKey(dateOfWd(planDay))];planEdit=null;$("#planForm").classList.add("hidden");save()}}
+$("#btnPlanAdd").onclick=e=>{e.preventDefault();openPlanForm(null)};
+let remindedPlan={};
+setInterval(()=>{if(!me)return;const now=new Date(),hhmm=String(now.getHours()).padStart(2,"0")+":"+String(now.getMinutes()).padStart(2,"0"),dk=dayKey();
+  planFor(wdOf(now)).forEach(e=>{if(e.start!==hhmm||remindedPlan[e.id+dk])return;remindedPlan[e.id+dk]=1;const t=`${e.start}: ${e.title||e.course||PKIND[e.kind][0]}`;
+    toast("Jetzt dran – "+t);notify(e.kind==="study"?"Lernzeit!":"Erinnerung",t+(e.kind==="study"?` (${hm(e.dur)})`:""))});
+  if(view==="lernen"&&!planEdit)drawPlan()},20000);
+
+// ---------- Seminar-Chat ----------
+const QUICK=["Pause!","Weiter geht's","Du schaffst das","Wer holt Kaffee?","Nur noch eine Runde","Ich bin da!"];
+const chatMsgs=()=>Object.values(gifts).filter(g=>g.kind==="chat"&&g.group===me.group&&Date.now()-g.at<6*3600e3).sort((a,b)=>a.at-b.at).slice(-40);
+async function sendChat(text){text=text.trim().slice(0,160);if(!text||!db)return;const id="chat_"+myId()+"_"+Date.now()+"_"+Math.random().toString(36).slice(2,6);
+  const m={kind:"chat",group:me.group,from:myId(),name:me.name,text,at:Date.now()};gifts[id]=m;sfx("click");drawSeminar();await db.collection("lernstadt_visits").doc(id).set(m)}
+function drawChat(){const el=$("#chatBox");if(!el)return;const M=chatMsgs();
+  el.innerHTML=M.map(m=>`<div class="msg ${m.from===myId()?"me":""}">${m.from===myId()?"":`<b>${esc(m.name)}</b>`}${esc(m.text)}</div>`).join("")||`<p class="muted" style="margin:0">Noch keine Nachrichten. Sag hallo!</p>`;el.scrollTop=1e6}
+let lastChatSeen=0;
+function chatNotify(){const M=chatMsgs().filter(m=>m.from!==myId()&&m.at>lastChatSeen);if(lastChatSeen&&M.length&&(view!=="seminar"||document.hidden))M.forEach(m=>notify("Seminarraum",`${m.name}: ${m.text}`));
+  if(lastChatSeen&&M.length&&view!=="seminar")toast(`${M[M.length-1].name} im Seminar-Chat: ${M[M.length-1].text}`);lastChatSeen=Math.max(lastChatSeen||Date.now(),...chatMsgs().map(m=>m.at))}
+
+// ---------- Wünsche der Einwohner ----------
+const WISH_IDS=["cafe","bakery","market","flowershop","icecream","pizza","books","teahouse","toys","greenhouse","cinema","school","fountain","bench","lantern","tree","flower","well","swing","picnic","house","cottage","water","statue"];
+function wishFor(k){const w=(me.wishes||{})[k];return w&&!w.done?w:null}
+function ensureWish(k){const c=getCity(me,k);if(!c)return null;me.wishes=me.wishes||{};const w=me.wishes[k],dk=dayKey();
+  if(w&&!w.done)return w;if(w&&w.done&&w.day===dk)return null;
+  const has=new Set(c.filter(Boolean)),opts=WISH_IDS.filter(id=>shopById[id]&&!lockReason(shopById[id])&&!has.has(id));if(!opts.length)return null;
+  const id=opts[Math.floor(Math.random()*opts.length)],s=shopById[id];me.wishes[k]={id,reward:Math.max(25,Math.round(s.p*.6)),day:dk};save();return me.wishes[k]}
+function checkWish(k){const w=wishFor(k),c=getCity(me,k);if(!w||!c||!c.includes(w.id))return;
+  w.done=true;w.day=dayKey();me.coins+=w.reward;save();confetti();sfx("levelup");toast(`Wunsch erfüllt! Die Einwohner sagen danke: +${w.reward} Münzen`)}
+function drawWish(){const on=view==="stadt"&&!viewing;const w=on?ensureWish(curIsland):null;$("#wishBar").classList.toggle("hidden",!w);
+  if(w)$("#wishBar").innerHTML=`${window.World?`<img alt="" src="${World.thumb(w.id)}">`:""}<div style="flex:1">Ein Einwohner wünscht sich: <b>${shopById[w.id].n}</b><div style="font-size:12px;opacity:.75">Bau es auf dieser Insel und bekomm ${w.reward} Münzen Dankeschön</div></div>`}
+
+// ---------- Klienten in der Praxis ----------
+function practiceItems(){const P=(me.interiors||{}).practice;return P?Object.values(P.rooms).flatMap(r=>r.items.filter(Boolean)).length:0}
+function feeToday(){return Math.min(150,10+practiceItems()*3)}
+function clientsOpt(u){const P=(u.interiors||{}).practice;const n=P?Object.values(P.rooms).flatMap(r=>r.items.filter(Boolean)).length:0;
+  return{fill:Math.min(.85,.25+n*.02),seed:Math.floor(Date.now()/(15*60e3)),walk:true}}
+function drawFee(){const on=view==="innen"&&inBld==="practice";$("#feeBar").classList.toggle("hidden",!on);if(!on)return;
+  const u=inUser?allUsers()[inUser]:me,P=u.interiors.practice,n=Object.values(P.rooms).flatMap(r=>r.items.filter(Boolean)).length,cl=Math.max(1,Math.round(n*.6));
+  if(inUser){$("#feeBar").innerHTML=`<div style="flex:1">Heute ${cl} Klienten in ${esc(P.name||"der Praxis")}</div>`;return}
+  const got=me.feeDay===dayKey();
+  $("#feeBar").innerHTML=`<div style="flex:1">Heute ${cl} Klienten in deiner Praxis<div style="font-size:12px;opacity:.75">Je schöner eingerichtet, desto mehr kommen. Honorar: ${feeToday()} Münzen pro Tag</div></div>${got?`<span class="muted" style="color:var(--deep)">abgeholt</span>`:`<button class="btn" id="btnFee" style="padding:8px 14px">Abholen</button>`}`;
+  if($("#btnFee"))$("#btnFee").onclick=()=>{if(me.feeDay===dayKey())return;me.feeDay=dayKey();me.coins+=feeToday();sfx("coin");toast(`Honorar: +${feeToday()} Münzen`);save()}}
 
 const hm=m=>m>=60?Math.floor(m/60)+"h "+(m%60)+"m":m+"m";
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));

@@ -315,7 +315,7 @@ function fillCity(g, city, isl = 0, user = {}, full = true) {
 }
 let curTheme = -1;
 function buildCity(city, theme, user = {}) {
-  const k = JSON.stringify([city || [], theme, user.rot || {}, user.ground || {}]);
+  const k = JSON.stringify([city || [], theme, user.rot || {}, user.ground || {}, user.wishText || ""]);
   if (k === cityKey) return; cityKey = k;
   cityG.clear(); fillCity(cityG, city, theme, user); spawnLife(city || [], theme, user); collectFx();
   if (theme !== curTheme) { curTheme = theme; baseG.clear(); makeBase(baseG, theme); }
@@ -590,6 +590,15 @@ function wingPair(col, w, h) { const g = new THREE.Group(); const mat = new THRE
 function makeCat(col) { const g = new THREE.Group(); const b = ball(.1, col, 0, .1, 0, 1); b.scale.set(.8, .75, 1.3); const h = ball(.075, col, 0, .19, .14, 1);
   g.add(b, h, at(roof(.03, .06, col, 0, 3), -.04, .26, .14), at(roof(.03, .06, col, 0, 3), .04, .26, .14), ball(.012, 0x333344, -.03, .2, .205), ball(.012, 0x333344, .03, .2, .205));
   const tail = box(.025, .025, .2, col, 0); tail.position.set(0, .16, -.2); tail.rotation.x = .7; g.add(tail); g.userData.tail = tail; g.traverse(o => o.castShadow = true); return g; }
+function randAvatar(seed) { const pick = (arr, o = 0) => arr[Math.floor(rnd(seed + o + arr.length) * arr.length)];
+  return { skin: pick(["s1", "s2", "s3", "s4"]), hair: pick(Object.keys(HAIR), 1), top: pick(Object.keys(TOPS), 2), hat: rnd(seed + 2) < .45 ? pick(Object.keys(HATS), 3) : "", acc: rnd(seed + 5) < .25 ? pick(["glasses", "scarf", "backpack", "balloon"], 4) : "" }; }
+function bubble(text, w = .9) {
+  const cv = document.createElement("canvas"); cv.width = 320; cv.height = 110; const x = cv.getContext("2d"); x.font = "700 30px Nunito, sans-serif";
+  let t = text; while (x.measureText(t).width > 280 && t.length > 4) t = t.slice(0, -2); if (t !== text) t += "…"; const tw = Math.min(300, x.measureText(t).width + 36);
+  x.fillStyle = "#fff"; x.beginPath(); x.roundRect((320 - tw) / 2, 6, tw, 66, 22); x.fill(); x.beginPath(); x.moveTo(150, 70); x.lineTo(160, 96); x.lineTo(172, 70); x.fill();
+  x.fillStyle = "#3b3f78"; x.textAlign = "center"; x.fillText(t, 160, 50);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false })); sp.scale.set(w, w * 110 / 320, 1); sp.renderOrder = 5; return sp;
+}
 function makeDuck() { const g = grp(ball(.08, 0xffffff, 0, .05, 0, 1), ball(.05, 0xffffff, 0, .13, .06, 1), at(roof(.02, .05, 0xf09a3a, 0, 4), 0, .12, .12)); g.children[0].scale.set(.9, .7, 1.2); g.children[2].rotation.x = Math.PI / 2; return g; }
 function freeCells(city, user, isl) { const gr = user.ground || {}; const out = []; for (let i = 0; i < SIZE * SIZE; i++) if (!city[i] || city[i] === "road") out.push(i); return out; }
 function spawnLife(city, isl, user) {
@@ -608,9 +617,10 @@ function spawnLife(city, isl, user) {
   const nRes = Math.min(10, nS + Math.ceil(nH / 2));
   if (doors.length) for (let k = 0; k < nRes; k++) {
     const seed = isl * 31 + k * 7.3, pick = (arr) => arr[Math.floor(rnd(seed + arr.length) * arr.length)];
-    const av = { skin: pick(["s1", "s2", "s3", "s4"]), hair: pick(Object.keys(HAIR)), top: pick(Object.keys(TOPS)), hat: rnd(seed + 2) < .45 ? pick(Object.keys(HATS)) : "", acc: rnd(seed + 5) < .25 ? pick(["glasses", "scarf", "backpack", "balloon"]) : "" };
+    const av = randAvatar(seed);
     const o = makeAvatar(av); o.scale.setScalar(.8 + rnd(seed + 9) * .2); const d0 = doors[k % doors.length], [x, z] = cell(d0);
-    o.position.set(x, TOP, z + .55); lifeG.add(o); critters.push({ type: "res", o, doors, tx: x, tz: z + .55, wait: rnd(seed) * 4, inside: 0, sc: o.scale.x });
+    o.position.set(x, TOP, z + .55); lifeG.add(o); if (k === 0 && user.wishText) { const b = bubble(user.wishText, 1.1); b.position.y = 1.0; o.add(b); }
+    critters.push({ type: "res", o, doors, tx: x, tz: z + .55, wait: rnd(seed) * 4, inside: 0, sc: o.scale.x });
   }
   // Enten & Fische auf Wasser
   city.forEach((id, i) => { if (id !== "water" && id !== "lilypond") return; const [x, z] = cell(i);
@@ -940,9 +950,27 @@ function buildRoom(r, o) {
   const items = r.items || [], rot = r.rot || {};
   items.forEach((id, i) => { if (!id || !MODELS[id]) return; const m = MODELS[id](); m.position.set(i % RS - RH + .5, .04, Math.floor(i / RS) - RH + .5); m.rotation.y = (rot[i] || 0) * Math.PI / 2;
     m.traverse(q => { if (q.isMesh) { q.castShadow = true; q.receiveShadow = true; } }); roomItemsG.add(m); });
+  roomG.userData.walkers = [];
+  if (o.clients) { // Klienten setzen sich auf Sitzmöbel, einer läuft herum
+    const SPOTS = { f_waitchairs: [[-.32, .05], [0, .05], [.32, .05]], f_couch: [["lie"]], f_armchair: [[0, .05]], f_sofa: [[-.2, .05], [.2, .05]], f_beanbag: [[0, 0]], f_chair: [[0, 0]], f_dining: [[0, .42]], f_sandtray: [[0, .4, 1]], f_toybox: [[0, .35, 1]], f_reception: [[.1, .45, 1]], f_water: [[0, .35, 1]], bench: [[0, 0]], f_hammock: [["lie"]] };
+    let n = 0; const slot0 = o.clients.seed || 0;
+    items.forEach((id, i) => { (SPOTS[id] || []).forEach((sp, j) => {
+      const must = j === 0 && (id === "f_couch" || id === "f_reception" || (id === "f_armchair" && items.includes("f_therachair") && !items.includes("f_couch")));
+      if (!must && rnd(slot0 + i * 3.1 + j) > o.clients.fill) return; n++;
+      const a = makeAvatar(randAvatar(slot0 + i * 7 + j)); a.scale.setScalar(.85); const g = new THREE.Group(); g.add(a);
+      g.position.set(i % RS - RH + .5, .04, Math.floor(i / RS) - RH + .5); g.rotation.y = (rot[i] || 0) * Math.PI / 2;
+      if (sp[0] === "lie") { a.rotation.set(0, 0, Math.PI / 2); a.position.set(.32, .5, 0); }
+      else { a.position.set(sp[0], sp[2] ? 0 : .1, sp[1] + (sp[2] ? .3 : .12)); a.rotation.y = sp[2] ? Math.PI : 0; }
+      roomG.add(g); a.userData.ph = rnd(i + j) * 6; roomG.userData.walkers.push({ a, idle: true }); }); });
+    if (o.clients.walk) { const a = makeAvatar(randAvatar(slot0 + 99)); a.scale.setScalar(.85); a.position.set(RH - .6, .04, RH - .5); roomG.add(a);
+      roomG.userData.walkers.push({ a, pts: [[RH - .6, RH - .5], [0, RH - 1.2], [-1, .5], [1.2, .2], [0, RH - 1.2]], k: 0 }); }
+    roomG.userData.clientCount = n;
+  }
   if (o.students) { o.students.forEach((st, k) => { const sp = o.seats[k]; if (sp === undefined) return; const a = makeAvatar(st.avatar || {}); a.position.set(sp % RS - RH + .5, .04, Math.floor(sp / RS) - RH + .5 + .42); a.rotation.y = Math.PI; roomG.add(a);
-      const lbl = nameTag(st.name, st.me); lbl.position.set(a.position.x, .95, a.position.z); roomG.add(lbl); }); }
-  else if (o.avatar) { const a = makeAvatar(o.avatar); a.position.set(RH - 1, .04, RH - .6); a.rotation.y = -.5; roomG.add(a); roomG.userData.av = a; }
+      const lbl = nameTag(st.name, st.me); lbl.position.set(a.position.x, .95, a.position.z); roomG.add(lbl);
+      if (st.say) { const b = bubble(st.say, 1.7); b.position.set(a.position.x, 1.35, a.position.z); roomG.add(b); } }); }
+  else if (o.avatar) { const a = makeAvatar(o.avatar); a.position.set(RH - 1, .04, RH - .6); a.rotation.y = -.5;
+    const tc = o.clients ? items.indexOf("f_therachair") : -1; if (tc >= 0) { const g = new THREE.Group(); g.position.set(tc % RS - RH + .5, .04, Math.floor(tc / RS) - RH + .5); g.rotation.y = (rot[tc] || 0) * Math.PI / 2; a.position.set(0, .1, .12); a.rotation.y = 0; g.add(a); roomG.add(g); } else roomG.add(a); roomG.userData.av = a; }
   if (o.pet && o.pet.type) { const p = makePet(o.pet); p.position.set(RH - 1.6, .04, RH - .4); p.rotation.y = -.3; roomG.add(p); roomG.userData.pet = p; } else roomG.userData.pet = null;
 }
 let boardLines = ["", ""];
@@ -964,7 +992,7 @@ function showRoom(r, o = {}) {
   if (mountEl !== el) { mountEl = el; el.prepend(renderer.domElement); isMini = false; controls.enabled = true; controls.autoRotate = false; resize(); }
   if (!inRoom) { inRoom = true; setWalk(false); camera.position.set(7.5, 7, 8.5); controls.target.set(0, .6, 0); controls.update(); }
   root.visible = ghostG.visible = bridgeG.visible = birdG.visible = false; roomG.visible = true;
-  const k = JSON.stringify([r, o.garden, o.avatar, o.pet, o.students, o.board]); if (k !== roomKey) { roomKey = k; buildRoom(r, o); }
+  const k = JSON.stringify([r, o.garden, o.avatar, o.pet, o.students, o.board, o.clients]); if (k !== roomKey) { roomKey = k; buildRoom(r, o); }
 }
 function leaveRoom() { if (!inRoom) return; inRoom = false; roomG.visible = false; root.visible = true; roomKey = ""; resetView(false); applyEnv(); }
 function animateRoom(t) {
@@ -972,6 +1000,13 @@ function animateRoom(t) {
   roomItemsG.traverse(o => { if (o.userData.glow && o.material && o.material.emissive) o.material.emissiveIntensity = .3 + env.dark * 1.2 + (o.userData.flame ? Math.sin(t * 15) * .3 : 0); });
   if (roomG.userData.lamp) roomG.userData.lamp.intensity = .4 + env.dark * 1.6;
   const p = roomG.userData.pet; if (p) p.userData.inner.position.y = Math.max(0, Math.sin(t * 3)) * .03;
+  (roomG.userData.walkers || []).forEach(w => {
+    if (w.idle) { if (w.a.userData.body) w.a.userData.body.position.y = .22 + Math.sin(t * 1.5 + w.a.userData.ph) * .01; return; }
+    if (w.wait > 0) { w.wait -= 1 / 60; return; }
+    const [tx, tz] = w.pts[w.k], dx = tx - w.a.position.x, dz = tz - w.a.position.z, d = Math.hypot(dx, dz);
+    if (d < .04) { w.k = (w.k + 1) % w.pts.length; w.wait = 1 + Math.random() * 2; return; }
+    const st = Math.min(d, .012); w.a.position.x += dx / d * st; w.a.position.z += dz / d * st; w.a.rotation.y = Math.atan2(dx, dz);
+    if (w.a.userData.body) w.a.userData.body.position.y = .22 + Math.abs(Math.sin(t * 10)) * .04; });
 }
 function roomPick(e) {
   const r = renderer.domElement.getBoundingClientRect();
