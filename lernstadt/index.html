@@ -546,6 +546,9 @@ function step(){
   if(!T){$("#btnStart").textContent="Start";$("#phase").textContent="Bereit";clearInterval(tick);return}
   const now=T.paused||Date.now(), el=(now-T.phaseStart)/1000;
   $("#btnStart").textContent=T.paused?"Weiter":"Pause";
+  if(T.cls&&T.w){const P=classPhase({w:T.w,b:T.b,start:T.cls});if(P.phase!==T.phase){if(P.phase==="break"){beep();toast("Runde geschafft!");notify("Runde geschafft!",`${T.w} Min gelernt – jetzt ${T.b} Min Pause.`)}else{beep();toast("Pause vorbei – weiter geht's!")}
+    T.phase=P.phase;T.phaseStart=P.phaseStart;T.rounds=P.round+(P.phase==="break"?1:0);persistT();setLive()}
+    $("#phase").textContent=(T.phase==="work"?"Seminar · Lernphase":"Seminar · Pause")+` · Runde ${P.round+1}`;$("#timer").textContent=fmt(P.left/1000);document.title=fmt(P.left/1000)+" – Huss";return}
   if(T.w===0){$("#timer").textContent=fmt(el);$("#phase").textContent="Freies Lernen"+(T.paused?" (pausiert)":"");return}
   const len=(T.phase==="work"?T.w:T.b)*60, left=len-el;
   $("#phase").textContent=(T.phase==="work"?"Lernphase":"Pause")+` · Runde ${T.rounds+1}`+(T.paused?" (pausiert)":"");
@@ -560,7 +563,8 @@ function finish(){
   if(!T)return;if(T.cls)seat(false);
   let mins=T.studied;
   if(T.phase==="work"){const now=T.paused||Date.now();mins+=Math.floor((now-T.phaseStart)/60000)}
-  const t=TECH.find(x=>x.id===T.tech)||TECH.find(x=>x.id==="free");
+  if(T.cls){const r=classWork(T,T.joined||T.started,Date.now());mins=r.min;T.rounds=r.rounds}
+  const t=TECH.find(x=>x.id===(T.tech==="pomodoro"?"pomo":T.tech))||TECH.find(x=>x.id==="free");
   if(mins<1){T=null;persistT();step();setLive();document.title="Huss";return toast("Unter 1 Minute – nichts gespeichert")}
   const day=new Date().toISOString().slice(0,10), yest=new Date(Date.now()-864e5).toISOString().slice(0,10);
   if(me.lastDay!==day){me.streak=me.lastDay===yest?(me.streak||0)+1:1;me.lastDay=day}
@@ -1241,7 +1245,7 @@ function checkNotes(){if(!me)return;const mine=notesFor(myId()).map(([id])=>id);
 // ---------- Seminarraum (gemeinsam lernen) ----------
 const SEATS=[13,15,17,19,21,23,25,27,29];
 const CLASS_ITEMS=(()=>{const it=Array(36).fill(null);SEATS.forEach(i=>it[i]="f_schooldesk");it[3]="f_teacherdesk";it[0]="f_plant";it[5]="f_plant";it[30]="f_bookshelf";it[35]="f_clock";it[11]="f_water";return it})();
-const SEM_TECH=[["pomodoro",25,5,"Pomodoro 25/5"],["deep",50,10,"Deep Work 50/10"],["sprint",15,3,"Sprint 15/3"],["free",0,0,"Stoppuhr"]];
+const SEM_TECH=[["pomo",25,5,"Pomodoro 25/5"],["deep",50,10,"Deep Work 50/10"],["sprint",15,3,"Sprint 15/3"],["free",0,0,"Stoppuhr"]];
 let semTech=0,semTopicV="",semRoom="class";
 // Räume: Möbel [Feld, id, Drehung]; Sitzplätze ergeben sich aus den Sitzmöbeln
 function mkRoom(list){const it=Array(36).fill(null),rot={};list.forEach(([i,id,r])=>{it[i]=id;if(r)rot[i]=r});return{items:it,rot}}
@@ -1266,9 +1270,12 @@ async function seat(here){if(!db||!me)return;const d={kind:"seat",group:me.group
 async function startClass(){if(T)return toast("Beende zuerst deine laufende Session");const [id,w,b,n]=SEM_TECH[semTech];
   const c={kind:"class",group:me.group,active:true,tech:id,techName:n,w,b,room:semRoom,start:Date.now(),by:myId(),byName:me.name,topic:$("#semTopic").value.trim().slice(0,40)};
   gifts["class_"+me.group]=c;await db.collection("lernstadt_visits").doc("class_"+me.group).set(c);joinClass()}
+function classWork(T,from,to){if(!T.w)return{min:Math.floor(Math.max(0,to-from)/60000),rounds:0};
+  const cyc=(T.w+T.b)*60e3,W=T.w*60e3,f=Math.max(from,T.cls),wk=x=>{const e=Math.max(0,x-T.cls),n=Math.floor(e/cyc);return n*W+Math.min(W,e%cyc)};
+  const ms=Math.max(0,wk(to)-wk(f)),done=n=>Math.floor((Math.max(0,n-T.cls)+cyc-W)/cyc);return{min:Math.floor(ms/60000),rounds:Math.max(0,done(to)-done(f))}}
 function joinClass(){const c=cls();if(!c)return;if(T&&!T.cls)return toast("Beende zuerst deine laufende Session");
   const P=classPhase(c),cc=curCourse();T={tech:c.tech,w:c.w,b:c.b,phase:P.phase,phaseStart:P.phaseStart,started:Date.now(),studied:P.phase==="work"?-Math.floor((Date.now()-P.phaseStart)/60000):0,rounds:0,
-    cid:cc?cc.id:"",course:cc?cc.n:"",subject:c.topic||"",paused:null,cls:c.start,focus:false,breaks:0};
+    cid:cc?cc.id:"",course:cc?cc.n:"",subject:c.topic||"",paused:null,cls:c.start,joined:Date.now(),focus:false,breaks:0};
   persistT();runTick();setLive();seat(true);sfx("start");toast("Du sitzt im Seminarraum – viel Erfolg!");render()}
 function leaveClass(){if(document.activeElement)document.activeElement.blur();const wasT=T;seat(false);finish();if(T===wasT&&T){T=null;persistT();step();setLive()}render()}
 setInterval(()=>{if(me&&inClass()&&!document.hidden)seat(true)},60e3);
