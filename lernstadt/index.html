@@ -57,6 +57,9 @@
   .crest{font-size:12px;font-weight:600;line-height:1.25}.crest svg{width:74px;height:89px;display:block;margin:0 auto 4px;filter:drop-shadow(0 4px 8px #3b3f7833)}
   .crest.locked{opacity:.45}.crest.locked svg{filter:grayscale(1)}.crest small{display:block;color:var(--muted);font-weight:500}
   .shelf{display:flex;gap:6px;overflow-x:auto;padding:4px 2px}.shelf svg{width:46px;height:55px;flex:none;filter:drop-shadow(0 3px 5px #3b3f7833)}
+  #sky{position:fixed;inset:0;pointer-events:none;z-index:-1;overflow:hidden}
+  #orb{position:absolute;width:90px;height:90px;margin:-45px 0 0 -45px;border-radius:50%;transition:left 60s linear,top 60s linear,background 3s,opacity 3s,width 3s,height 3s}
+  #horizon{position:absolute;left:-10%;right:-10%;bottom:0;height:55%;opacity:0;transition:opacity 3s,background 3s}
   #wxfx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:30}
   #confetti{position:fixed;inset:0;pointer-events:none;z-index:40}
   #celebrate{position:fixed;inset:0;z-index:39;display:grid;place-items:center;background:#3b3f7855;backdrop-filter:blur(4px)}
@@ -64,7 +67,7 @@
   #celebrate h3{font-size:30px;margin:6px 0 4px}#celebrate p{margin:6px 0;color:#6a6890}
   #celebrate svg{width:110px;height:132px;filter:drop-shadow(0 8px 14px #3b3f7840)}
   @keyframes pop{from{transform:scale(.6);opacity:0}}
-  .wx{font-size:12px;font-weight:600;opacity:.85;margin-top:2px}
+  .wx{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:52vw;font-weight:600;opacity:.85;margin-top:2px}
   .iconbtn{width:36px;height:36px;border-radius:50%;border:0;background:var(--glass2);color:#fff;display:grid;place-items:center;cursor:pointer}
   body.night .card{background:#ffffff1c}
   .timer{font-weight:300;font-size:clamp(68px,20vw,112px);line-height:1;text-align:center;font-variant-numeric:tabular-nums;margin:4px 0 6px;letter-spacing:2px;text-shadow:0 4px 30px #3b3f7830}
@@ -310,7 +313,7 @@
   </section>
 </main>
 <div class="toast" id="toast"></div>
-<canvas id="wxfx"></canvas>
+<div id="sky"><div id="horizon"></div><div id="orb"></div></div><canvas id="wxfx"></canvas>
 <canvas id="confetti" class="hidden"></canvas>
 <div id="celebrate" class="hidden"><div class="box" id="celebrateBox"></div></div>
 
@@ -554,7 +557,7 @@ function step(){
   }
 }
 function finish(){
-  if(!T)return;
+  if(!T)return;if(T.cls)seat(false);
   let mins=T.studied;
   if(T.phase==="work"){const now=T.paused||Date.now();mins+=Math.floor((now-T.phaseStart)/60000)}
   const t=TECH.find(x=>x.id===T.tech)||TECH.find(x=>x.id==="free");
@@ -611,10 +614,10 @@ drawMute();
 // ---------- Wetter über den ganzen Bildschirm ----------
 const WX={kind:"clear",dark:0,parts:[],flash:0,last:0};
 function wxSetup(){const c=$("#wxfx"),r=devicePixelRatio||1;c.width=innerWidth*r;c.height=innerHeight*r;c.getContext("2d").setTransform(r,0,0,r,0,0);
-  const n={rain:110,storm:170,snow:90}[WX.kind]||0;WX.parts=Array.from({length:n},()=>({x:Math.random()*innerWidth,y:Math.random()*innerHeight,z:.4+Math.random()*.6,s:Math.random()*6}))}
+  const n={rain:110,storm:170,snow:90}[WX.kind]||(WX.season&&WX.season!=="winter"?26:14);WX.parts=Array.from({length:n},()=>({x:Math.random()*innerWidth,y:Math.random()*innerHeight,z:.4+Math.random()*.6,s:Math.random()*6}))}
 addEventListener("resize",wxSetup);
 function wxFrame(t){requestAnimationFrame(wxFrame);const c=$("#wxfx"),x=c.getContext("2d"),W=innerWidth,H=innerHeight,dt=Math.min(.05,(t-WX.last)/1000||0);WX.last=t;
-  x.clearRect(0,0,W,H);const k=WX.kind;if(k==="clear"||k==="cloudy")return;
+  x.clearRect(0,0,W,H);const k=WX.kind;if(k==="clear"||k==="cloudy")return seasonFrame(x,W,H,dt,t);
   if(k==="fog"){const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,"rgba(255,255,255,.05)");g.addColorStop(1,"rgba(255,255,255,.22)");x.fillStyle=g;x.fillRect(0,0,W,H);return}
   if(k==="rain"||k==="storm"){x.strokeStyle=WX.dark>.6?"rgba(200,215,255,.35)":"rgba(255,255,255,.45)";x.lineCap="round";x.beginPath();
     WX.parts.forEach(p=>{const v=(k==="storm"?1100:800)*p.z;p.y+=v*dt;p.x-=v*.12*dt;if(p.y>H+20){p.y=-20;p.x=Math.random()*(W+100)}if(p.x<-20)p.x+=W+40;
@@ -623,8 +626,25 @@ function wxFrame(t){requestAnimationFrame(wxFrame);const c=$("#wxfx"),x=c.getCon
   if(k==="snow"){x.fillStyle="rgba(255,255,255,.85)";WX.parts.forEach(p=>{p.y+=40*p.z*dt;p.x+=Math.sin(t/900+p.s)*18*dt;if(p.y>H+8){p.y=-8;p.x=Math.random()*W}
     x.beginPath();x.arc(p.x,p.y,1.2+p.z*2.2,0,7);x.fill()})}}
 requestAnimationFrame(wxFrame);
+const SCOL={autumn:["#e8903a","#d9603a","#f2c14b"],spring:["#ffb3cf","#ffd6e6","#ffffff"],summer:["#fff27a","#e9ff8a","#ffe27a"],winter:["#ffffff","#eef4ff","#ffffff"]};
+function seasonFrame(x,W,H,dt,t){const S=WX.season;if(!S||(S==="summer"&&WX.dark<.4))return;const cols=SCOL[S];
+  WX.parts.forEach((p,i)=>{if(S==="summer"){p.x+=Math.sin(t/1400+p.s)*14*dt;p.y+=Math.cos(t/1700+p.s*2)*10*dt;if(p.x<0)p.x+=W;if(p.x>W)p.x-=W;if(p.y<0)p.y+=H;if(p.y>H)p.y-=H;
+      const a=.35+.45*Math.max(0,Math.sin(t/500+p.s*3));x.fillStyle=`rgba(255,240,140,${a})`;x.shadowColor="#fff27a";x.shadowBlur=10;x.beginPath();x.arc(p.x,p.y,1.6+p.z*1.4,0,7);x.fill();x.shadowBlur=0;return}
+    p.y+=(S==="winter"?24:S==="autumn"?38:26)*p.z*dt;p.x+=(Math.sin(t/900+p.s)*22+10)*dt;if(p.y>H+12){p.y=-12;p.x=Math.random()*W}if(p.x>W+12)p.x=-12;
+    x.save();x.translate(p.x,p.y);x.globalAlpha=.75;x.fillStyle=cols[i%3];
+    if(S==="winter"){x.beginPath();x.arc(0,0,1+p.z*1.8,0,7);x.fill()}
+    else{x.rotate(t/700*(p.z+.3)+p.s);x.scale(1,.55+.45*Math.sin(t/400+p.s));x.beginPath();x.ellipse(0,0,S==="autumn"?6*p.z+2:4.5*p.z+1.5,S==="autumn"?3.2*p.z+1.2:3*p.z+1,0,0,7);x.fill()}
+    x.restore()})}
 window.onEnv=e=>{
-  {const k=e.weather?e.weather.kind:"clear";WX.dark=e.dark||0;if(k!==WX.kind){WX.kind=k;wxSetup()}}
+  {const k=e.weather?e.weather.kind:"clear";WX.dark=e.dark||0;WX.season=e.season;if(k!==WX.kind||!WX.parts.length){WX.kind=k;wxSetup()}}
+  {const o=$("#orb"),hz=$("#horizon"),grey={clear:0,cloudy:.5,fog:.7,rain:.75,snow:.55,storm:.85}[WX.kind]||0,night=e.phase==="night"||e.dark>.75;
+   const f=night?(e.moonT??.5):(e.sunT??.5),cf=Math.max(0,Math.min(1,f)),low=Math.min(1,Math.abs(cf-.5)*2),warm=night?0:Math.max(0,(low-.6)/.4);
+   o.style.left=(8+cf*84)+"%";o.style.top=(78-Math.sin(Math.PI*cf)*62)+"%";const sz=night?56:76+warm*40;o.style.width=o.style.height=sz+"px";o.style.margin=`-${sz/2}px 0 0 -${sz/2}px`;
+   o.style.background=night?"radial-gradient(circle at 38% 38%,#fffdf2 0 34%,#e9e6ff 46%,rgba(220,225,255,.35) 52%,rgba(220,225,255,0) 72%)":
+     `radial-gradient(circle,${warm>.3?"#ffe2b0":"#fffbe6"} 0 30%,${warm>.3?"rgba(255,150,90,.75)":"rgba(255,225,140,.6)"} 38%,rgba(255,200,120,0) 70%)`;
+   o.style.opacity=(f<-.05||f>1.05)?0:(1-grey)*(night?.9:1);
+   hz.style.background=`linear-gradient(0deg,${e.phase==="dawn"?"rgba(255,176,120,.75),rgba(255,160,190,.35)":"rgba(255,130,90,.75),rgba(230,120,170,.35)"} 45%,transparent)`;
+   hz.style.opacity=!night&&warm>0?warm*(1-grey*.7):0}
   const r=document.documentElement.style;r.setProperty("--sky1",e.sky[0]);r.setProperty("--sky2",e.sky[1]);r.setProperty("--sky3",e.sky[2]);
   document.body.classList.toggle("night",e.dark>.6);
   document.querySelector('meta[name="theme-color"]').setAttribute("content",e.sky[0]);
@@ -756,9 +776,11 @@ const WARDROBE=[
  ["hair","Haare",[["brown","Braun",0],["black","Schwarz",0],["blonde","Blond",0],["red","Rot",0],["white","Weiß",40],["pink","Rosa",60],["blue","Blau",60]]],
  ["top","Shirt",[["coral","Koralle",0],["blue","Blau",0],["mint","Mint",30],["yellow","Gelb",30],["green","Grün",30],["pink","Rosa",40],["purple","Lila",40],["white","Weiß",40],["black","Schwarz",50]]],
  ["hat","Kopf",[["","Nichts",0],["party","Partyhut",0],["cap","Cap",40],["beanie","Mütze",50],["cat","Katzenohren",60],["bunny","Hasenohren",80],["wreath","Blumenkranz",90],["cowboy","Cowboyhut",120],["wizard","Zauberhut",150],["tophat","Zylinder",180],["crown","Krone",400]]],
+ ["ride","Fahrzeug (beim Spazieren)",[["","Zu Fuß",0],["scooter","Roller",80],["skate","Skateboard",100],["bike","Fahrrad",150],["kart","Tretauto",250],["unicorn","Einhorn",450]]],
+ ["boat","Boot (fährt automatisch über Teiche)",[["","Kein Boot",0],["boat","Ruderboot",120],["swan","Schwanenboot",220]]],
  ["acc","Extra",[["","Nichts",0],["glasses","Brille",50],["scarf","Schal",60],["backpack","Rucksack",80],["balloon","Luftballon",90],["cape","Umhang",150],["wings","Feenflügel",300]]],
 ];
-const AV_DEFAULT={skin:"s1",hair:"brown",top:"coral",hat:"party",acc:""};
+const AV_DEFAULT={skin:"s1",hair:"brown",top:"coral",hat:"party",acc:"",ride:"",boat:""};
 const avatarOf=u=>({...AV_DEFAULT,...(u.avatar||{})});
 const owns=(slot,id,price)=>price===0||(me.owned||[]).includes(slot+":"+id);
 function wear(slot,id,price,name){
@@ -1236,11 +1258,11 @@ function seatsOf(R){const out=[];R.items.forEach((id,i)=>(SEAT_OFF[id]||[]).forE
   return out.sort((p,q)=>Math.floor(p.i/6)-Math.floor(q.i/6)||p.i-q.i)}
 const cls=()=>{const c=Object.values(gifts).find(g=>g.kind==="class"&&g.group===me.group);if(!c||!c.active)return null;
   const any=seated().length;return any||Date.now()-c.start<120e3?c:null};
-const seated=()=>Object.values(gifts).filter(g=>g.kind==="seat"&&g.here&&Date.now()-g.at<4*3600e3).sort((a,b)=>a.since-b.since);
+const seated=()=>Object.values(gifts).filter(g=>g.kind==="seat"&&g.here&&g.group===me.group&&Date.now()-g.at<5*60e3).sort((a,b)=>a.since-b.since);
 const inClass=()=>T&&T.cls;
 function classPhase(c,now=Date.now()){if(!c.w)return{phase:"work",phaseStart:c.start,round:0,left:Math.max(0,now-c.start),free:true};const cyc=(c.w+c.b)*60e3,el=Math.max(0,now-c.start),n=Math.floor(el/cyc),r=el%cyc;
   return r<c.w*60e3?{phase:"work",phaseStart:c.start+n*cyc,round:n,left:c.w*60e3-r}:{phase:"break",phaseStart:c.start+n*cyc+c.w*60e3,round:n,left:cyc-r}}
-async function seat(here){if(!db)return;await db.collection("lernstadt_visits").doc("seat_"+myId()).set({kind:"seat",group:me.group,user:myId(),name:me.name,avatar:avatarOf(me),here,at:Date.now(),since:here?(T&&T.started)||Date.now():0})}
+async function seat(here){if(!db||!me)return;const d={kind:"seat",group:me.group,user:myId(),name:me.name,avatar:avatarOf(me),here,at:Date.now(),since:here?(T&&T.started)||Date.now():0};gifts["seat_"+myId()]=d;if(view==="seminar")setTimeout(drawSeminar,0);try{await db.collection("lernstadt_visits").doc("seat_"+myId()).set(d)}catch(e){}}
 async function startClass(){if(T)return toast("Beende zuerst deine laufende Session");const [id,w,b,n]=SEM_TECH[semTech];
   const c={kind:"class",group:me.group,active:true,tech:id,techName:n,w,b,room:semRoom,start:Date.now(),by:myId(),byName:me.name,topic:$("#semTopic").value.trim().slice(0,40)};
   gifts["class_"+me.group]=c;await db.collection("lernstadt_visits").doc("class_"+me.group).set(c);joinClass()}
@@ -1248,8 +1270,9 @@ function joinClass(){const c=cls();if(!c)return;if(T&&!T.cls)return toast("Beend
   const P=classPhase(c),cc=curCourse();T={tech:c.tech,w:c.w,b:c.b,phase:P.phase,phaseStart:P.phaseStart,started:Date.now(),studied:P.phase==="work"?-Math.floor((Date.now()-P.phaseStart)/60000):0,rounds:0,
     cid:cc?cc.id:"",course:cc?cc.n:"",subject:c.topic||"",paused:null,cls:c.start,focus:false,breaks:0};
   persistT();runTick();setLive();seat(true);sfx("start");toast("Du sitzt im Seminarraum – viel Erfolg!");render()}
-function leaveClass(){seat(false);finish()}
+function leaveClass(){if(document.activeElement)document.activeElement.blur();const wasT=T;seat(false);finish();if(T===wasT&&T){T=null;persistT();step();setLive()}render()}
 setInterval(()=>{if(me&&inClass()&&!document.hidden)seat(true)},60e3);
+document.addEventListener("visibilitychange",()=>{if(me&&inClass()&&!document.hidden)seat(true)});
 setInterval(()=>{if(me&&view==="seminar")updateBoard()},1000);
 setInterval(()=>{if(me&&view==="seminar")drawSeminar()},4000);
 function updateBoard(){const c=cls();if(!window.World)return;
