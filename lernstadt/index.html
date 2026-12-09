@@ -466,10 +466,16 @@ let seasonChecked=false;
 // Mitglieder einer Gruppe: neue Profile listen ihre Gruppen in "groups", alte nur in "group"
 const inGroup=(u,g)=>!u.alias&&(u.groups?u.groups.includes(g):u.group===g);
 let unsub2=null;
+function agoTxt(t){const m=Math.max(0,Math.round((Date.now()-t)/60000));if(m<1)return"gerade eben";if(m<60)return`vor ${m} Min`;const h=Math.floor(m/60);if(h<24)return`vor ${h} Std`;const d=Math.floor(h/24);return d===1?"gestern":`vor ${d} Tagen`}
+function drawFeed(){const el=$("#feed");if(!el||!me)return;
+  const us=Object.entries(allUsers());
+  const feed=us.flatMap(([,u])=>(u.sessions||[]).slice(0,3).map(s=>({...s,name:u.name}))).sort((a,b)=>b.at-a.at).slice(0,2);
+  el.innerHTML=feed.map(s=>`<div style="padding:4px 0"><b>${esc(s.name)}</b> hat ${s.min} Min ${s.course?esc(s.course)+" ":""}gelernt (${s.tech}${s.subject?", "+esc(s.subject):""}) · ${agoTxt(s.at)}</div>`).join("")||"Noch keine Sessions."}
+setInterval(()=>{if(me&&view==="battle")drawFeed()},15000);
 function listenGroup(){
   if(unsub)unsub();if(unsub2)unsub2();
   if(db){const g=me.group,A={},B={};
-    const merge=()=>{if(!me||me.group!==g)return;others={};[A,B].forEach(X=>Object.entries(X).forEach(([id,u])=>{if(inGroup(u,g))others[id]=u}));onGroupData()};
+    const merge=()=>{if(!me||me.group!==g)return;others={};[A,B].forEach(X=>Object.entries(X).forEach(([id,u])=>{if(inGroup(u,g))others[id]=u}));onGroupData();if(view==="battle")drawFeed()};
     unsub2=db.collection("lernstadt").where("groups","array-contains",g).onSnapshot(s=>{for(const k in B)delete B[k];s.forEach(d=>B[d.id]=d.data());merge()});
     unsub=db.collection("lernstadt").where("group","==",g).onSnapshot(s=>{for(const k in A)delete A[k];s.forEach(d=>A[d.id]=d.data());merge()});
   }else{others={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith("ls_u_")){const u=JSON.parse(localStorage.getItem(k));if(inGroup(u,me.group))others[k.slice(5)]=u}}}
@@ -1052,8 +1058,7 @@ function render(){
     $("#board").innerHTML="<tr><th>#</th><th>Name</th><th>Woche</th><th>Gesamt</th><th>Gebäude</th></tr>"+us.map(([id,u],i)=>`<tr><td>${["","",""][i]||i+1}</td><td><a href="#" data-id="${id}">${esc(u.name)}</a>${u.worldName?` <span class="muted">· ${esc(u.worldName)}</span>`:""} ${lgTag(u)} <span class="muted">Lvl ${level(u.totalMin)}${u.streak>=2?" · "+u.streak+" Tage Streak":""}</span><div class="bar"><div style="width:${weekMin(u)/max*100}%"></div></div></td><td>${hm(weekMin(u))}</td><td>${hm(u.totalMin)}</td><td>${allTiles(u).filter(Boolean).length}</td></tr>`).join("");
     drawDuels();drawSeason();drawRace();drawPodium();drawLeague();
     $$("#board a").forEach(a=>a.onclick=e=>{e.preventDefault();visit(a.dataset.id)});
-    const feed=us.flatMap(([,u])=>(u.sessions||[]).slice(0,10).map(s=>({...s,name:u.name}))).sort((a,b)=>b.at-a.at).slice(0,15);
-    $("#feed").innerHTML=feed.map(s=>`<b>${esc(s.name)}</b> hat ${s.min} Min ${s.course?esc(s.course)+" ":""}gelernt (${s.tech}${s.subject?", "+esc(s.subject):""}) · ${new Date(s.at).toLocaleString([], {weekday:"short",hour:"2-digit",minute:"2-digit"})}`).join("<br>")||"Noch keine Sessions."}
+    drawFeed()}
   if(view==="innen"){drawInterior();drawFee()}
   if(view==="seminar")drawSeminar();
   if(view==="plan"){drawExams();if(!planEdit)drawPlan()}
