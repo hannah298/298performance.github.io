@@ -159,6 +159,7 @@
 <nav id="nav" class="hidden">
   <button data-v="lernen" class="on">Lernen</button>
   <button data-v="stadt">Stadt</button>
+  <button data-v="plan">Plan</button>
   <button data-v="seminar">Seminar</button>
   <button data-v="battle">Battle</button>
   <button data-v="profil">Profil</button>
@@ -198,13 +199,7 @@
       </div>
       <p class="muted" style="text-align:center;font-size:12px;margin-top:12px">1 Minute = 1 Münze · volle Runde +5 · ab 3 Tagen Streak +20 %</p>
     </div>
-    <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Mein Plan</h2><a href="#" id="btnPlanAdd" class="muted">+ Eintrag</a></div>
-      <div class="dtabs" id="dtabs" style="margin-top:8px"></div><div id="planList"></div>
-      <div id="planForm" class="hidden" style="margin-top:8px"></div></div>
     <div class="card"><h2>Lern-Musik</h2><div class="chips" id="musicChips" style="justify-content:flex-start"></div><input type="range" class="vol" id="musicVol" min="0" max="100" value="50"></div>
-    <div class="card"><h2>Prüfungen</h2><div id="examList"></div>
-      <div class="row" style="margin-top:10px;align-items:flex-end"><label style="flex:2">Prüfung<input id="exName" maxlength="40" placeholder="z.B. Bio Klausur"></label><label style="flex:2">Datum<input type="date" id="exDate"></label><label style="flex:1">Std.<input type="number" id="exHours" value="10" min="1" max="200"></label></div>
-      <button class="btn ghost" id="btnExam" style="margin-top:8px">+ Prüfung eintragen</button></div>
     <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Meine Ziele</h2><a href="#" id="btnGoals" class="muted">Ziele ändern</a></div><div class="goals" id="goalBox" style="margin-top:8px"></div></div>
     <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Meine Abzeichen</h2><a href="#" id="toBadges" class="muted">alle ansehen</a></div><div class="shelf" id="shelf" style="margin-top:8px"></div></div>
     <div class="card"><h2>Heute</h2><div id="todayBox" class="muted"></div></div>
@@ -248,6 +243,16 @@
       <div class="chips" id="fcatBar"></div>
       <div class="shop" id="fshop"></div>
     </div>
+  </section>
+
+  <!-- PLAN -->
+  <section id="v-plan" class="hidden">
+    <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Mein Plan</h2><a href="#" id="btnPlanAdd" class="muted">+ Eintrag</a></div>
+      <div class="dtabs" id="dtabs" style="margin-top:8px"></div><div id="planList"></div>
+      <div id="planForm" class="hidden" style="margin-top:8px"></div></div>
+    <div class="card"><h2>Prüfungen</h2><div id="examList"></div>
+      <label style="display:block;margin-top:10px">Prüfung<input id="exName" maxlength="40" placeholder="z.B. Bio Klausur"></label><div class="row" style="align-items:flex-end"><label style="flex:2">Datum<input type="date" id="exDate"></label><label style="flex:1">Vorbereitung (Std.)<input type="number" id="exHours" value="10" min="1" max="200"></label></div>
+      <button class="btn ghost" id="btnExam" style="margin-top:8px">+ Prüfung eintragen</button></div>
   </section>
 
   <!-- SEMINAR -->
@@ -953,7 +958,7 @@ function render(){
   $("#xpLvl").textContent="Lv."+L;$("#xpTxt").textContent=(hi-me.totalMin)+" Min bis Lv."+(L+1);$("#xpFill").style.width=Math.max(8,(me.totalMin-lo)/(hi-lo)*100)+"%";
   if(view==="lernen"&&window.World)World.show(me,{mount:"#miniBox",mini:true,island:0,pet:petView(me)});
   drawFocus();drawReact();
-  if(view==="lernen"){drawLive();drawCourses();drawShelf();drawGoals();drawExams();if(!planEdit)drawPlan();const day=new Date().toDateString();const today=(me.sessions||[]).filter(s=>new Date(s.at).toDateString()===day);
+  if(view==="lernen"){drawLive();drawCourses();drawShelf();drawGoals();const day=new Date().toDateString();const today=(me.sessions||[]).filter(s=>new Date(s.at).toDateString()===day);
     $("#todayBox").innerHTML=today.length?today.map(s=>`${new Date(s.at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})} · ${[s.course,s.subject].filter(Boolean).map(esc).join(" – ")||"Lernen"} · ${s.min} Min · ${s.tech}`).join("<br>")+`<br><b>Summe: ${today.reduce((a,s)=>a+s.min,0)} Min</b>`:"Noch nichts gelernt heute – starte eine Session!"}
   if(view==="stadt"){const u=viewing?allUsers()[viewing]:me;
     $("#cityTitle").textContent=u.worldName||(viewing?`Welt von ${u.name}`:"Meine Welt");$("#btnRename").classList.toggle("hidden",!!viewing);
@@ -968,6 +973,7 @@ function render(){
     $("#feed").innerHTML=feed.map(s=>`<b>${esc(s.name)}</b> hat ${s.min} Min ${s.course?esc(s.course)+" ":""}gelernt (${s.tech}${s.subject?", "+esc(s.subject):""}) · ${new Date(s.at).toLocaleString([], {weekday:"short",hour:"2-digit",minute:"2-digit"})}`).join("<br>")||"Noch keine Sessions."}
   if(view==="innen"){drawInterior();drawFee()}
   if(view==="seminar")drawSeminar();
+  if(view==="plan"){drawExams();if(!planEdit)drawPlan()}
   drawGroups();
   if(view==="profil"){drawNotif();drawWardrobe();drawCourseStats();drawGuestbook();drawPet();drawHeat();drawGiftLog();$("#pName").textContent=""+me.name+" · Gruppe „"+me.group+"“";
     const techs={};(me.sessions||[]).forEach(s=>techs[s.tech]=(techs[s.tech]||0)+s.min);
@@ -1298,7 +1304,7 @@ function drawPlan(){const today=wdOf(new Date());
     return `<div class="pl ${isNow?"now":""} ${ok?"done":""}" style="border-left-color:${col}"><div class="tm">${e.start||"flexibel"}<small>${end||hm(e.dur)}</small></div>
       <div style="flex:1" data-pe="${e.id}"><b>${esc(e.title||e.course||PKIND[e.kind][0])}</b><div class="muted" style="font-size:12px">${PKIND[e.kind][0]}${e.course&&e.title?" · "+esc(e.course):""}${e.kind==="study"?` · ${hm(Math.min(done,e.dur))} / ${hm(e.dur)}${ok?" geschafft":""}`:""}${e.date?"":" · wöchentlich"}</div></div>
       ${e.kind==="study"&&!ok&&!past&&planDay===today&&!T?`<button class="btn" data-pgo="${e.id}">Starten</button>`:""}</div>`}).join("")||`<p class="muted" style="margin:4px 0">Nichts geplant für ${WDL[planDay]}. Tippe auf „+ Eintrag“ für Lernzeiten, Stundenplan oder Termine.</p>`;
-  $$("[data-pgo]").forEach(b=>b.onclick=()=>{const e=me.plan.find(x=>x.id===b.dataset.pgo);if(e.cid)courseId=e.cid;drawCourses();$("#inSubject").value=e.title||"";window.scrollTo({top:0,behavior:"smooth"});$("#btnStart").click()});
+  $$("[data-pgo]").forEach(b=>b.onclick=()=>{const e=me.plan.find(x=>x.id===b.dataset.pgo);if(e.cid)courseId=e.cid;drawCourses();show("lernen");$("#inSubject").value=e.title||"";window.scrollTo({top:0});$("#btnStart").click()});
   $$("[data-pe]").forEach(x=>x.onclick=()=>openPlanForm(me.plan.find(e=>e.id===x.dataset.pe)))}
 function openPlanForm(e){planEdit=e?{...e,days:[...(e.days||[])]}:{kind:"study",title:"",cid:courseId||"",days:[planDay],date:"",start:"",dur:60,once:false};const f=planEdit;
   const cs=courses();
@@ -1326,7 +1332,7 @@ let remindedPlan={};
 setInterval(()=>{if(!me)return;const now=new Date(),hhmm=String(now.getHours()).padStart(2,"0")+":"+String(now.getMinutes()).padStart(2,"0"),dk=dayKey();
   planFor(wdOf(now)).forEach(e=>{if(e.start!==hhmm||remindedPlan[e.id+dk])return;remindedPlan[e.id+dk]=1;const t=`${e.start}: ${e.title||e.course||PKIND[e.kind][0]}`;
     toast("Jetzt dran – "+t);notify(e.kind==="study"?"Lernzeit!":"Erinnerung",t+(e.kind==="study"?` (${hm(e.dur)})`:""))});
-  if(view==="lernen"&&!planEdit)drawPlan()},20000);
+  if(view==="plan"&&!planEdit)drawPlan()},20000);
 
 // ---------- Seminar-Chat ----------
 const QUICK=["Pause!","Weiter geht's","Du schaffst das","Wer holt Kaffee?","Nur noch eine Runde","Ich bin da!"];
