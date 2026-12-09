@@ -557,7 +557,7 @@ function finish(){
   if(!T)return;
   let mins=T.studied;
   if(T.phase==="work"){const now=T.paused||Date.now();mins+=Math.floor((now-T.phaseStart)/60000)}
-  const t=TECH.find(x=>x.id===T.tech);
+  const t=TECH.find(x=>x.id===T.tech)||TECH.find(x=>x.id==="free");
   if(mins<1){T=null;persistT();step();setLive();document.title="Huss";return toast("Unter 1 Minute – nichts gespeichert")}
   const day=new Date().toISOString().slice(0,10), yest=new Date(Date.now()-864e5).toISOString().slice(0,10);
   if(me.lastDay!==day){me.streak=me.lastDay===yest?(me.streak||0)+1:1;me.lastDay=day}
@@ -1219,17 +1219,30 @@ function checkNotes(){if(!me)return;const mine=notesFor(myId()).map(([id])=>id);
 // ---------- Seminarraum (gemeinsam lernen) ----------
 const SEATS=[13,15,17,19,21,23,25,27,29];
 const CLASS_ITEMS=(()=>{const it=Array(36).fill(null);SEATS.forEach(i=>it[i]="f_schooldesk");it[3]="f_teacherdesk";it[0]="f_plant";it[5]="f_plant";it[30]="f_bookshelf";it[35]="f_clock";it[11]="f_water";return it})();
-const SEM_TECH=[["pomodoro",25,5,"Pomodoro 25/5"],["deep",50,10,"Deep Work 50/10"],["sprint",15,3,"Sprint 15/3"]];
-let semTech=0,semTopicV="";
+const SEM_TECH=[["pomodoro",25,5,"Pomodoro 25/5"],["deep",50,10,"Deep Work 50/10"],["sprint",15,3,"Sprint 15/3"],["free",0,0,"Stoppuhr"]];
+let semTech=0,semTopicV="",semRoom="class";
+// Räume: Möbel [Feld, id, Drehung]; Sitzplätze ergeben sich aus den Sitzmöbeln
+function mkRoom(list){const it=Array(36).fill(null),rot={};list.forEach(([i,id,r])=>{it[i]=id;if(r)rot[i]=r});return{items:it,rot}}
+const SEM_ROOMS={
+  class:{n:"Klassenzimmer",wall:"mint",floor:"light",...mkRoom([...SEATS.map(i=>[i,"f_schooldesk"]),[3,"f_teacherdesk"],[0,"f_plant"],[5,"f_plant"],[30,"f_bookshelf"],[35,"f_clock"],[11,"f_water"]])},
+  plane:{n:"Flugzeug",wall:"plane",floor:"aisle",...mkRoom([6,7,10,11,12,13,16,17,18,19,22,23,24,25,28,29,30,31,34,35].map(i=>[i,"f_planeseat"]))},
+  xmas:{n:"Weihnachtsstube",wall:"cabin",floor:"wood",...mkRoom([[12,"f_fireplace",1],[5,"xmastree"],[4,"gifts"],[0,"f_plant"],[21,"f_rug"],[20,"f_coffeetable"],[26,"f_sofa",2],[28,"f_sofa",2],[19,"f_armchair",2],[23,"f_armchair",3],[32,"f_beanbag"],[34,"f_beanbag"],[30,"f_floorlamp"],[35,"f_piano",3],[11,"gifts"]])},
+  library:{n:"Bibliothek",wall:"libr",floor:"dark",...mkRoom([[0,"f_bookshelf"],[5,"f_bookshelf"],[12,"f_bookshelf",1],[24,"f_bookshelf",1],[30,"f_bookshelf",1],[15,"f_readtable"],[27,"f_readtable"],[20,"f_chair",2],[21,"f_chair",2],[22,"f_chair",2],[8,"f_chair"],[9,"f_chair"],[10,"f_chair"],[32,"f_chair",2],[33,"f_chair",2],[34,"f_chair",2],[35,"f_plant"],[18,"f_floorlamp"]])},
+  cafe:{n:"Café",wall:"cafe",floor:"cafefl",...mkRoom([[18,"f_counterbar",1],[0,"f_plant"],[5,"f_plant"],[14,"f_cafetable"],[16,"f_cafetable"],[26,"f_cafetable"],[28,"f_cafetable"],[20,"f_cafechair",2],[22,"f_cafechair",2],[32,"f_cafechair",2],[34,"f_cafechair",2],[8,"f_cafechair"],[10,"f_cafechair"],[15,"f_cafechair",3],[29,"f_cafechair",3],[25,"f_cafechair",1],[30,"f_floorlamp"]])},
+};
+const SEAT_OFF={f_schooldesk:[[0,.42,1]],f_planeseat:[[0,0,1]],f_chair:[[0,0,0]],f_cafechair:[[0,0,0]],f_armchair:[[0,0,0]],f_sofa:[[-.2,0,0],[.2,0,0]],f_beanbag:[[0,0,0]]};
+function seatsOf(R){const out=[];R.items.forEach((id,i)=>(SEAT_OFF[id]||[]).forEach(([lx,lz,back])=>{const a=(R.rot[i]||0)*Math.PI/2;
+  out.push({i,dx:lx*Math.cos(a)+lz*Math.sin(a),dz:-lx*Math.sin(a)+lz*Math.cos(a),ry:a+(back?Math.PI:0),y:id==="f_schooldesk"?0:.12})}));
+  return out.sort((p,q)=>Math.floor(p.i/6)-Math.floor(q.i/6)||p.i-q.i)}
 const cls=()=>{const c=Object.values(gifts).find(g=>g.kind==="class"&&g.group===me.group);if(!c||!c.active)return null;
   const any=seated().length;return any||Date.now()-c.start<120e3?c:null};
 const seated=()=>Object.values(gifts).filter(g=>g.kind==="seat"&&g.here&&Date.now()-g.at<4*3600e3).sort((a,b)=>a.since-b.since);
 const inClass=()=>T&&T.cls;
-function classPhase(c,now=Date.now()){const cyc=(c.w+c.b)*60e3,el=Math.max(0,now-c.start),n=Math.floor(el/cyc),r=el%cyc;
+function classPhase(c,now=Date.now()){if(!c.w)return{phase:"work",phaseStart:c.start,round:0,left:Math.max(0,now-c.start),free:true};const cyc=(c.w+c.b)*60e3,el=Math.max(0,now-c.start),n=Math.floor(el/cyc),r=el%cyc;
   return r<c.w*60e3?{phase:"work",phaseStart:c.start+n*cyc,round:n,left:c.w*60e3-r}:{phase:"break",phaseStart:c.start+n*cyc+c.w*60e3,round:n,left:cyc-r}}
 async function seat(here){if(!db)return;await db.collection("lernstadt_visits").doc("seat_"+myId()).set({kind:"seat",group:me.group,user:myId(),name:me.name,avatar:avatarOf(me),here,at:Date.now(),since:here?(T&&T.started)||Date.now():0})}
 async function startClass(){if(T)return toast("Beende zuerst deine laufende Session");const [id,w,b,n]=SEM_TECH[semTech];
-  const c={kind:"class",group:me.group,active:true,tech:id,techName:n,w,b,start:Date.now(),by:myId(),byName:me.name,topic:$("#semTopic").value.trim().slice(0,40)};
+  const c={kind:"class",group:me.group,active:true,tech:id,techName:n,w,b,room:semRoom,start:Date.now(),by:myId(),byName:me.name,topic:$("#semTopic").value.trim().slice(0,40)};
   gifts["class_"+me.group]=c;await db.collection("lernstadt_visits").doc("class_"+me.group).set(c);joinClass()}
 function joinClass(){const c=cls();if(!c)return;if(T&&!T.cls)return toast("Beende zuerst deine laufende Session");
   const P=classPhase(c),cc=curCourse();T={tech:c.tech,w:c.w,b:c.b,phase:P.phase,phaseStart:P.phaseStart,started:Date.now(),studied:P.phase==="work"?-Math.floor((Date.now()-P.phaseStart)/60000):0,rounds:0,
@@ -1240,19 +1253,22 @@ setInterval(()=>{if(me&&inClass()&&!document.hidden)seat(true)},60e3);
 setInterval(()=>{if(me&&view==="seminar")updateBoard()},1000);
 setInterval(()=>{if(me&&view==="seminar")drawSeminar()},4000);
 function updateBoard(){const c=cls();if(!window.World)return;
-  if(!c)return World.drawBoard(["Seminarraum","--:--","Starte eine gemeinsame Session!"]);
+  if(!c)return World.drawBoard([SEM_ROOMS[semRoom].n,"--:--","Starte eine gemeinsame Session!"]);
   if(inClass()&&T.cls!==c.start){} // andere Session: eigener Timer läuft weiter
   const P=classPhase(c),n=seated().length;
-  World.drawBoard([c.topic||c.techName,fmt(P.left/1000),`${P.phase==="work"?"Lernphase":"Pause"} · Runde ${P.round+1} · ${n} ${n===1?"Person":"Personen"} dabei`])}
+  World.drawBoard([c.topic||c.techName,fmt(P.left/1000),`${P.free?"Stoppuhr läuft":P.phase==="work"?"Lernphase · Runde "+(P.round+1):"Pause · Runde "+(P.round+1)} · ${n} ${n===1?"Person":"Personen"} dabei`])}
 function drawSeminar(){if(!me)return;const c=cls(),S=seated(),joined=inClass()&&c&&T.cls===c.start;
-  $("#semInfo").textContent=!db?"Nur mit Online-Sync verfügbar.":c?`${c.byName} hat eine ${c.techName}-Session gestartet. Alle lernen mit demselben Timer – gemeinsam gibt es +10 % Münzen.`:"Hier lernt ihr zusammen wie im Klassenzimmer: Einer startet, alle anderen setzen sich dazu.";
-  if(window.World)World.showRoom({wall:"mint",floor:"light",items:CLASS_ITEMS,rot:{}},{mount:"#semBox",editable:false,board:true,seats:SEATS,students:c?S.slice(0,9).map(x=>{const lm=chatMsgs().filter(m=>m.from===x.user).pop();return{avatar:x.avatar,name:x.name,me:x.user===myId(),say:lm&&Date.now()-lm.at<8000?lm.text:""}}):[]});
+  $("#semInfo").textContent=!db?"Nur mit Online-Sync verfügbar.":c?`${c.byName} hat eine ${c.techName}-Session im Raum „${(SEM_ROOMS[c.room]||SEM_ROOMS.class).n}“ gestartet. Alle lernen mit demselben ${c.w?"Timer":"Stoppuhr-Zeit"} – gemeinsam gibt es +10 % Münzen.`:"Hier lernt ihr zusammen wie im Klassenzimmer: Einer startet, alle anderen setzen sich dazu.";
+  const RT=c?(c.room||"class"):semRoom,R=SEM_ROOMS[RT]||SEM_ROOMS.class,ST=seatsOf(R);
+  if(window.World)World.showRoom({wall:R.wall,floor:R.floor,items:R.items,rot:R.rot},{mount:"#semBox",editable:false,board:true,theme:RT,seats:ST,students:c?S.slice(0,ST.length).map(x=>{const lm=chatMsgs().filter(m=>m.from===x.user).pop();return{avatar:x.avatar,name:x.name,me:x.user===myId(),say:lm&&Date.now()-lm.at<8000?lm.text:""}}):[]});
   updateBoard();
   const ae=document.activeElement;if(ae&&(ae.id==="chatIn"||ae.id==="semTopic")&&$("#semCtrl").contains(ae)){drawChat();return}
-  $("#semCtrl").innerHTML=!db?"":!c?`<h2>Gemeinsame Session starten</h2><div class="chips" style="justify-content:flex-start">${SEM_TECH.map((t,i)=>`<span class="chip ${i===semTech?"on":""}" data-st="${i}">${t[3]}</span>`).join("")}</div>
+  $("#semCtrl").innerHTML=!db?"":!c?`<h2>Raum wählen</h2><div class="chips" style="justify-content:flex-start">${Object.entries(SEM_ROOMS).map(([k,r])=>`<span class="chip ${k===semRoom?"on":""}" data-sr="${k}">${r.n}</span>`).join("")}</div>
+      <h2 style="margin-top:12px">Gemeinsame Session starten</h2><div class="chips" style="justify-content:flex-start">${SEM_TECH.map((t,i)=>`<span class="chip ${i===semTech?"on":""}" data-st="${i}">${t[3]}</span>`).join("")}</div>
       <input id="semTopic" maxlength="40" value="${esc(semTopicV)}" placeholder="Thema an der Tafel (optional), z.B. Mathe-Lerngruppe"><button class="btn big" id="semStart" style="margin-top:10px">Session starten</button>`
-    :`<h2>${S.length} im Raum</h2><p class="muted" style="margin:0 0 10px">${S.map(x=>esc(x.name)).join(", ")||"Noch niemand – setz dich dazu!"}</p>
+    :`<h2>${S.length} im Raum${S.length>=ST.length?" (voll)":""}</h2><p class="muted" style="margin:0 0 10px">${S.map(x=>esc(x.name)).join(", ")||"Noch niemand – setz dich dazu!"}</p>
       ${joined?`<button class="btn ghost" id="semLeave">Raum verlassen und speichern</button>`:`<button class="btn big" id="semJoin">Hinsetzen und mitlernen</button>`}`;
+  $$("#semCtrl [data-sr]").forEach(x=>x.onclick=()=>{semRoom=x.dataset.sr;sfx("click");drawSeminar()});
   $$("#semCtrl [data-st]").forEach(x=>x.onclick=()=>{semTech=+x.dataset.st;drawSeminar()});
   if(db){const prev=$("#chatIn")?$("#chatIn").value:"";$("#semCtrl").insertAdjacentHTML("beforeend",`<h2 style="margin-top:14px">Chat</h2><div class="chat" id="chatBox"></div>
     <div class="chips" style="justify-content:flex-start">${QUICK.map(q=>`<span class="chip" data-q="${q}" style="padding:6px 11px;font-size:12px">${q}</span>`).join("")}</div>
