@@ -59,6 +59,7 @@ nav a.on{color:var(--pink2);font-weight:600}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:middle;margin-right:4px}
 .blister{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin:12px 0}
 .pl{aspect-ratio:1;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;background:#fff;border:2px solid var(--rose);color:var(--muted)}
+.pl span{display:flex;flex-direction:column;align-items:center;line-height:1.1;font-weight:600}.pl small{font-size:8px;font-weight:400;opacity:.75}
 .pl.taken{background:var(--pill);border-color:var(--pill);color:#fff}
 .pl.missed{background:#ffcdd2;border-color:#e57373;color:#c62828}
 .pl.cur{box-shadow:0 0 0 3px var(--pink2)}
@@ -370,7 +371,7 @@ function renderPill(){
     let cls='pl'+(act?'':' pause');
     if(act&&P.taken[k])cls+=' taken';else if(act&&past)cls+=' missed';
     if(i===pi.idx)cls+=' cur';
-    h+=`<div class="${cls}" onclick="togglePill('${k}',${act})">${act?i+1:'–'}</div>`;
+    h+=`<div class="${cls}" onclick="togglePill('${k}',${act})"><span>${act?i+1:'–'}<small>${d.getDate()}.${d.getMonth()+1}.</small></span></div>`;
   }
   b.innerHTML=h;
   $('#pill-status').innerHTML=pi.active?`<span class="badge pk">Blister ${pi.pack+1} · Tag ${pi.pillNo}/${P.days}</span> <span class="badge pk">Pause ab ${fmt(pi.nextPause)}</span>`:`<span class="badge pk">Pause Tag ${pi.pauseNo}/${P.pause}</span> <span class="badge ok">Neuer Blister ${fmt(pi.nextPack)}</span>`;
@@ -470,7 +471,10 @@ $('#add-past').onclick=()=>{
     S.periods.push({start:s,end:e&&e>=s?e:iso(add(parse(s),S.perLen-1))});save();closeM();render();toast('Hinzugefügt');};
 };
 $('#set-save').onclick=()=>{S.cycleLen=+$('#cyc-len').value||28;S.perLen=+$('#per-len').value||5;S.autoAvg=$('#auto-avg').checked;save();render();toast('Gespeichert')};
-$('#pill-save').onclick=()=>{Object.assign(S.pill,{on:$('#pill-on').checked,start:$('#pill-start').value||null,days:+$('#pill-days').value||21,pause:+$('#pill-pause').value||0,time:$('#pill-time').value||'20:00'});save();render();toast('Gespeichert')};
+$('#pill-save').onclick=()=>{const ns=$('#pill-start').value||null,changed=ns&&(ns!==S.pill.start||!Object.keys(S.pill.taken).some(k=>k>=ns));
+Object.assign(S.pill,{on:$('#pill-on').checked,start:ns,days:+$('#pill-days').value||21,pause:+$('#pill-pause').value||0,time:$('#pill-time').value||'20:00'});
+if(changed){for(let d=parse(ns);d<today();d=add(d,1)){const pi=pillInfo(d);if(pi&&!pi.before&&pi.active&&!S.pill.taken[iso(d)])S.pill.taken[iso(d)]='eingenommen'}}
+save();render();toast(changed?'Gespeichert – bisherige Tage als genommen eingetragen':'Gespeichert')};
 $('#notif').onclick=async()=>{if(!('Notification'in window))return toast('Nicht unterstützt – App zum Homescreen hinzufügen');const r=await Notification.requestPermission();toast(r==='granted'?'Erinnerungen aktiv':'Nicht erlaubt')};
 $('#prev').onclick=()=>{calM.setMonth(calM.getMonth()-1);renderCal()};
 $('#next').onclick=()=>{calM.setMonth(calM.getMonth()+1);renderCal()};
