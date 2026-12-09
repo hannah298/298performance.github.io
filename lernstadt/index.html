@@ -127,6 +127,7 @@
   <section id="v-stadt" class="hidden">
     <div class="row" style="justify-content:space-between;margin-bottom:10px"><div class="row" style="gap:6px"><h2 id="cityTitle" style="margin:0">Meine Welt</h2><button class="btn ghost" id="btnRename" title="Welt umbenennen" style="padding:6px 10px;font-size:13px">Umbenennen</button></div><button class="btn ghost hidden" id="btnBack">← Meine Welt</button></div>
     <div class="chips" id="islandBar" style="justify-content:flex-start"></div>
+    <p class="muted hidden" id="guestInfo" style="margin:0 0 8px;font-weight:600"></p>
     <div id="worldBox"><div class="worldTools">
       <button id="wWalk" title="Spazieren gehen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="13" cy="4" r="2"/><path d="M9 21l3-6 3 3v3M12 15l-1-5 4 2 3 1M11 10l-3 2-1 3"/></svg></button>
       <button id="wReset" title="Ansicht zurücksetzen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
@@ -168,6 +169,7 @@
       <div style="text-align:center"><img id="avPrev" alt="" style="width:160px;height:160px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#ffffffd0,#ffffff50)"></div>
       <div id="wardrobe"></div>
     </div>
+    <div class="card"><h2>Gästebuch</h2><div id="guestbook" class="muted"></div></div>
     <div class="card"><h2>Abzeichen</h2><div id="badges" class="chips"></div></div>
     <div class="card"><button class="btn ghost" id="btnLogout">Abmelden</button> <p class="muted" id="syncInfo"></p></div>
   </section>
@@ -286,7 +288,7 @@ $("#btnLogin").onclick=async()=>{
 };
 async function autoLogin(){const s=JSON.parse(localStorage.getItem("ls_session")||"null");if(!s)return;
   try{const u=await loadUser(key(s.group,s.name));if(u&&u.pinHash===s.ph){me=u;start()}}catch(e){}}
-function start(){$("#v-login").classList.add("hidden");$("#nav").classList.remove("hidden");listenGroup();listenDuels();show("lernen");restoreTimer()}
+function start(){$("#v-login").classList.add("hidden");$("#nav").classList.remove("hidden");listenGroup();listenDuels();listenVisits();show("lernen");restoreTimer()}
 $("#btnLogout").onclick=()=>{localStorage.removeItem("ls_session");location.reload()};
 
 // ---------- Navigation ----------
@@ -430,6 +432,62 @@ function allUsers(){const o={...others};o[key(me.group,me.name)]=me;return o}
 let duels={}, unsubD=null;
 async function putDuel(d){duels[d.id]=d;
   if(db)await db.collection("lernstadt_duels").doc(d.id).set(d);else localStorage.setItem("ls_d_"+d.id,JSON.stringify(d));render()}
+// ---------- Besuche ----------
+// Pro Besucher/Gastgeber-Paar ein Dokument: {visitor, host, at, x, z, island, avatar}
+let visits={}, unsubV=null, greeted={};
+const ACTIVE_MS=25000;
+function listenVisits(){
+  if(!db)return; if(unsubV)unsubV();
+  unsubV=db.collection("lernstadt_visits").where("group","==",me.group).onSnapshot(s=>{
+    visits={};s.forEach(d=>visits[d.id]=d.data());
+    Object.values(visits).forEach(v=>{ // Begrüßung, wenn jemand neu reinkommt
+      if(v.host===myId()&&v.here&&Date.now()-v.at<ACTIVE_MS&&greeted[v.visitor]!==v.since){greeted[v.visitor]=v.since;
+        if(Date.now()-v.since<ACTIVE_MS)toast(`${v.visitorName} besucht gerade deine Welt!`)}
+    });
+    updateGuests();if(view==="profil")drawGuestbook();
+  });
+}
+const activeVisitors=hostId=>Object.values(visits).filter(v=>v.host===hostId&&v.here&&Date.now()-v.at<ACTIVE_MS&&v.visitor!==myId());
+function updateGuests(){
+  if(!window.World)return;
+  const host=view==="stadt"?(viewing||myId()):null;
+  const list=host?activeVisitors(host).filter(v=>(v.island||0)===curIsland):[];
+  World.setGuests(list.map(v=>({id:v.visitor,avatar:v.avatar,x:v.x,z:v.z})));
+  const names=host?activeVisitors(host).map(v=>v.visitorName):[];
+  $("#guestInfo").classList.toggle("hidden",!names.length);
+  $("#guestInfo").textContent=names.length?(host===myId()?"Gerade zu Besuch: ":"Auch hier: ")+names.join(", "):"";
+}
+let visitState=null;
+async function sendVisit(here){
+  if(!db||!me)return;
+  if(!here&&!visitState)return;
+  const host=here?viewing:visitState.host;
+  const id=myId()+"__"+host;
+  if(here&&(!visitState||visitState.host!==host)){if(visitState)sendVisit(false);visitState={host,since:Date.now()}}
+  const p=window.World?World.walkerPos():{};
+  const doc={group:me.group,visitor:myId(),visitorName:me.name,host,hostName:(allUsers()[host]||{}).name||"",at:Date.now(),since:visitState.since,here,
+    avatar:avatarOf(me),island:curIsland,x:p.walking?p.x:null,z:p.walking?p.z:null};
+  if(!here)visitState=null;
+  try{await db.collection("lernstadt_visits").doc(id).set(doc)}catch(e){}
+}
+let lastPos="";
+setInterval(()=>{
+  if(!me)return;
+  const visitingNow=view==="stadt"&&viewing&&!document.hidden;
+  if(visitingNow){const p=window.World?World.walkerPos():{};const k=JSON.stringify(p)+curIsland;
+    // beim Spazieren schnell, sonst alle 10 s ein Lebenszeichen
+    if(k!==lastPos||!visitState||Date.now()-(visitState.sent||0)>10000){lastPos=k;sendVisit(true);visitState.sent=Date.now()}}
+  else if(visitState)sendVisit(false);
+  updateGuests();
+},1500);
+addEventListener("pagehide",()=>{if(visitState)sendVisit(false)});
+function ago(t){const m=Math.round((Date.now()-t)/60000);return m<1?"gerade eben":m<60?`vor ${m} Min`:m<1440?`vor ${Math.round(m/60)} Std`:`vor ${Math.round(m/1440)} Tagen`}
+function drawGuestbook(){
+  if(!db){$("#guestbook").textContent="Nur mit Online-Sync verfügbar.";return}
+  const list=Object.values(visits).filter(v=>v.host===myId()).sort((a,b)=>b.at-a.at).slice(0,15);
+  $("#guestbook").innerHTML=list.map(v=>`<b>${esc(v.visitorName)}</b> ${v.here&&Date.now()-v.at<ACTIVE_MS?"ist gerade da":"war "+ago(v.at)+" da"}`).join("<br>")||"Noch keine Besuche – lade deine Freunde ein!";
+}
+
 function listenDuels(){
   if(unsubD)unsubD();
   if(db){unsubD=db.collection("lernstadt_duels").where("group","==",me.group).onSnapshot(s=>{duels={};s.forEach(d=>duels[d.id]=d.data());settle();render()})}
@@ -512,7 +570,7 @@ function render(){
     $$("#board a").forEach(a=>a.onclick=e=>{e.preventDefault();visit(a.dataset.id)});
     const feed=us.flatMap(([,u])=>(u.sessions||[]).slice(0,10).map(s=>({...s,name:u.name}))).sort((a,b)=>b.at-a.at).slice(0,15);
     $("#feed").innerHTML=feed.map(s=>`<b>${esc(s.name)}</b> hat ${s.min} Min gelernt (${s.tech}${s.subject?", "+esc(s.subject):""}) · ${new Date(s.at).toLocaleString([], {weekday:"short",hour:"2-digit",minute:"2-digit"})}`).join("<br>")||"Noch keine Sessions."}
-  if(view==="profil"){drawWardrobe();$("#pName").textContent=""+me.name+" · Gruppe „"+me.group+"“";
+  if(view==="profil"){drawWardrobe();drawGuestbook();$("#pName").textContent=""+me.name+" · Gruppe „"+me.group+"“";
     const techs={};(me.sessions||[]).forEach(s=>techs[s.tech]=(techs[s.tech]||0)+s.min);
     $("#pStats").innerHTML=`Level <b>${level(me.totalMin)}</b> · Gesamt <b>${hm(me.totalMin)}</b> · Diese Woche <b>${hm(weekMin(me))}</b> · Streak <b>${me.streak||0} </b><br><br>`+Object.entries(techs).map(([k,v])=>`${k}: ${hm(v)}`).join("<br>");
     const B=[[60,"Erste Stunde"],[300,"5 Stunden"],[600,"10 Stunden"],[1500,"25 Stunden"],[3000,"50 Stunden"]];
