@@ -4,46 +4,75 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Lernstadt – lerne, baue, battle</title>
-<meta name="theme-color" content="#7cc6a4">
+<meta name="theme-color" content="#2b2140">
 <style>
-  :root{--bg:#f4f1ea;--card:#fff;--ink:#2d2a32;--muted:#8a8494;--acc:#7cc6a4;--acc2:#f6a6b2;--gold:#f5c04a;--line:#e7e1d6}
+  @import url('https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=VT323&family=Space+Grotesk:wght@400;500;700&display=swap');
+  :root{
+    --bg:#f3e9d2;--paper:#fffaf0;--ink:#2b2140;--muted:#7a6f86;
+    --acc:#e8704a;--acc2:#6c9a8b;--gold:#f2b84b;--sky:#8ecae6;--line:#2b2140;
+    --grass:#9cc67a;--grass2:#8aba69;--shadow:4px 4px 0 var(--ink);
+    --pix:"Pixelify Sans",ui-monospace,monospace;
+  }
   *{box-sizing:border-box}
-  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
-  header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--acc);color:#fff;position:sticky;top:0;z-index:5}
-  header h1{font-size:20px;margin:0}
-  .coins{background:#fff3;padding:4px 10px;border-radius:20px;font-weight:600}
-  nav{display:flex;gap:4px;padding:8px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:50px;z-index:4}
-  nav button{flex:1;border:0;background:none;padding:10px 4px;border-radius:10px;font-size:14px;cursor:pointer;color:var(--muted)}
-  nav button.on{background:var(--bg);color:var(--ink);font-weight:600}
-  main{max-width:720px;margin:0 auto;padding:16px}
-  .card{background:var(--card);border-radius:16px;padding:16px;margin-bottom:14px;box-shadow:0 2px 6px #0000000d}
-  h2{font-size:17px;margin:0 0 10px}
-  .btn{border:0;background:var(--acc);color:#fff;padding:11px 16px;border-radius:12px;font-size:15px;font-weight:600;cursor:pointer}
-  .btn.alt{background:var(--acc2)}.btn.ghost{background:var(--bg);color:var(--ink)}
+  html{background:var(--bg)}
+  body{margin:0;font-family:"Space Grotesk",system-ui,sans-serif;color:var(--ink);min-height:100vh;
+    background:
+      radial-gradient(circle at 1px 1px,#2b214014 1px,transparent 0) 0 0/14px 14px,
+      linear-gradient(180deg,#f6eedb,#efe2c4)}
+  header{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;background:var(--ink);color:var(--paper);position:sticky;top:0;z-index:5;border-bottom:3px solid var(--ink)}
+  header h1{font-family:var(--pix);font-size:24px;margin:0;letter-spacing:1px;text-shadow:3px 3px 0 var(--acc)}
+  .coins{font-family:var(--pix);background:var(--gold);color:var(--ink);padding:5px 12px;border:2px solid var(--paper);box-shadow:3px 3px 0 #0006;font-size:15px}
+  nav{display:flex;gap:8px;padding:10px 12px;background:var(--bg);border-bottom:3px solid var(--ink);position:sticky;top:57px;z-index:4;max-width:100%}
+  nav button{flex:1;border:2px solid var(--ink);background:var(--paper);padding:9px 4px;font:600 14px var(--pix);cursor:pointer;color:var(--ink);box-shadow:3px 3px 0 var(--ink);transition:transform .08s,box-shadow .08s}
+  nav button:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink)}
+  nav button.on{background:var(--acc);color:var(--paper);transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+  main{max-width:760px;margin:0 auto;padding:20px 16px 60px}
+  .card{background:var(--paper);border:3px solid var(--ink);padding:18px;margin-bottom:18px;box-shadow:6px 6px 0 var(--ink);position:relative}
+  h2{font-family:var(--pix);font-size:20px;margin:0 0 12px;letter-spacing:.5px}
+  label{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--muted)}
+  .btn{border:2px solid var(--ink);background:var(--acc);color:var(--paper);padding:11px 18px;font:700 16px var(--pix);cursor:pointer;box-shadow:var(--shadow);transition:transform .08s,box-shadow .08s}
+  .btn:hover{transform:translate(-1px,-1px);box-shadow:5px 5px 0 var(--ink)}
+  .btn:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
+  .btn.alt{background:var(--acc2)}.btn.ghost{background:var(--paper);color:var(--ink)}
   .btn:disabled{opacity:.4}
-  input,select{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;font-size:15px;margin:4px 0 10px;background:#fff}
-  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-  .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
-  .chip{border:1px solid var(--line);background:#fff;border-radius:20px;padding:7px 12px;cursor:pointer;font-size:14px}
-  .chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
-  .timer{font-size:64px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;margin:8px 0}
-  .phase{text-align:center;color:var(--muted);margin-bottom:10px}
-  .grid{display:grid;gap:3px;background:#a8d98a;padding:6px;border-radius:14px;user-select:none}
-  .tile{aspect-ratio:1;background:#bfe6a1;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:clamp(16px,5vw,30px);cursor:pointer;position:relative}
-  .tile.road{background:#d9d2c3}.tile.water{background:#9fd6f0}
-  .tile.sel{outline:3px solid var(--gold)}
-  .shop{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
-  .item{border:2px solid var(--line);border-radius:12px;padding:8px;text-align:center;cursor:pointer;background:#fff}
-  .item.on{border-color:var(--gold);background:#fff9e8}
-  .item.locked{opacity:.4;cursor:not-allowed}
-  .item .e{font-size:28px}.item small{display:block;color:var(--muted)}
-  table{width:100%;border-collapse:collapse}td,th{padding:8px 4px;text-align:left;border-bottom:1px solid var(--line);font-size:14px}
-  .muted{color:var(--muted);font-size:13px}
-  .bar{height:8px;background:var(--bg);border-radius:6px;overflow:hidden}.bar>div{height:100%;background:var(--acc)}
-  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;opacity:0;transition:.3s;pointer-events:none;z-index:9}
-  .toast.show{opacity:1}
-  .hidden{display:none}
-  a{color:#4a9a77}
+  input,select{width:100%;padding:10px 12px;border:2px solid var(--ink);font:500 16px "Space Grotesk",sans-serif;margin:6px 0 12px;background:#fff;color:var(--ink);border-radius:0;text-transform:none;letter-spacing:0}
+  input:focus,select:focus{outline:none;box-shadow:3px 3px 0 var(--acc)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+  .chip{border:2px solid var(--ink);background:var(--paper);padding:6px 11px;cursor:pointer;font:500 14px var(--pix);box-shadow:2px 2px 0 var(--ink)}
+  .chip.on{background:var(--ink);color:var(--gold)}
+  .timer{font-family:"VT323",monospace;font-size:clamp(84px,24vw,140px);line-height:1;text-align:center;font-variant-numeric:tabular-nums;margin:10px 0 16px;
+    background:var(--ink);color:var(--gold);padding:14px 0 6px;text-shadow:0 0 12px #f2b84b88;border:3px solid var(--ink);
+    background-image:repeating-linear-gradient(0deg,#ffffff08 0 2px,transparent 2px 4px)}
+  .phase{text-align:center;font:600 16px var(--pix);color:var(--acc)}
+  .grid{display:grid;gap:2px;padding:8px;user-select:none;border:3px solid var(--ink);
+    background:var(--grass2);box-shadow:inset 0 0 0 4px #ffffff22}
+  .tile{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:clamp(18px,5.5vw,34px);cursor:pointer;position:relative;
+    background:var(--grass);
+    background-image:radial-gradient(circle at 30% 30%,#ffffff22 1.5px,transparent 2px),radial-gradient(circle at 70% 65%,#00000012 1.5px,transparent 2px);
+    background-size:10px 10px;transition:transform .1s}
+  .tile:hover{transform:translateY(-2px);box-shadow:0 3px 0 #0003;z-index:1}
+  .tile.road{background-color:#cdb894;background-image:radial-gradient(circle,#0000001a 1px,transparent 1.5px);background-size:6px 6px}
+  .tile.water{background-color:var(--sky);background-image:repeating-linear-gradient(135deg,#ffffff40 0 2px,transparent 2px 8px)}
+  .tile.sel{outline:3px dashed var(--ink);outline-offset:-3px;animation:bob .6s infinite alternate}
+  @keyframes bob{to{transform:translateY(-3px)}}
+  .shop{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:10px}
+  .item{border:2px solid var(--ink);padding:10px 6px;text-align:center;cursor:pointer;background:#fff;box-shadow:3px 3px 0 var(--ink);font:500 14px var(--pix);transition:transform .08s}
+  .item:hover{transform:translate(-1px,-1px)}
+  .item.on{background:var(--gold);transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+  .item.locked{opacity:.45;cursor:not-allowed;filter:grayscale(1)}
+  .item .e{font-size:30px}.item small{display:block;color:var(--muted);font-family:"Space Grotesk",sans-serif;margin-top:2px}
+  table{width:100%;border-collapse:collapse}td,th{padding:10px 6px;text-align:left;border-bottom:2px dashed #2b214033;font-size:14px}
+  th{font:600 13px var(--pix);text-transform:uppercase;color:var(--muted)}
+  .muted{color:var(--muted);font-size:14px;line-height:1.55}
+  .bar{height:10px;background:#fff;border:2px solid var(--ink);overflow:hidden}.bar>div{height:100%;background:var(--acc)}
+  .toast{position:fixed;bottom:24px;left:50%;transform:translate(-50%,20px);background:var(--ink);color:var(--gold);padding:12px 18px;font:600 15px var(--pix);border:2px solid var(--gold);box-shadow:4px 4px 0 #0005;opacity:0;transition:.25s;pointer-events:none;z-index:9;max-width:90vw}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .hidden{display:none!important}
+  a{color:var(--acc);font-weight:700}
+  #v-login{margin-top:30px}
+  #v-login h2{font-size:26px}
+  ::selection{background:var(--gold)}
 </style>
 </head>
 <body>
@@ -368,7 +397,7 @@ function drawDuels(){
       body=`<div class="row" style="margin-top:6px;gap:6px;flex-wrap:nowrap"><span>${hm(am)}</span><div class="bar" style="flex:1;display:flex"><div style="width:${am/tot*100}%;background:var(--acc)"></div><div style="width:${bm/tot*100}%;background:var(--acc2)"></div></div><span>${hm(bm)}</span></div>
         <div class="muted">${done?(am===bm?"🤝 Unentschieden":"🏆 "+esc(am>bm?d.aName:d.bName)+" hat gewonnen"):"⏳ noch "+timeLeft(d.end-Date.now())}</div>`;
     }
-    return `<div style="padding:10px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px">${head}${body}</div>`}).join("")||'<p class="muted">Noch keine Duelle.</p>';
+    return `<div style="padding:12px;border:2px solid var(--ink);margin-bottom:10px;background:#fff;box-shadow:3px 3px 0 var(--ink)">${head}${body}</div>`}).join("")||'<p class="muted">Noch keine Duelle.</p>';
   $$("#duels [data-a]").forEach(b=>b.onclick=e=>{e.preventDefault();duelAction(b.dataset.id,b.dataset.a)});
 }
 setInterval(()=>{if(me){settle();if(view==="battle")drawDuels()}},60000);
