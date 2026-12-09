@@ -159,8 +159,9 @@ nav a.on{color:var(--pink2);font-weight:600}
   <div class="card">
     <h2>Pillen-Einstellungen</h2>
     <label><input type="checkbox" id="pill-on" style="width:auto"> Ich nehme die Pille</label>
-    <label>Erster Tag des aktuellen Blisters</label>
+    <label>Erster Einnahmetag (Pille 1)</label>
     <input type="date" id="pill-start">
+    <p class="info" id="pill-plan" style="font-size:13px;color:var(--muted)"></p>
     <div class="grid2">
       <div><label>Einnahmetage</label><input type="number" id="pill-days" min="1" max="28" value="21"></div>
       <div><label>Pausetage</label><input type="number" id="pill-pause" min="0" max="7" value="7"></div>
@@ -362,6 +363,8 @@ function missedCount(){
 function takePill(d){const k=d||iso(today());S.pill.taken[k]=new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});save();render();toast('Super, eingetragen!')}
 
 function renderPill(){
+  {const P=S.pill;const e=$('#pill-plan');if(P.start){const st=parse(P.start),pe=add(st,P.days-1),ps=add(st,+P.days),pz=add(st,+P.days+ +P.pause-1),nb=add(st,+P.days+ +P.pause);
+   e.innerHTML=`Pille 1 am <b>${fmtL(st)}</b> · letzte Pille ${fmt(pe)}<br>Pause ${fmt(ps)} – ${fmt(pz)} · neuer Blister ${fmt(nb)}<br>Tage vor dem ${fmt(st)} zählen nicht zum Blister.`}else e.textContent=''}
   const P=S.pill;$('#pill-on').checked=P.on;$('#pill-start').value=P.start||'';$('#pill-days').value=P.days;$('#pill-pause').value=P.pause;$('#pill-time').value=P.time;
   const pi=pillInfo(today());const b=$('#blister');
   if(!P.on||!pi||pi.before){b.innerHTML='';$('#pill-status').innerHTML='<p class="info">Aktiviere die Pille und trage den ersten Tag deines Blisters ein.</p>';$('#btn-take').style.display='none';return}
