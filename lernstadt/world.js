@@ -257,6 +257,47 @@ function makeAvatar(av = {}) {
   g.userData.body = body;
   return g;
 }
+// ---------- Fahrzeuge ----------
+function wheel(r, col = 0x3a3a48) { const w = new THREE.Group(); const t = new THREE.Mesh(new THREE.TorusGeometry(r, r * .28, 6, 14), M(col)); t.rotation.y = Math.PI / 2; w.add(t); w.userData.wheel = 1; return w; }
+const RIDES = {
+  bike: { lift: .14, speed: 2.3, make: () => { const g = new THREE.Group(); [-.2, .2].forEach(z => g.add(at(wheel(.1), 0, .1, z)));
+    g.add(at(box(.03, .03, .42, C.coral, 0), 0, .2, 0), at(box(.03, .16, .03, C.coral, 0), 0, .27, .18), at(box(.26, .025, .025, 0x3a3a48, 0), 0, .35, .18), at(box(.1, .03, .12, 0x3a3a48, 0), 0, .23, -.06), at(box(.1, .06, .08, 0xb0875a, 0), 0, .16, -.24)); return g; } },
+  scooter: { lift: .08, speed: 1.9, make: () => { const g = new THREE.Group(); [-.19, .19].forEach(z => g.add(at(wheel(.05), 0, .05, z)));
+    g.add(at(box(.12, .03, .42, 0x5ec8c8, 0), 0, .07, 0), at(box(.025, .42, .025, 0xcccccc, 0), 0, .27, .2), at(box(.24, .025, .025, 0x3a3a48, 0), 0, .47, .2)); return g; } },
+  skate: { lift: .07, speed: 2.1, make: () => { const g = new THREE.Group(); [[-.06, -.15], [.06, -.15], [-.06, .15], [.06, .15]].forEach(([x, z]) => g.add(at(wheel(.03, 0xffe27a), x, .03, z)));
+    const d = box(.16, .025, .46, C.pink, 0); d.position.y = .07; g.add(d); return g; } },
+  kart: { lift: .1, speed: 2.5, make: () => { const g = new THREE.Group(); [[-.19, -.17], [.19, -.17], [-.19, .17], [.19, .17]].forEach(([x, z]) => g.add(at(wheel(.075), x, .075, z)));
+    g.add(at(box(.34, .12, .5, C.red, 0), 0, .14, 0), at(box(.3, .08, .12, 0xf2f2f2, 0), 0, .22, .2), at(box(.26, .14, .06, C.red, 0), 0, .25, -.2), ball(.04, 0xffe27a, -.12, .17, .26), ball(.04, 0xffe27a, .12, .17, .26)); return g; } },
+  unicorn: { lift: .34, speed: 2.7, bob: 1, make: () => { const g = new THREE.Group(); const b = ball(.17, 0xffffff, 0, .34, 0, 1); b.scale.set(.85, .8, 1.5); g.add(b);
+    [[-.08, -.16], [.08, -.16], [-.08, .16], [.08, .16]].forEach(([x, z]) => g.add(at(box(.05, .26, .05, 0xffffff, 0), x, .13, z)));
+    const n = box(.09, .22, .09, 0xffffff, 0); n.position.set(0, .48, .24); n.rotation.x = .5; g.add(n); const h = ball(.08, 0xffffff, 0, .58, .32, 1); h.scale.z = 1.4; g.add(h);
+    const horn = roof(.025, .14, 0xffd54a, 0, 6); horn.position.set(0, .7, .34); horn.rotation.x = .35; g.add(horn);
+    [0xff9ec2, 0xb59be0, 0x9ad8f2].forEach((c, k) => g.add(ball(.045, c, 0, .52 - k * .06, .17 - k * .05, 0)));
+    const tail = ball(.06, 0xb59be0, 0, .38, -.27, 0); tail.scale.y = 1.6; g.add(tail); return g; } },
+  boat: { lift: .06, speed: 1.4, make: () => { const g = new THREE.Group(); g.add(at(box(.36, .1, .56, 0xb0875a, 0), 0, .03, 0), at(box(.3, .02, .5, 0x8a5a3a, 0), 0, .085, 0));
+    const r = box(.5, .02, .03, 0xe0cfae, 0); r.position.set(0, .12, 0); r.rotation.y = .3; g.add(r); return g; } },
+  swan: { lift: .06, speed: 1.6, make: () => { const g = new THREE.Group(); const b = ball(.22, 0xffffff, 0, .04, -.02, 1); b.scale.set(1, .5, 1.4); g.add(b);
+    const n = box(.06, .32, .06, 0xffffff, 0); n.position.set(0, .2, .26); n.rotation.x = -.2; g.add(n); g.add(ball(.06, 0xffffff, 0, .37, .3, 1), at(roof(.025, .07, 0xf09a3a, 0, 5), 0, .36, .37));
+    g.children[g.children.length - 1].rotation.x = Math.PI / 2; return g; } },
+};
+let rideId = "", boatId = "", onWater = false, waterCells = new Set();
+const rideG = new THREE.Group();
+function setVehicle() {
+  rideG.clear(); const id = onWater && boatId ? boatId : rideId; const R = RIDES[id];
+  if (R) rideG.add(R.make()); rideG.userData.R = R || null;
+  const a = walker.children.find(c => c !== rideG); if (a) a.position.y = R ? R.lift : 0;
+  rideG.traverse(o => { if (o.isMesh) o.castShadow = true; });
+}
+function animateRide(dt, t) {
+  if (!walkMode) return;
+  const cx = Math.floor(walker.position.x + HALF), cz = Math.floor(walker.position.z + HALF), w = waterCells.has(cz * SIZE + cx);
+  if (w !== onWater) { onWater = w; setVehicle(); }
+  const R = rideG.userData.R; if (!R) return;
+  if (walking || crossing) rideG.traverse(o => { if (o.userData.wheel) o.rotation.x += dt * 14; });
+  if (walker.userData.body) walker.userData.body.position.y = .22;
+  if (R.bob && (walking || crossing)) { rideG.position.y = Math.abs(Math.sin(t * 9)) * .05; const a = walker.children.find(c => c !== rideG); if (a) a.position.y = R.lift + rideG.position.y; }
+  if (onWater) rideG.rotation.z = Math.sin(t * 2) * .05;
+}
 const walker = new THREE.Group(), resident = new THREE.Group();
 let walkerKey = "", residentKey = "";
 function dress(holder, av, keyName) {
@@ -264,6 +305,7 @@ function dress(holder, av, keyName) {
   if ((keyName === "w" ? walkerKey : residentKey) === k) return;
   if (keyName === "w") walkerKey = k; else residentKey = k;
   holder.clear(); const a = makeAvatar(av || {}); holder.add(a); holder.userData.body = a.userData.body;
+  if (keyName === "w") { rideId = (av || {}).ride || ""; boatId = (av || {}).boat || ""; holder.add(rideG); setVehicle(); }
 }
 dress(walker, {}, "w"); dress(resident, {}, "r");
 resident.position.set(.4, TOP, HALF + .35); resident.rotation.y = .3; root.add(resident);
@@ -293,6 +335,15 @@ function makeGround(type, i, isRoad) {
   g.traverse(o => { if (o.isMesh) o.receiveShadow = true; }); return g;
 }
 const SMOKE = { house: [.17, .8, -.1], cottage: [.16, .8, -.08], bakery: [0, .95, 0], pizza: [0, .95, 0], barn: [0, 1, 0], teahouse: [0, .85, 0] };
+const NOCAP = new Set(["water", "lilypond", "rainbow", "balloon", "snowman", "igloo", "campfire", "dragon", "rocket", "space", "lantern", "xlights", "sschnee"]);
+function snowCap(g, m) {
+  m.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(m); const sz = b.getSize(new THREE.Vector3());
+  if (sz.y < .25 || sz.x > 1.6) return;
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(.5, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), M(0xffffff));
+  cap.scale.set(sz.x * .5, Math.min(.09, sz.y * .12), sz.z * .5); cap.position.set((b.min.x + b.max.x) / 2, b.max.y - .05, (b.min.z + b.max.z) / 2);
+  cap.castShadow = true; cap.userData.cap = 1; g.add(cap);
+}
+const SEASON_DOTS = { autumn: [0xe8903a, 0xd9603a, 0xf2b84b], spring: [0xffb3cf, 0xffffff, 0xffe27a], winter: [0xffffff, 0xf2f7ff], summer: [0xffe27a, 0xffffff, 0xff9ec2] };
 function fillCity(g, city, isl = 0, user = {}, full = true) {
   const rot = user.rot || {}, ground = user.ground || {}; city = city || [];
   const gOf = i => ground[isl + ":" + i] || (city[i] === "road" ? "path" : null);
@@ -304,12 +355,17 @@ function fillCity(g, city, isl = 0, user = {}, full = true) {
     m.position.set(x, TOP, z); m.rotation.y = r != null ? r * Math.PI / 2 : (id === "water" || id === "lilypond" ? 0 : ((i * 13) % 3 - 1) * .15);
     m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     m.userData.i = i; m.userData.id = id; g.add(m);
+    if (SEASON === "winter" && !NOCAP.has(id)) snowCap(g, m);
   });
   if (full) for (let i = 0; i < SIZE * SIZE; i++) { // Gras-Büschel und Kiesel auf leeren Feldern
     if (city[i] || gOf(i) || rnd(i * 3.7 + isl) > .45) continue;
     const [x, z] = cell(i), ox = (rnd(i + 1.3) - .5) * .6, oz = (rnd(i + 2.9) - .5) * .6;
     if (rnd(i * 1.9) < .7) { for (let k = 0; k < 3; k++) { const c = new THREE.Mesh(new THREE.ConeGeometry(.035, .16 + rnd(i + k) * .1, 4), M(SEASON_COL.tuft)); c.position.set(x + ox + (k - 1) * .05, TOP + .08, z + oz + (k % 2) * .04); c.rotation.z = (k - 1) * .3; g.add(c); } }
     else { const p = new THREE.Mesh(new THREE.DodecahedronGeometry(.07, 0), M(C.rock)); p.scale.y = .55; p.position.set(x + ox, TOP + .02, z + oz); g.add(p); }
+    if (rnd(i * 5.3 + isl) < .5) { const cols = SEASON_DOTS[SEASON]; for (let k = 0; k < 4; k++) { // Laub, Blüten oder Schneehäufchen
+      const d = new THREE.Mesh(SEASON === "winter" ? new THREE.SphereGeometry(.06, 6, 4) : new THREE.CircleGeometry(.04, 5), M(cols[k % cols.length]));
+      if (SEASON === "winter") d.scale.y = .35; else d.rotation.x = -Math.PI / 2;
+      d.position.set(x - ox * .8 + (rnd(i + k * 7.1) - .5) * .5, TOP + .012, z - oz * .8 + (rnd(i + k * 3.3) - .5) * .5); g.add(d); } }
   }
   return g;
 }
@@ -317,6 +373,7 @@ let curTheme = -1;
 function buildCity(city, theme, user = {}) {
   const k = JSON.stringify([city || [], theme, user.rot || {}, user.ground || {}, user.wishText || ""]);
   if (k === cityKey) return; cityKey = k;
+  waterCells = new Set((city || []).map((id, i) => id === "water" || id === "lilypond" ? i : -1).filter(i => i >= 0));
   cityG.clear(); fillCity(cityG, city, theme, user); spawnLife(city || [], theme, user); collectFx();
   if (theme !== curTheme) { curTheme = theme; baseG.clear(); makeBase(baseG, theme); }
 }
@@ -550,7 +607,31 @@ for (let i = 0; i < SNOW_N; i++) snowPos.set([(Math.random() - .5) * 24, Math.ra
 const snowGeo = new THREE.BufferGeometry(); snowGeo.setAttribute("position", new THREE.BufferAttribute(snowPos, 3));
 const snow = new THREE.Points(snowGeo, new THREE.PointsMaterial({ color: 0xffffff, size: .12, transparent: true, opacity: .9, depthWrite: false })); snow.visible = false; scene.add(snow);
 scene.fog = new THREE.Fog(0xc4a3d4, 40, 120);
+function glowTex(inner, outer) { const cv = document.createElement("canvas"); cv.width = cv.height = 128; const x = cv.getContext("2d");
+  const g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, inner); g.addColorStop(.22, inner); g.addColorStop(.3, outer); g.addColorStop(1, "rgba(255,255,255,0)");
+  x.fillStyle = g; x.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; }
+const sunSp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex("#fff6d8", "rgba(255,214,120,.45)"), fog: false, depthWrite: false, transparent: true }));
+const moonSp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex("#f4f2ff", "rgba(190,200,255,.25)"), fog: false, depthWrite: false, transparent: true }));
+sunSp.renderOrder = moonSp.renderOrder = -1; // Sonne & Mond zeichnet die App im Hintergrund (scheint durch die Welt)
+function placeOrb(sp, f, size) { const a = Math.PI * (1 - f); sp.position.set(Math.cos(a) * 70, -6 + Math.sin(a) * 38, -60); sp.scale.setScalar(size); }
 let flash = 0;
+const SFX_N = 90, sPos = new Float32Array(SFX_N * 3), sCol = new Float32Array(SFX_N * 3), sSeed = [];
+for (let i = 0; i < SFX_N; i++) { sPos.set([(Math.random() - .5) * 16, Math.random() * 8 - 1, (Math.random() - .5) * 16], i * 3); sSeed.push(Math.random() * 10);
+  const c = new THREE.Color({ autumn: [0xe8903a, 0xd9603a, 0xf2c14b], spring: [0xffb3cf, 0xffd6e6, 0xffffff], summer: [0xfff27a, 0xffe27a, 0xd8ff7a], winter: [0xffffff, 0xeaf2ff, 0xffffff] }[SEASON][i % 3]); sCol.set([c.r, c.g, c.b], i * 3); }
+const sGeo = new THREE.BufferGeometry(); sGeo.setAttribute("position", new THREE.BufferAttribute(sPos, 3)); sGeo.setAttribute("color", new THREE.BufferAttribute(sCol, 3));
+const seasonFx = new THREE.Points(sGeo, new THREE.PointsMaterial({ size: SEASON === "summer" ? .09 : .11, vertexColors: true, transparent: true, opacity: .9, depthWrite: false }));
+root.add(seasonFx);
+function animateSeason(dt, t) {
+  const kind = env.weather ? env.weather.kind : "clear", firefly = SEASON === "summer";
+  seasonFx.visible = !isMini && (kind === "clear" || kind === "cloudy") && (!firefly || env.dark > .4) && SEASON !== "winter";
+  if (!seasonFx.visible) return; const p = sGeo.attributes.position.array;
+  for (let i = 0; i < SFX_N; i++) { const o = i * 3, sd = sSeed[i];
+    if (firefly) { p[o] += Math.sin(t * .7 + sd) * dt * .3; p[o + 1] = .3 + (sd % 2) + Math.sin(t * 1.3 + sd) * .25; p[o + 2] += Math.cos(t * .6 + sd) * dt * .3; }
+    else { p[o + 1] -= dt * (SEASON === "autumn" ? .55 : .35); p[o] += Math.sin(t * 1.4 + sd) * dt * .5 + dt * .15; p[o + 2] += Math.cos(t + sd) * dt * .25;
+      if (p[o + 1] < -1) { p[o + 1] = 7; p[o] = (Math.random() - .5) * 16; p[o + 2] = (Math.random() - .5) * 16; } } }
+  if (firefly) seasonFx.material.opacity = .55 + Math.sin(t * 3) * .35;
+  sGeo.attributes.position.needsUpdate = true;
+}
 function applyEnv() {
   const P = timePal(new Date()), kind = env.weather ? env.weather.kind : "clear";
   const grey = { clear: 0, cloudy: .35, fog: .45, rain: .5, snow: .3, storm: .65 }[kind];
@@ -561,6 +642,12 @@ function applyEnv() {
   const a = env.phase === "night" ? .6 : Math.max(.05, Math.min(.95, env.sunT ?? .5)) * Math.PI;
   sun.position.set(Math.cos(a) * 12, 4 + Math.sin(a) * 9, 5);
   stars.material.opacity = Math.max(0, P.dark - .4) * (1 - grey) * 1.6;
+  { const f = env.sunT ?? .5, low = Math.min(1, Math.abs(f - .5) * 2), warm = Math.max(0, (low - .7) / .3);
+    sunSp.visible = f > -.06 && f < 1.06 && env.phase !== "night"; placeOrb(sunSp, f, 9 + warm * 7);
+    sunSp.material.color.copy(lerpC("#ffffff", "#ff9a5a", warm)); sunSp.material.opacity = 1 - grey * .75;
+    const now = new Date(), h = now.getHours() + now.getMinutes() / 60, [sr, ss] = env.sunrise != null ? [env.sunrise, env.sunset] : approxSun(now);
+    const nl = 24 - (ss - sr), mf = ((h - ss + 24) % 24) / nl; env.moonT = mf;
+    moonSp.visible = mf > 0 && mf < 1 && P.dark > .4; placeOrb(moonSp, mf, 6); moonSp.material.opacity = (1 - grey * .8) * Math.min(1, (P.dark - .4) * 2.5); }
   cloudMat.color.copy(lerpC(P.dark > .6 ? "#5a5f8a" : "#ffffff", "#8e94a8", grey * 1.2));
   clouds.forEach(c => c.visible = !c.userData.extra || grey > .2);
   scene.fog.color.set(env.sky[2]);
@@ -704,7 +791,7 @@ function loop() {
   scene.traverse(o => { if (o.userData.spin) o.rotation.z += dt * .4; if (o.userData.float) o.position.y = .08 + Math.sin(t * 1.3 + o.parent.id) * .08; });
   if (resident.userData.body) resident.userData.body.position.y = .22 + Math.abs(Math.sin(t * 2)) * .02;
   guestG.visible = !isMini; if (!isMini) moveGuests(dt, t);
-  animateLife(dt, t); animateFx(dt, t); animatePet(dt, t); animateRoom(t);
+  animateLife(dt, t); animateSeason(dt, t); animateRide(dt, t); animateFx(dt, t); animatePet(dt, t); animateRoom(t);
   fallTex.offset.y -= dt * .9;
   if (rain.visible) { const p = rainGeo.attributes.position.array; for (let i = 0; i < RAIN_N; i++) { const o = i * 6; p[o + 1] -= dt * 14; p[o + 4] -= dt * 14; if (p[o + 4] < -6) { p[o + 1] += 16; p[o + 4] += 16; } } rainGeo.attributes.position.needsUpdate = true; }
   if (snow.visible) { const p = snowGeo.attributes.position.array; for (let i = 0; i < SNOW_N; i++) { p[i * 3 + 1] -= dt * .9; p[i * 3] += Math.sin(t + i) * dt * .2; if (p[i * 3 + 1] < -6) p[i * 3 + 1] += 16; } snowGeo.attributes.position.needsUpdate = true; }
@@ -714,14 +801,14 @@ function loop() {
     const d = walkTarget.clone().sub(walker.position); d.y = 0; const dist = d.length();
     if (dist < .03) { walking = false; if (pendingBridge) { crossing = { pts: pendingBridge.pts, to: pendingBridge.to, s: 0 }; pendingBridge = null; } }
     else {
-      const step = Math.min(dist, dt * 1.6); d.normalize();
+      const step = Math.min(dist, dt * 1.6 * (rideG.userData.R ? rideG.userData.R.speed : 1)); d.normalize();
       walker.position.addScaledVector(d, step);
       walker.rotation.y = Math.atan2(d.x, d.z);
-      walker.userData.body.position.y = .22 + Math.abs(Math.sin(t * 12)) * .05;
+      if (!rideG.userData.R) walker.userData.body.position.y = .22 + Math.abs(Math.sin(t * 12)) * .05;
     }
   }
   if (crossing) {
-    const P = crossing.pts; crossing.s += dt * 1.5;
+    const P = crossing.pts; crossing.s += dt * 1.5 * (rideG.userData.R ? Math.min(2, rideG.userData.R.speed) : 1);
     let rem = crossing.s, i = 0;
     while (i < P.length - 1 && rem > P[i].distanceTo(P[i + 1])) { rem -= P[i].distanceTo(P[i + 1]); i++; }
     if (i >= P.length - 1) { const end = P[P.length - 1].clone(), to = crossing.to; crossing = null; arrive(to, end); }
@@ -729,7 +816,7 @@ function loop() {
       const a = P[i], b = P[i + 1], p = a.clone().lerp(b, rem / a.distanceTo(b));
       walker.position.set(p.x, p.y - root.position.y, p.z);
       walker.rotation.y = Math.atan2(b.x - a.x, b.z - a.z);
-      walker.userData.body.position.y = .22 + Math.abs(Math.sin(t * 12)) * .05;
+      if (!rideG.userData.R) walker.userData.body.position.y = .22 + Math.abs(Math.sin(t * 12)) * .05;
     }
   }
   if (walkMode) { // Kamera folgt der Figur sanft
@@ -765,6 +852,7 @@ function avatarThumb(av) {
   const l = new THREE.DirectionalLight(0xfff4e0, 2); l.position.set(3, 5, 4); s.add(l);
   const base = new THREE.Mesh(new THREE.CylinderGeometry(.3, .26, .06, 12), M(C.grass)); base.position.y = -.03; s.add(base);
   const a = makeAvatar(av); a.rotation.y = .35; s.add(a);
+  const R = RIDES[av.ride]; if (R) { const v = R.make(); v.rotation.y = .35; s.add(v); a.position.y = R.lift; base.scale.setScalar(1.5); }
   const cam = new THREE.PerspectiveCamera(30, 1, .1, 50); cam.position.set(.55, .75, 1.65); cam.lookAt(0, .42, 0);
   tR.render(s, cam);
   return tR.domElement.toDataURL();
