@@ -134,6 +134,7 @@
     <p class="muted" id="cityHint" style="text-align:center">Ziehen zum Drehen · Zwei Finger / Mausrad zum Zoomen</p>
     <div class="card" id="shopCard">
       <div class="chips"><span class="chip on" data-mode="build">Bauen</span><span class="chip" data-mode="move">Verschieben</span><span class="chip" data-mode="sell">Abreißen</span></div>
+      <div class="chips" id="catBar"></div>
       <div class="shop" id="shop"></div>
     </div>
   </section>
@@ -205,16 +206,36 @@ const TECH=[
 
 // ---------- Gebäude ----------
 const SHOP=[
- {id:"tree",e:"",n:"Baum",p:10,u:0},{id:"flower",e:"",n:"Blumen",p:8,u:0},
- {id:"road",e:"",n:"Weg",p:3,u:0,ground:"road"},{id:"water",e:"",n:"Teich",p:12,u:0,ground:"water"},
- {id:"house",e:"",n:"Häuschen",p:40,u:0},{id:"bench",e:"",n:"Bank",p:15,u:30},
- {id:"cafe",e:"",n:"Café",p:80,u:60},{id:"bakery",e:"",n:"Bäckerei",p:90,u:90},
- {id:"flowershop",e:"",n:"Blumenladen",p:100,u:120},{id:"icecream",e:"",n:"Eisdiele",p:120,u:180},
- {id:"books",e:"",n:"Buchladen",p:150,u:240},{id:"fountain",e:"",n:"Brunnen",p:180,u:300},
- {id:"cinema",e:"",n:"Kino",p:250,u:480},{id:"school",e:"",n:"Schule",p:300,u:600},
- {id:"castle",e:"",n:"Schloss",p:600,u:1200},{id:"ferris",e:"",n:"Riesenrad",p:800,u:1800},
- {id:"rocket",e:"",n:"Raumstation",p:1500,u:3000},
+ // Pflanzen
+ {id:"tree",n:"Baum",p:10,u:0,c:"plant"},{id:"flower",n:"Blumen",p:8,u:0,c:"plant"},{id:"bush",n:"Busch",p:8,u:0,c:"plant"},
+ {id:"pine",n:"Tanne",p:12,u:0,c:"plant"},{id:"tulips",n:"Tulpenbeet",p:15,u:20,c:"plant"},{id:"mushroom",n:"Pilz",p:10,u:20,c:"plant"},
+ {id:"sunflower",n:"Sonnenblumen",p:15,u:40,c:"plant"},{id:"hedge",n:"Hecke",p:12,u:40,c:"plant"},{id:"apple",n:"Apfelbaum",p:25,u:60,c:"plant"},
+ {id:"berrybush",n:"Beerenstrauch",p:18,u:60,c:"plant"},{id:"pumpkins",n:"Kürbisse",p:20,u:90,c:"plant"},{id:"cactus",n:"Kaktus",p:20,u:90,c:"plant"},
+ {id:"cherry",n:"Kirschbaum",p:40,u:150,c:"plant"},{id:"palm",n:"Palme",p:40,u:200,c:"plant"},{id:"lilypond",n:"Seerosenteich",p:35,u:200,c:"plant"},
+ {id:"willow",n:"Trauerweide",p:50,u:300,c:"plant"},{id:"snowpine",n:"Schneetanne",p:30,u:400,c:"plant"},
+ // Häuser
+ {id:"house",n:"Häuschen",p:40,u:0,c:"house"},{id:"tent",n:"Zelt",p:30,u:0,c:"house"},{id:"cottage",n:"Holzhütte",p:50,u:30,c:"house"},
+ {id:"barn",n:"Scheune",p:80,u:90,c:"house"},{id:"igloo",n:"Iglu",p:70,u:120,c:"house"},{id:"villa",n:"Villa",p:150,u:240,c:"house"},
+ {id:"treehouse",n:"Baumhaus",p:160,u:300,c:"house"},{id:"windmill",n:"Windmühle",p:200,u:360,c:"house"},{id:"apartment",n:"Wohnturm",p:220,u:420,c:"house"},
+ {id:"lighthouse",n:"Leuchtturm",p:280,u:540,c:"house"},
+ // Läden
+ {id:"cafe",n:"Café",p:80,u:60,c:"shop"},{id:"bakery",n:"Bäckerei",p:90,u:90,c:"shop"},{id:"market",n:"Marktstand",p:70,u:90,c:"shop"},
+ {id:"flowershop",n:"Blumenladen",p:100,u:120,c:"shop"},{id:"icecream",n:"Eisdiele",p:120,u:180,c:"shop"},{id:"pizza",n:"Pizzeria",p:130,u:200,c:"shop"},
+ {id:"books",n:"Buchladen",p:150,u:240,c:"shop"},{id:"teahouse",n:"Teehaus",p:160,u:300,c:"shop"},{id:"toys",n:"Spielzeugladen",p:180,u:360,c:"shop"},
+ {id:"greenhouse",n:"Gewächshaus",p:200,u:420,c:"shop"},{id:"cinema",n:"Kino",p:250,u:480,c:"shop"},{id:"school",n:"Schule",p:300,u:600,c:"shop"},
+ // Deko
+ {id:"road",n:"Weg",p:3,u:0,c:"deco",ground:"road"},{id:"water",n:"Teich",p:12,u:0,c:"deco",ground:"water"},{id:"fence",n:"Zaun",p:6,u:0,c:"deco"},
+ {id:"bench",n:"Bank",p:15,u:30,c:"deco"},{id:"lantern",n:"Laterne",p:15,u:30,c:"deco"},{id:"mailbox",n:"Briefkasten",p:10,u:30,c:"deco"},
+ {id:"picnic",n:"Picknick",p:20,u:60,c:"deco"},{id:"campfire",n:"Lagerfeuer",p:25,u:90,c:"deco"},{id:"umbrella",n:"Sonnenschirm",p:25,u:120,c:"deco"},
+ {id:"swing",n:"Schaukel",p:35,u:150,c:"deco"},{id:"well",n:"Ziehbrunnen",p:60,u:200,c:"deco"},{id:"snowman",n:"Schneemann",p:30,u:240,c:"deco"},
+ {id:"statue",n:"Statue",p:120,u:400,c:"deco"},{id:"fountain",n:"Springbrunnen",p:180,u:300,c:"deco"},
+ // Besonderes
+ {id:"rainbow",n:"Regenbogen",p:250,u:600,c:"special"},{id:"hotair",n:"Heißluftballon",p:400,u:900,c:"special"},
+ {id:"castle",n:"Schloss",p:600,u:1200,c:"special"},{id:"ferris",n:"Riesenrad",p:800,u:1800,c:"special"},
+ {id:"dragon",n:"Babydrache",p:1000,u:2400,c:"special"},{id:"rocket",n:"Raumstation",p:1500,u:3000,c:"special"},
 ];
+const CATS=[["plant","Pflanzen"],["house","Häuser"],["shop","Läden"],["deco","Deko"],["special","Besonderes"]];
+let shopCat="plant";
 const shopById=Object.fromEntries(SHOP.map(s=>[s.id,s]));
 
 // ---------- Speicherung ----------
@@ -321,7 +342,7 @@ function beep(){try{const a=new AudioContext(),o=a.createOscillator();o.connect(
 
 // ---------- Stadt ----------
 let sel=null, mode="build", moveFrom=null;
-$$("#shopCard .chips .chip").forEach(c=>c.onclick=()=>{mode=c.dataset.mode;moveFrom=null;sel=null;$$("#shopCard .chips .chip").forEach(x=>x.classList.toggle("on",x===c));render()});
+$$("#shopCard [data-mode]").forEach(c=>c.onclick=()=>{mode=c.dataset.mode;moveFrom=null;sel=null;$$("#shopCard [data-mode]").forEach(x=>x.classList.toggle("on",x===c));render()});
 function tileClick(i){
   if(viewing)return;
   const c=getCity(me,curIsland);if(!c)return;
@@ -356,10 +377,12 @@ function drawIslandBar(u){
 }
 function drawGrid(u){drawIslandBar(u);if(window.World)World.show(u,{mount:"#worldBox",editable:!viewing,moveFrom,island:curIsland,highlight:mode!=="build"||sel})}
 function drawShop(){
-  $("#shop").innerHTML=SHOP.map(s=>{const lock=me.totalMin<s.u;
+  $("#catBar").innerHTML=CATS.map(([k,n])=>`<span class="chip ${k===shopCat?"on":""}" data-cat="${k}">${n}</span>`).join("");
+  $$("#catBar .chip").forEach(c=>c.onclick=()=>{shopCat=c.dataset.cat;drawShop();$("#shop").scrollLeft=0});
+  $("#shop").innerHTML=SHOP.filter(s=>s.c===shopCat).map(s=>{const lock=me.totalMin<s.u;
     return `<div class="item ${sel===s.id?"on":""} ${lock?"locked":""}" data-s="${s.id}"><div class="e">${window.World?`<img alt="" src="${World.thumb(s.id)}">`:""}</div>${s.n}<small>${lock?"ab "+s.u+" Min":s.p+" Münzen"}</small></div>`}).join("");
   $$("#shop .item").forEach(it=>it.onclick=()=>{if(it.classList.contains("locked"))return toast("Wird freigeschaltet, wenn du mehr lernst!");
-    sel=sel===it.dataset.s?null:it.dataset.s;if(mode!=="build"){mode="build";$$("#shopCard .chips .chip").forEach(x=>x.classList.toggle("on",x.dataset.mode==="build"))}render()});
+    sel=sel===it.dataset.s?null:it.dataset.s;if(mode!=="build"){mode="build";$$("#shopCard [data-mode]").forEach(x=>x.classList.toggle("on",x.dataset.mode==="build"))}render()});
 }
 function visit(id){curIsland=0;viewing=id;show("stadt");viewing=id;render()}
 $("#btnBack").onclick=()=>{curIsland=0;viewing=null;render()};
