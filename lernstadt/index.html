@@ -891,7 +891,7 @@ const ACTIVE_MS=25000;
 function listenVisits(){
   if(!db)return; if(unsubV)unsubV();
   unsubV=db.collection("lernstadt_visits").where("group","==",me.group).onSnapshot(s=>{
-    visits={};gifts={};s.forEach(d=>{const x=d.data();if(x.kind)gifts[d.id]=x;else visits[d.id]=x});claimGifts();checkNotes();chatNotify();if(view==="seminar")drawSeminar();if(view==="stadt")drawPins();
+    visits={};gifts={};s.forEach(d=>{const x=d.data();if(x.kind)gifts[d.id]=x;else visits[d.id]=x});claimGifts();checkNotes();chatNotify();classNotify();if(view==="seminar")drawSeminar();if(view==="stadt")drawPins();
     Object.values(visits).forEach(v=>{ // Begrüßung, wenn jemand neu reinkommt
       if(v.host===myId()&&v.here&&Date.now()-v.at<ACTIVE_MS&&greeted[v.visitor]!==v.since){greeted[v.visitor]=v.since;
         if(Date.now()-v.since<ACTIVE_MS){toast(`${v.visitorName} besucht gerade deine Welt!`);notify("Besuch!",`${v.visitorName} besucht gerade deine Welt.`)}}
@@ -1319,9 +1319,10 @@ const SEM_ROOMS={
   plane:{n:"Flugzeug",wall:"plane",floor:"aisle",...mkRoom([7,10,13,16,19,22,25,28,31,34].map(i=>[i,"f_planerow2"]))},
   xmas:{n:"Weihnachtsstube",wall:"cabin",floor:"wood",...mkRoom([[12,"f_fireplace",1],[5,"xmastree"],[4,"gifts"],[0,"f_plant"],[21,"f_rug"],[20,"f_coffeetable"],[26,"f_sofa",2],[28,"f_sofa",2],[19,"f_armchair",2],[23,"f_armchair",3],[32,"f_beanbag"],[34,"f_beanbag"],[30,"f_floorlamp"],[35,"f_piano",3],[11,"gifts"]])},
   library:{n:"Bibliothek",wall:"libr",floor:"dark",...mkRoom([[0,"f_bookshelf"],[5,"f_bookshelf"],[12,"f_bookshelf",1],[24,"f_bookshelf",1],[30,"f_bookshelf",1],[15,"f_readtable"],[27,"f_readtable"],[20,"f_chair",2],[21,"f_chair",2],[22,"f_chair",2],[8,"f_chair"],[9,"f_chair"],[10,"f_chair"],[32,"f_chair",2],[33,"f_chair",2],[34,"f_chair",2],[35,"f_plant"],[18,"f_floorlamp"]])},
+  magic:{n:"Zaubersaal",wall:"castle",floor:"flag",...mkRoom([[2,"f_lectern"],[0,"f_owlperch"],[5,"f_cauldron"],[7,"f_longtable"],[10,"f_longtable"],[13,"f_bench"],[16,"f_bench"],[19,"f_longtable"],[22,"f_longtable"],[25,"f_bench"],[28,"f_bench"],[31,"f_bench"],[34,"f_bench"],[35,"f_orrery"],[30,"f_cauldron"]])},
   cafe:{n:"Café",wall:"cafe",floor:"cafefl",...mkRoom([[18,"f_counterbar",1],[0,"f_plant"],[5,"f_plant"],[14,"f_cafetable"],[16,"f_cafetable"],[26,"f_cafetable"],[28,"f_cafetable"],[20,"f_cafechair",2],[22,"f_cafechair",2],[32,"f_cafechair",2],[34,"f_cafechair",2],[8,"f_cafechair"],[10,"f_cafechair"],[15,"f_cafechair",3],[29,"f_cafechair",3],[25,"f_cafechair",1],[30,"f_floorlamp"]])},
 };
-const SEAT_OFF={f_schooldesk:[[0,.42,1]],f_planeseat:[[0,0,1]],f_planerow2:[[-.24,0,1],[.24,0,1]],f_chair:[[0,0,0]],f_cafechair:[[0,0,0]],f_armchair:[[0,0,0]],f_sofa:[[-.2,0,0],[.2,0,0]],f_beanbag:[[0,0,0]]};
+const SEAT_OFF={f_schooldesk:[[0,.42,1]],f_planeseat:[[0,0,1]],f_planerow2:[[-.24,0,1],[.24,0,1]],f_bench:[[-.27,0,1],[.27,0,1]],f_chair:[[0,0,0]],f_cafechair:[[0,0,0]],f_armchair:[[0,0,0]],f_sofa:[[-.2,0,0],[.2,0,0]],f_beanbag:[[0,0,0]]};
 function seatsOf(R){const out=[];R.items.forEach((id,i)=>(SEAT_OFF[id]||[]).forEach(([lx,lz,back])=>{const a=(R.rot[i]||0)*Math.PI/2;
   out.push({i,dx:lx*Math.cos(a)+lz*Math.sin(a),dz:-lx*Math.sin(a)+lz*Math.cos(a),ry:a+(back?Math.PI:0),y:id==="f_schooldesk"?0:.12})}));
   return out.sort((p,q)=>Math.floor(p.i/6)-Math.floor(q.i/6)||p.i-q.i)}
@@ -1461,6 +1462,12 @@ function drawChat(){const el=$("#chatBox");if(!el)return;const c=cls(),M=chatMsg
 let lastChatSeen=0;
 function chatNotify(){const mc=myClass(),all=chatMsgs(mc&&mc.cid),M=all.filter(m=>m.from!==myId()&&m.at>lastChatSeen);if(lastChatSeen&&M.length&&(view!=="seminar"||document.hidden))M.forEach(m=>notify("Seminarraum",`${m.name}: ${m.text}`));
   if(lastChatSeen&&M.length&&view!=="seminar")toast(`${M[M.length-1].name} im Seminar-Chat: ${M[M.length-1].text}`);lastChatSeen=Math.max(lastChatSeen||Date.now(),...all.map(m=>m.at));sweepChats()}
+// Benachrichtigung, wenn jemand ein Seminar eröffnet
+function classNotify(){if(!me)return;const seen=JSON.parse(localStorage.getItem("ls_clsSeen_"+myId())||"{}");let ch=false;
+  classes().forEach(c=>{const k=c.cid+":"+c.start;if(seen[k])return;seen[k]=Date.now();ch=true;if(c.by===myId()||Date.now()-c.start>10*60e3)return;
+    const room=(SEM_ROOMS[c.room]||SEM_ROOMS.class).n,txt=`${c.byName} hat ein Seminar im Raum „${room}“ eröffnet${c.topic?": "+c.topic:""} – setz dich dazu!`;
+    notify("Neues Seminar",txt);toast(txt);sfx("coin")});
+  if(ch){for(const k in seen)if(Date.now()-seen[k]>2*864e5)delete seen[k];localStorage.setItem("ls_clsSeen_"+myId(),JSON.stringify(seen))}}
 // Chats beendeter Seminare löschen
 let lastSweep=0;
 function sweepChats(force){if(!db||!me||(!force&&Date.now()-lastSweep<20e3))return;lastSweep=Date.now();const live=new Set(classes().map(c=>c.cid));

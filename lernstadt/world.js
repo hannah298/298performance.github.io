@@ -939,8 +939,8 @@ function petThumb(p) {
 
 // ---------- Innenräume (Zuhause, Praxis, Garten) ----------
 const RS = 6, RH = RS / 2;
-const WALLS = { cabin: 0xb98a5c, plane: 0xf1f3f8, libr: 0x8f6f8f, cafe: 0xe9d2b0, cream: 0xf6ead8, rose: 0xf3c9cf, mint: 0xcdebd9, sky: 0xcfe3f5, lavender: 0xddd0f0, sand: 0xe9d6b8, white: 0xfafafa, sage: 0xb9cfb0, night: 0x56628f, peach: 0xf9cfb0 };
-const FLOORS = { aisle: [0x7f8fb4, 0x7686aa], dark: [0x8a5f40, 0x7d5538], cafefl: [0x3b3f50, 0xf2eee6], wood: [0xc99a6a, 0xb98a5c], light: [0xe6cba0, 0xd9bc8e], tiles: [0xf2f2f2, 0xd8dde6], carpet: [0xd9c8e8, 0xd9c8e8], stone: [0xc4beb5, 0xb5afa6], terra: [0xd9886a, 0xc97a5c], grass: [C.grass, C.grass] };
+const WALLS = { castle: 0x7d768c, cabin: 0xb98a5c, plane: 0xf1f3f8, libr: 0x8f6f8f, cafe: 0xe9d2b0, cream: 0xf6ead8, rose: 0xf3c9cf, mint: 0xcdebd9, sky: 0xcfe3f5, lavender: 0xddd0f0, sand: 0xe9d6b8, white: 0xfafafa, sage: 0xb9cfb0, night: 0x56628f, peach: 0xf9cfb0 };
+const FLOORS = { flag: [0x8f8578, 0x82786c], aisle: [0x7f8fb4, 0x7686aa], dark: [0x8a5f40, 0x7d5538], cafefl: [0x3b3f50, 0xf2eee6], wood: [0xc99a6a, 0xb98a5c], light: [0xe6cba0, 0xd9bc8e], tiles: [0xf2f2f2, 0xd8dde6], carpet: [0xd9c8e8, 0xd9c8e8], stone: [0xc4beb5, 0xb5afa6], terra: [0xd9886a, 0xc97a5c], grass: [C.grass, C.grass] };
 const fabric = (c) => { const m = new THREE.MeshStandardMaterial({ color: c, roughness: 1, flatShading: true }); return m; };
 const rbox = (w, h, d, c, x = 0, y = h / 2, z = 0) => at(box(w, h, d, c, 0), x, y, z);
 const softBox = (w, h, d, c, x, y, z) => { const m = new THREE.Mesh(new THREE.CapsuleGeometry(Math.min(h, d) / 2, Math.max(.001, w - Math.min(h, d)), 4, 8), fabric(c)); m.rotation.z = Math.PI / 2; m.scale.set(1, 1, d / Math.min(h, d)); m.position.set(x, y, z); return m; };
@@ -999,6 +999,22 @@ const FURN = {
   f_trampoline: () => { const t = new THREE.Mesh(new THREE.TorusGeometry(.4, .04, 6, 20), M(C.blue)); t.rotation.x = Math.PI / 2; t.position.y = .3; const m = new THREE.Mesh(new THREE.CylinderGeometry(.38, .38, .01, 20), M(0x2b2b38)); m.position.y = .3; return grp(t, m, ...[0, 1, 2, 3].map(k => at(cyl(.02, .02, .3, 0x9aa7b5, 4, .15), Math.cos(k * 1.57) * .38, 0, Math.sin(k * 1.57) * .38))); },
   f_schooldesk: () => grp(rbox(.62, .04, .38, 0xe6cba0, 0, .45, 0), ...legs4(.58, .34, .43, 0x7a8aa0), rbox(.4, .02, .26, 0xffffff, -.05, .48, .02), at(cyl(.01, .01, .16, C.coral, 4, 0), .18, .48, .05),
     at(grp(rbox(.36, .04, .32, 0x8fa8e0, 0, .27), rbox(.36, .3, .04, 0x8fa8e0, 0, .45, .16), ...legs4(.32, .28, .25, 0x7a8aa0)), 0, 0, .42)),
+  f_longtable: () => { const g = grp(rbox(1.5, .06, .55, 0x5e3f2a, 0, .52, -.32), ...legs4(1.4, .45, .5, 0x4a3020).map(l => { l.position.z -= .32; return l; }));
+    [-.5, 0, .5].forEach((x, k) => { g.add(at(cyl(.07, .05, .04, 0xd9c27a, 8, 0), x, .57, -.32)); if (k !== 1) g.add(rbox(.18, .04, .13, [0x8a3a5a, 0x2f6a8a][k / 2], x + .1, .57, -.25)); });
+    g.add(at(cyl(.02, .025, .2, 0xd9c27a, 6, 0), 0, .69, -.32)); const fl = new THREE.Mesh(new THREE.IcosahedronGeometry(.035, 0), new THREE.MeshStandardMaterial({ color: 0xffd27a, emissive: 0xffb84a, emissiveIntensity: 1 })); fl.position.set(0, .82, -.32); fl.userData.glow = 1; fl.userData.flame = 1; g.add(fl); return g; },
+  f_bench: () => grp(rbox(1.1, .06, .32, 0x6a4a30, 0, .3), ...legs4(1.0, .26, .3, 0x4a3020)),
+  f_cauldron: () => { const g = new THREE.Group(); const pot = new THREE.Mesh(new THREE.SphereGeometry(.28, 14, 10, 0, Math.PI * 2, Math.PI * .25, Math.PI * .75), M(0x2b2b33)); pot.position.y = .3; g.add(pot);
+    [0, 2.1, 4.2].forEach(a => g.add(at(cyl(.03, .03, .14, 0x2b2b33, 5, 0), Math.cos(a) * .18, .05, Math.sin(a) * .18)));
+    const brew = new THREE.Mesh(new THREE.CylinderGeometry(.21, .21, .02, 14), new THREE.MeshStandardMaterial({ color: 0x6fe08a, emissive: 0x3fd06a, emissiveIntensity: .9 })); brew.position.y = .5; brew.userData.glow = 1; g.add(brew);
+    [[.05, .58, 0], [-.07, .64, .04], [0, .72, -.05]].forEach(([x, y, z], k) => { const b = new THREE.Mesh(new THREE.IcosahedronGeometry(.035 - k * .006, 1), new THREE.MeshStandardMaterial({ color: 0xb8ffc8, emissive: 0x6fe08a, emissiveIntensity: .7, transparent: true, opacity: .8 })); b.position.set(x, y, z); b.userData.bubble = k; g.add(b); });
+    return g; },
+  f_owlperch: () => { const g = grp(at(cyl(.03, .03, 1.1, 0x5e3f2a, 6, 0), 0, .55, 0), rbox(.4, .04, .04, 0x5e3f2a, 0, 1.1), at(cyl(.15, .18, .04, 0x5e3f2a, 8, 0), 0, .02, 0));
+    const body = ball(.12, 0x9b7a5a, 0, 1.25, 0, 1); body.scale.y = 1.3; g.add(body, ball(.09, 0xb89a7a, 0, 1.4, .02, 1), ball(.03, 0xffe27a, -.04, 1.42, .09), ball(.03, 0xffe27a, .04, 1.42, .09), ball(.014, 0x222222, -.04, 1.42, .115), ball(.014, 0x222222, .04, 1.42, .115), at(roof(.02, .05, 0xf09a3a, 0, 4), 0, 1.38, .11));
+    g.children[g.children.length - 1].rotation.x = Math.PI; [-1, 1].forEach(x => g.add(at(roof(.025, .07, 0x9b7a5a, 0, 3), x * .05, 1.5, 0))); return g; },
+  f_lectern: () => { const g = grp(at(cyl(.06, .12, .9, 0x5e3f2a, 6, 0), 0, .45, 0), at(cyl(.18, .2, .05, 0x5e3f2a, 8, 0), 0, .02, 0)); const top = rbox(.5, .04, .36, 0x5e3f2a, 0, .95); top.rotation.x = .35; g.add(top);
+    const book = rbox(.42, .03, .3, 0xf4ecd8, 0, .99, 0); book.rotation.x = .35; g.add(book); const sp = new THREE.Mesh(new THREE.OctahedronGeometry(.04), new THREE.MeshStandardMaterial({ color: 0xbfe3ff, emissive: 0x9fd0ff, emissiveIntensity: 1 })); sp.position.set(0, 1.18, .02); sp.userData.glow = 1; sp.userData.spark = 1; g.add(sp); return g; },
+  f_orrery: () => { const g = grp(at(cyl(.05, .1, .5, 0xd9c27a, 6, 0), 0, .25, 0), ball(.1, 0xffd27a, 0, .62, 0, 1)); const ring = new THREE.Group(); ring.position.y = .62; ring.userData.spin = 1;
+    [[.25, 0x6fa8e0], [.38, 0xe08a6f], [.5, 0xb59be0]].forEach(([r, c], k) => { const t = new THREE.Mesh(new THREE.TorusGeometry(r, .008, 4, 32), M(0xd9c27a)); t.rotation.x = Math.PI / 2 + k * .3; ring.add(t, ball(.04, c, Math.cos(k * 2) * r, 0, Math.sin(k * 2) * r, 1)); }); g.add(ring); return g; },
   f_planerow2: () => { const g = new THREE.Group(); [-.24, .24].forEach(x => { const s = FURN.f_planeseat(); s.position.x = x; s.scale.set(1.05, 1, 1); g.add(s); }); return g; },
   f_planeseat: () => grp(rbox(.42, .1, .4, 0x4a6ab0, 0, .32), rbox(.42, .55, .1, 0x4a6ab0, 0, .6, .2), rbox(.3, .14, .08, 0xffffff, 0, .82, .21), rbox(.05, .12, .36, 0x3a5490, -.2, .44), rbox(.05, .12, .36, 0x3a5490, .2, .44), rbox(.36, .2, .3, 0x5a6070, 0, .13), rbox(.3, .02, .2, 0xc8cdd8, 0, .62, .27)),
   f_cafetable: () => grp(at(cyl(.26, .26, .03, 0xffffff, 16, 0), 0, .48, 0), at(cyl(.025, .1, .48, 0x2b2b38, 8, .24), 0, 0, 0), at(cyl(.04, .035, .07, C.coral, 8, 0), .08, .52, 0), at(cyl(.035, .03, .06, 0xffffff, 8, 0), -.1, .52, .05), ball(.05, C.pink, 0, .56, -.1)),
@@ -1087,9 +1103,9 @@ function buildRoom(r, o) {
     // Fenster mit Himmel
     const win = (x, z, ry) => { const g = grp(box(1, .9, .06, 0xffffff, 0), at(new THREE.Mesh(new THREE.BoxGeometry(.86, .76, .07), M(C.win)), 0, 0, 0), at(box(.04, .76, .08, 0xffffff, 0), 0, -.38, 0), at(box(.86, .04, .08, 0xffffff, 0), 0, 0, 0)); g.children[1].material.userData = {}; g.position.set(x, 1.2, z); g.rotation.y = ry; return g; };
     if (o.board) { const th = o.theme || "class", cv = document.createElement("canvas"); cv.width = 768; cv.height = 320; const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-      const plane = th === "plane", bw = plane ? 2.4 : 3.4, bh = plane ? 1 : 1.42, by = plane ? 1.45 : 1.2;
+      const plane = th === "plane", bw = plane ? 2.4 : th === "magic" ? 2.8 : 3.4, bh = plane ? 1 : 1.42, by = plane ? 1.45 : 1.2;
       const b = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, .05), new THREE.MeshStandardMaterial({ map: tex, roughness: .9, emissive: plane ? 0xffffff : 0, emissiveMap: plane ? tex : null, emissiveIntensity: plane ? .6 : 0 })); b.position.set(0, by, -RH + .03);
-      const fr = new THREE.Mesh(new THREE.BoxGeometry(bw + .15, bh + .15, .04), M(plane ? 0x3a3f55 : th === "cafe" ? 0x2b2b38 : 0x8a6a4a)); fr.position.set(0, by, -RH + .01); roomG.add(fr, b);
+      const fr = new THREE.Mesh(new THREE.BoxGeometry(bw + .15, bh + .15, .04), M(plane ? 0x3a3f55 : th === "cafe" ? 0x2b2b38 : th === "magic" ? 0xc9a84a : 0x8a6a4a)); fr.position.set(0, by, -RH + .01); roomG.add(fr, b);
       if (!plane) roomG.add(at(box(bw, .05, .12, 0x8a6a4a, 0), 0, by - .72, -RH + .07), at(box(.12, .03, .03, 0xffffff, 0), -.8, by - .68, -RH + .08), at(box(.1, .03, .03, 0xf6a6c1, 0), -.6, by - .68, -RH + .08));
       roomG.userData.board = { cv, tex, th }; drawBoard(boardLines);
       if (plane) { // runde Fenster, Gepäckfächer, Notausgang-Schild
@@ -1104,6 +1120,19 @@ function buildRoom(r, o) {
         const wr = new THREE.Mesh(new THREE.TorusGeometry(.22, .08, 8, 16), M(0x2f8a4a)); wr.rotation.y = Math.PI / 2; wr.position.set(-RH + .05, 1.25, 2.3); roomG.add(wr, at(ball(.06, C.red, 0, 0, 0), -RH + .1, 1.03, 2.3));
         [[-2.4, 1.5], [2.4, 1.5]].forEach(([x, y]) => { const st = new THREE.Mesh(new THREE.OctahedronGeometry(.12), new THREE.MeshStandardMaterial({ color: 0xffe27a, emissive: 0xffc94a, emissiveIntensity: .7 })); st.position.set(x, y, -RH + .05); st.userData.glow = 1; roomG.add(st); }); }
       else if (th === "library") { roomG.add(win(-RH, 0, Math.PI / 2)); }
+      else if (th === "magic") { // Spitzbogenfenster, Banner, Fackeln, schwebende Kerzen, Sternenfunkeln
+        [-1.6, .9].forEach(z => { const g = grp(box(.08, 1.3, .7, 0x5a546a, 0), at(new THREE.Mesh(new THREE.BoxGeometry(.09, 1.15, .56), new THREE.MeshStandardMaterial({ color: 0x3a4a8a, emissive: 0x2a3a7a, emissiveIntensity: .5 })), 0, 0, 0));
+          const arch = new THREE.Mesh(new THREE.CylinderGeometry(.35, .35, .08, 14, 1, false, 0, Math.PI), M(0x5a546a)); arch.rotation.set(0, 0, Math.PI / 2); arch.rotation.order = "ZXY"; arch.position.y = .65; g.add(arch);
+          g.add(at(box(.1, 1.15, .03, 0x5a546a, 0), 0, 0, 0), at(box(.1, .03, .56, 0x5a546a, 0), 0, .1, 0)); g.position.set(-RH + .02, 1.15, z); roomG.add(g); });
+        [[-2.1, 0x7a4ab0], [-.9, 0x2f9a8a], [.9, 0xd96a8a], [2.1, 0xd9a83a]].forEach(([x, c], k) => { const ban = new THREE.Group(); ban.add(rbox(.5, .85, .03, c, 0, 0), at(roof(.25, .22, c, 0, 3), 0, -.53, 0), rbox(.56, .04, .05, 0xd9c27a, 0, .44));
+          ban.children[1].rotation.set(Math.PI, 0, 0); ban.children[1].scale.z = .1; const sym = new THREE.Mesh(new THREE.CircleGeometry(.1, k + 3), M(0xf4e6b0)); sym.position.set(0, .05, .02); ban.add(sym);
+          if (Math.abs(x) > 1.5) { ban.position.set(x, 1.65, -RH + .05); roomG.add(ban); } else { ban.position.set(-RH + .05, 1.65, x * 1.5 + .2); ban.rotation.y = Math.PI / 2; roomG.add(ban); } });
+        [[-RH + .08, 2.4], [-RH + .08, -.3]].forEach(([x, z]) => { const tc = grp(rbox(.06, .3, .06, 0x4a3020, 0, 0)); const f = new THREE.Mesh(new THREE.IcosahedronGeometry(.07, 0), new THREE.MeshStandardMaterial({ color: 0xffb84a, emissive: 0xff8a2a, emissiveIntensity: 1.2 })); f.position.y = .2; f.userData.glow = 1; f.userData.flame = 1; tc.add(f); tc.position.set(x, 1.6, z); roomG.add(tc); });
+        for (let k = 0; k < 22; k++) { const c = new THREE.Group(), x = (rnd(k * 3.1) - .5) * 5, z = (rnd(k * 7.7) - .5) * 5, y = 2.1 + rnd(k * 1.3) * .5;
+          c.add(at(cyl(.025, .025, .16, 0xf4ecd8, 6, 0), 0, 0, 0)); const f = new THREE.Mesh(new THREE.IcosahedronGeometry(.025, 0), new THREE.MeshStandardMaterial({ color: 0xffe27a, emissive: 0xffc94a, emissiveIntensity: 1.4 })); f.position.y = .11; c.add(f);
+          c.position.set(x, y, z); c.userData.float = { y, ph: rnd(k) * 6 }; roomG.add(c); }
+        const sp = new THREE.BufferGeometry(), pts = []; for (let k = 0; k < 80; k++) pts.push((rnd(k * 2.3) - .5) * 6, 2.7 + rnd(k * 5.1) * .5, (rnd(k * 9.7) - .5) * 6);
+        sp.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3)); const stars = new THREE.Points(sp, new THREE.PointsMaterial({ color: 0xfff4c8, size: .06, transparent: true, opacity: .9 })); stars.userData.twinkle = 1; roomG.add(stars); }
       else roomG.add(win(-RH, .8, Math.PI / 2), win(-RH, -1.6, Math.PI / 2)); }
     else roomG.add(win(1, -RH, 0), win(-RH, .8, Math.PI / 2));
     // Bild an der Wand
@@ -1144,11 +1173,12 @@ function buildRoom(r, o) {
 let boardLines = ["", ""];
 function drawBoard(lines) {
   boardLines = lines; const B = roomG.userData.board; if (!B) return; const x = B.cv.getContext("2d");
-  const th = B.th || "class", bg = { plane: "#16213e", cafe: "#24242e", xmas: "#2f4a3a", library: "#2f4a40" }[th] || "#2f5a48";
+  const th = B.th || "class", bg = { plane: "#16213e", cafe: "#24242e", xmas: "#2f4a3a", library: "#2f4a40", magic: "#2a2440" }[th] || "#2f5a48";
   x.fillStyle = bg; x.fillRect(0, 0, 768, 320); if (th !== "plane") { x.fillStyle = "rgba(255,255,255,.05)"; for (let i = 0; i < 40; i++) x.fillRect(Math.random() * 768, Math.random() * 320, 60, 2); }
   if (th === "xmas") { x.fillStyle = "rgba(255,255,255,.7)"; for (let i = 0; i < 30; i++) { x.beginPath(); x.arc(Math.random() * 768, Math.random() * 320, 2 + Math.random() * 3, 0, 7); x.fill(); } }
+  if (th === "magic") { x.fillStyle = "rgba(255,236,170,.8)"; for (let i = 0; i < 40; i++) { const r = Math.random() * 2.5 + .5; x.fillRect(Math.random() * 768, Math.random() * 320, r, r); } x.strokeStyle = "#c9a84a"; x.lineWidth = 2; x.strokeRect(12, 12, 744, 296); }
   if (th === "cafe") { x.strokeStyle = "#f4f1e6"; x.lineWidth = 3; x.strokeRect(14, 14, 740, 292); }
-  x.textAlign = "center"; x.fillStyle = th === "plane" ? "#bfe3ff" : "#f4f1e6"; x.font = "600 30px Nunito, sans-serif"; x.fillText(lines[0] || "", 384, 62);
+  x.textAlign = "center"; x.fillStyle = th === "plane" ? "#bfe3ff" : th === "magic" ? "#f4e6b0" : "#f4f1e6"; x.font = "600 30px Nunito, sans-serif"; x.fillText(lines[0] || "", 384, 62);
   x.font = "700 140px Nunito, sans-serif"; x.fillText(lines[1] || "", 384, 205); x.font = "600 28px Nunito, sans-serif"; x.fillStyle = "#ffe9a8"; x.fillText(lines[2] || "", 384, 280);
   B.tex.needsUpdate = true;
 }
@@ -1170,6 +1200,10 @@ function animateRoom(t) {
   if (!inRoom) return; rain.visible = snow.visible = false; clouds.forEach(c => c.visible = false); seasonFx.visible = false;
   roomItemsG.traverse(o => { if (o.userData.glow && o.material && o.material.emissive) o.material.emissiveIntensity = .3 + env.dark * 1.2 + (o.userData.flame ? Math.sin(t * 15) * .3 : 0); });
   if (roomG.userData.lamp) roomG.userData.lamp.intensity = .4 + env.dark * 1.6;
+  roomG.children.forEach(o => { if (o.userData.float) o.position.y = o.userData.float.y + Math.sin(t * 1.2 + o.userData.float.ph) * .06; else if (o.userData.twinkle) o.material.opacity = .6 + Math.sin(t * 2) * .3;
+    else if (o.userData.flame !== undefined) { } });
+  roomG.traverse(o => { if (o.userData.flame && o.material && o.material.emissive && !roomItemsG.children.includes(o)) o.material.emissiveIntensity = 1 + Math.sin(t * 13 + o.id) * .35; });
+  roomItemsG.traverse(o => { if (o.userData.bubble !== undefined) o.position.y = .55 + ((t * .4 + o.userData.bubble * .33) % 1) * .3; if (o.userData.spin) o.rotation.y = t * .5; if (o.userData.spark) o.rotation.y = t * 2; });
   const p = roomG.userData.pet; if (p) p.userData.inner.position.y = Math.max(0, Math.sin(t * 3)) * .03;
   (roomG.userData.walkers || []).forEach(w => {
     if (w.idle) { if (w.a.userData.body) w.a.userData.body.position.y = .22 + Math.sin(t * 1.5 + w.a.userData.ph) * .01; return; }
