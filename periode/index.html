@@ -284,13 +284,22 @@ function drawRing(ci){
   svg.innerHTML=h;
 }
 
+function drawPillRing(pi){
+  const svg=$('#ring');const R=110,c=130,n=pi.len,pd=+S.pill.days,pl=stats().pl;let h='';
+  for(let i=0;i<n;i++){const a=i/n*2*Math.PI;const x=c+R*Math.sin(a),y=c-R*Math.cos(a);
+    const k=iso(add(pi.packStart,i));let col=i<pd?(S.pill.taken[k]?'#7a9e94':'#cfe0da'):(i>=pd+1&&i<=pd+pl?'#d9849b':'#efe2e6');
+    const cur=i===pi.idx;h+=`<circle cx="${x}" cy="${y}" r="${cur?11:6}" fill="${col}" ${cur?'stroke="#2f2328" stroke-width="3"':''}/>`}
+  svg.innerHTML=h;
+}
 /* ---------- Render ---------- */
 function renderHome(){
   $('#hdate').textContent=fmtL(new Date());
-  const t=today();const ci=cycleInfo(t,true);drawRing(ci);
+  const t=today();const ci=cycleInfo(t,true);
   const pi=pillInfo(t);
   const pillMode=pi&&!pi.before;
-  if(ci){
+  if(!pillMode)drawRing(ci);
+  ['s-next','s-avg'].forEach((id,i)=>$('#'+id).previousElementSibling.textContent=i?'Ø Zykluslänge':'Nächste Periode');
+  if(ci&&!pillMode){
     const toNext=diff(ci.next,t);
     $('#r-top').textContent='Zyklustag';$('#r-big').textContent=ci.day;
     $('#r-sub').textContent=ci.late?`Periode ${ci.late} Tag${ci.late>1?'e':''} überfällig`:toNext===0?'Periode heute erwartet':toNext>0?`noch ${toNext} Tag${toNext>1?'e':''} bis zur Periode`:'';
@@ -303,16 +312,31 @@ function renderHome(){
     $('#s-avg').textContent=ci.cl+' Tage';
   }
   if(pillMode){
-    $('#s-next').textContent='ca. '+fmt(add(pi.nextPause,2));
-    if(!pi.active)$('#s-next').textContent='in der Pause';
+    const P=S.pill,pd=+P.days,len=pi.len,t0=t;
+    const bS=add(pi.packStart,pd+1),bE=add(pi.packStart,Math.min(len-1,pd+stats().pl));
+    const nbS=add(bS,len);const bleedNow=t>=bS&&t<=bE;
+    const nextBleed=t<=bE?bS:nbS;const toB=diff(nextBleed,t);
+    drawPillRing(pi);
+    $('#r-top').textContent=pi.active?'Pillentag':'Pausentag';
+    $('#r-big').textContent=pi.active?pi.pillNo:pi.pauseNo;
+    $('#r-sub').textContent=bleedNow?'Abbruchblutung erwartet':toB>0?`noch ${toB} Tag${toB>1?'e':''} bis zur Blutung`:'';
+    $('#r-phase').textContent=pi.active?`Einnahme · Blister ${pi.pack+1}`:'Pillenpause';
+    $('#s-next').textContent=bleedNow?'jetzt':'ca. '+fmt(nextBleed);
     $('#s-ovu').textContent='unterdrückt';$('#s-fert').textContent='geschützt*';
+    $('#s-avg').textContent=pi.active?'Pause ab '+fmt(pi.nextPause):'Neu ab '+fmt(pi.nextPack);
+    $('#s-avg').previousElementSibling.textContent=pi.active?'Pillenpause':'Nächster Blister';
+    $('#s-next').previousElementSibling.textContent='Nächste Blutung';
     $('#pill-note').style.display='block';
-    $('#pill-note').textContent='* Bei korrekter Pilleneinnahme findet kein Eisprung statt. Die Blutung in der Pause ist eine Abbruchblutung und beginnt meist 2–3 Tage nach der letzten Pille.';
-    if(!ci||ci.late){$('#r-top').textContent='Blister-Tag';$('#r-big').textContent=pi.idx+1;$('#r-sub').textContent='';$('#r-phase').textContent=pi.active?'Einnahme':'Pillenpause'}
+    $('#pill-note').textContent='* Bei korrekter Einnahme findet kein Eisprung statt. Deine Blutung richtet sich nach der Pillenpause: Sie ist eine Abbruchblutung und beginnt meist 2–3 Tage nach der letzten Pille.';
+    let txt;
+    if(pi.active&&pi.pack===0&&pi.idx<7)txt=`Du bist in deiner ersten Pillenwoche. Wenn du nicht am 1. Tag deiner Periode begonnen hast, verhüte in den ersten 7 Tagen zusätzlich (z. B. Kondom). Leichte Zwischenblutungen, Spannungsgefühl oder Übelkeit sind am Anfang normal.`;
+    else if(pi.active)txt=`Bis zur Pillenpause am ${fmtL(pi.nextPause)} ist keine Periode zu erwarten. Dein Hormonspiegel bleibt durch die Pille konstant – vereinzelte Schmierblutungen sind besonders in den ersten 3 Monaten normal.`;
+    else txt=`Du bist in der Pillenpause. Die Abbruchblutung setzt meist 2–3 Tage nach der letzten Pille ein. Der Schutz bleibt bestehen, wenn du den neuen Blister pünktlich am ${fmtL(pi.nextPack)} beginnst – auch wenn die Blutung dann noch anhält.`;
+    $('#phase-info').innerHTML=`<b>${pi.active?(pi.pack===0&&pi.idx<7?'Einstiegsphase':'Einnahmephase'):'Pillenpause'}</b><br>${txt}`;
   } else $('#pill-note').style.display='none';
   const open=S.periods.find(p=>!p.end);
   $('#end-row').style.display=open?'flex':'none';
-  $('#btn-period').textContent=open?'Periode läuft (seit '+fmt(parse(open.start))+')':'Periode hat begonnen';
+  $('#btn-period').textContent=open?'Periode läuft (seit '+fmt(parse(open.start))+')':(pillMode?'Blutung hat begonnen':'Periode hat begonnen');
   // Pille heute
   const pc=$('#pill-today');
   if(!S.pill.on){pc.innerHTML='<p class="info">Pillenfunktion ist aus. <a href="#" onclick="go(\'pill\');return false" style="color:var(--pink2)">Jetzt einrichten →</a></p>';return}
