@@ -347,6 +347,7 @@ function loop() {
   clouds.forEach(c => { c.position.x += c.userData.v * dt; if (c.position.x > 18) c.position.x = -18; });
   scene.traverse(o => { if (o.userData.spin) o.rotation.z += dt * .4; if (o.userData.float) o.position.y = .08 + Math.sin(t * 1.3 + o.parent.id) * .08; });
   if (resident.userData.body) resident.userData.body.position.y = .22 + Math.abs(Math.sin(t * 2)) * .02;
+  guestG.visible = !isMini; if (!isMini) moveGuests(dt, t);
   if (walkMode && walking) {
     const d = walkTarget.clone().sub(walker.position); d.y = 0; const dist = d.length();
     if (dist < .03) walking = false;
@@ -395,5 +396,29 @@ function avatarThumb(av) {
   return tR.domElement.toDataURL();
 }
 
-window.World = { show, setWalk, thumb, avatarThumb };
+// ---------- Gäste (andere Spieler, die gerade da sind) ----------
+const guestG = new THREE.Group(); root.add(guestG);
+const guests = {};
+function setGuests(list) {
+  const seen = new Set();
+  (list || []).forEach(gu => {
+    seen.add(gu.id);
+    let g = guests[gu.id];
+    const k = JSON.stringify(gu.avatar || {});
+    if (!g) { g = guests[gu.id] = new THREE.Group(); g.position.set(gu.x ?? 0, TOP, gu.z ?? HALF - .5); guestG.add(g); }
+    if (g.userData.k !== k) { g.clear(); const a = makeAvatar(gu.avatar || {}); g.add(a); g.userData.body = a.userData.body; g.userData.k = k; }
+    g.userData.tx = gu.x ?? g.position.x; g.userData.tz = gu.z ?? g.position.z;
+  });
+  Object.keys(guests).forEach(id => { if (!seen.has(id)) { guestG.remove(guests[id]); delete guests[id]; } });
+}
+function moveGuests(dt, t) {
+  Object.values(guests).forEach(g => {
+    const dx = g.userData.tx - g.position.x, dz = g.userData.tz - g.position.z, d = Math.hypot(dx, dz);
+    if (d > .03) { const st = Math.min(d, dt * 1.6); g.position.x += dx / d * st; g.position.z += dz / d * st; g.rotation.y = Math.atan2(dx, dz);
+      if (g.userData.body) g.userData.body.position.y = .22 + Math.abs(Math.sin(t * 12)) * .05; }
+  });
+}
+function walkerPos() { return { x: +walker.position.x.toFixed(2), z: +walker.position.z.toFixed(2), walking: walkMode }; }
+
+window.World = { show, setWalk, thumb, avatarThumb, setGuests, walkerPos };
 if (window.render) window.render();
