@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f06292">
+<meta name="theme-color" content="#b5566f">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Blüte">
@@ -12,35 +12,35 @@
 <link rel="apple-touch-icon" href="icon.svg">
 <title>Blüte – Zyklus & Pille</title>
 <style>
-:root{--bg:#fff5f8;--card:#fff;--pink:#f06292;--pink2:#e84f8a;--soft:#fde4ec;--rose:#f8bbd0;--text:#4a2b3a;--muted:#9c7a88;--fert:#b39ddb;--ovu:#7e57c2;--pill:#4db6ac}
+:root{--bg:#faf6f7;--card:#fff;--pink:#d9849b;--pink2:#b5566f;--soft:#f6e9ed;--rose:#ecc8d2;--text:#2f2328;--muted:#8a7a80;--fert:#a99bc4;--ovu:#7b6a9e;--pill:#7a9e94}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);padding-bottom:calc(80px + env(safe-area-inset-bottom))}
+body{margin:0;font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;letter-spacing:-.01em;background:var(--bg);color:var(--text);padding-bottom:calc(80px + env(safe-area-inset-bottom))}
 header{padding:calc(18px + env(safe-area-inset-top)) 20px 8px;display:flex;justify-content:space-between;align-items:center}
-header h1{margin:0;font-size:24px;color:var(--pink2)}
+header h1{margin:0;font-family:Georgia,"Times New Roman",serif;font-weight:400;font-size:28px;color:var(--pink2)}
 header small{color:var(--muted)}
 main{padding:0 16px;max-width:520px;margin:0 auto}
-.card{background:var(--card);border-radius:22px;padding:18px;margin:12px 0;box-shadow:0 6px 20px rgba(232,79,138,.08)}
-.card h2{margin:0 0 10px;font-size:16px;color:var(--pink2)}
+.card{background:var(--card);border-radius:16px;padding:20px;margin:12px 0;border:1px solid #f0e4e8;box-shadow:0 1px 3px rgba(47,35,40,.04)}
+.card h2{margin:0 0 14px;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
 .ring-wrap{display:flex;justify-content:center;position:relative}
 .ring-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
-.ring-center .big{font-size:44px;font-weight:700;color:var(--pink2);line-height:1}
+.ring-center .big{font-family:Georgia,serif;font-size:56px;font-weight:400;color:var(--pink2);line-height:1}
 .ring-center .lbl{color:var(--muted);font-size:14px;margin-top:4px}
-.ring-center .phase{margin-top:8px;background:var(--soft);color:var(--pink2);padding:4px 12px;border-radius:20px;font-size:13px;font-weight:600}
+.ring-center .phase{margin-top:10px;color:var(--pink2);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.08em}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.stat{background:var(--soft);border-radius:16px;padding:12px}
-.stat b{display:block;font-size:17px}
+.stat{background:var(--soft);border-radius:12px;padding:12px 14px}
+.stat b{display:block;font-size:16px;font-weight:600;margin-top:2px}
 .stat span{font-size:12px;color:var(--muted)}
-button{font:inherit;border:0;border-radius:16px;padding:14px 18px;background:linear-gradient(135deg,#f48fb1,var(--pink2));color:#fff;font-weight:600;width:100%;cursor:pointer;box-shadow:0 4px 12px rgba(232,79,138,.25)}
+button{font:inherit;border:0;border-radius:12px;padding:14px 18px;background:var(--pink2);color:#fff;font-weight:500;width:100%;cursor:pointer}
 button.sec{background:var(--soft);color:var(--pink2);box-shadow:none}
 button.small{width:auto;padding:8px 14px;font-size:14px}
 button:active{transform:scale(.98)}
 .row{display:flex;gap:10px;margin-top:10px}
-input,select{font:inherit;width:100%;padding:12px;border:2px solid var(--soft);border-radius:14px;background:#fff;color:var(--text)}
+input,select{font:inherit;width:100%;padding:12px;border:1px solid #e8dade;border-radius:10px;background:#fff;color:var(--text)}
 label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
 p.info{font-size:14px;line-height:1.5;margin:6px 0;color:var(--text)}
-nav{position:fixed;bottom:0;left:0;right:0;background:#fff;display:flex;justify-content:space-around;padding:8px 0 calc(8px + env(safe-area-inset-bottom));box-shadow:0 -4px 20px rgba(232,79,138,.1);border-radius:22px 22px 0 0}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;display:flex;justify-content:space-around;padding:8px 0 calc(8px + env(safe-area-inset-bottom));border-top:1px solid #f0e4e8}
 nav a{flex:1;text-align:center;color:var(--muted);text-decoration:none;font-size:11px;padding:4px}
-nav a .i{font-size:22px;display:block}
+nav a .i{width:22px;height:22px;display:block;margin:0 auto 3px}
 nav a.on{color:var(--pink2);font-weight:600}
 .view{display:none}.view.on{display:block}
 .cal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
@@ -64,24 +64,24 @@ nav a.on{color:var(--pink2);font-weight:600}
 .pl.cur{box-shadow:0 0 0 3px var(--pink2)}
 .pl.pause{border-style:dashed;border-color:#ddd;background:#fafafa}
 .pl.pause.cur{background:var(--soft)}
-.badge{display:inline-block;padding:4px 10px;border-radius:12px;font-size:13px;font-weight:600}
+.badge{display:inline-block;padding:4px 10px;border-radius:6px;font-size:12px;font-weight:500}
 .ok{background:#e0f2f1;color:#00796b}.warn{background:#fff3e0;color:#e65100}.pk{background:var(--soft);color:var(--pink2)}
 .hist{list-style:none;padding:0;margin:0}
 .hist li{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--soft);font-size:14px}
 .hist li:last-child{border:0}
 .x{background:none;color:#e57373;box-shadow:none;width:auto;padding:4px 8px}
-.modal{position:fixed;inset:0;background:rgba(74,43,58,.4);display:none;align-items:flex-end;z-index:9}
+.modal{position:fixed;inset:0;background:rgba(47,35,40,.35);display:none;align-items:flex-end;z-index:9}
 .modal.on{display:flex}
 .sheet{background:#fff;width:100%;border-radius:24px 24px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom));max-width:520px;margin:0 auto}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{padding:8px 12px;border-radius:20px;background:var(--soft);color:var(--pink2);font-size:13px;cursor:pointer;user-select:none}
+.chip{padding:7px 12px;border-radius:8px;background:var(--soft);color:var(--pink2);font-size:13px;cursor:pointer;user-select:none}
 .chip.on{background:var(--pink2);color:#fff}
 .toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);background:var(--text);color:#fff;padding:10px 18px;border-radius:20px;font-size:14px;opacity:0;transition:.3s;pointer-events:none;z-index:10}
 .toast.on{opacity:1}
 </style>
 </head>
 <body>
-<header><div><h1>🌸 Blüte</h1><small id="hdate"></small></div></header>
+<header><div><h1>Blüte</h1><small id="hdate"></small></div></header>
 <main>
 
 <!-- HEUTE -->
@@ -97,18 +97,18 @@ nav a.on{color:var(--pink2);font-weight:600}
       </div>
     </div>
     <div class="row">
-      <button id="btn-period">🩸 Periode hat begonnen</button>
+      <button id="btn-period">Periode hat begonnen</button>
     </div>
     <div class="row" id="end-row" style="display:none"><button class="sec" id="btn-end">Periode beendet</button></div>
   </div>
 
   <div class="card" id="pill-today-card">
-    <h2>💊 Pille heute</h2>
+    <h2>Pille heute</h2>
     <div id="pill-today"></div>
   </div>
 
   <div class="card">
-    <h2>📊 Deine Prognose</h2>
+    <h2>Deine Prognose</h2>
     <div class="grid2">
       <div class="stat"><span>Nächste Periode</span><b id="s-next">–</b></div>
       <div class="stat"><span>Eisprung</span><b id="s-ovu">–</b></div>
@@ -119,7 +119,7 @@ nav a.on{color:var(--pink2);font-weight:600}
   </div>
 
   <div class="card">
-    <h2>💡 Deine Phase</h2>
+    <h2>Deine Phase</h2>
     <p class="info" id="phase-info">Trage deine letzte Periode ein, dann berechne ich alles automatisch.</p>
   </div>
 </section>
@@ -139,16 +139,16 @@ nav a.on{color:var(--pink2);font-weight:600}
       <span><i style="background:var(--pill)"></i>Pille</span>
     </div>
   </div>
-  <div class="card"><h2>📝 Notiz / Tag</h2><p class="info" style="color:var(--muted)">Tippe auf einen Tag, um Periode, Symptome oder Pille einzutragen.</p></div>
+  <div class="card"><h2>Notiz / Tag</h2><p class="info" style="color:var(--muted)">Tippe auf einen Tag, um Periode, Symptome oder Pille einzutragen.</p></div>
 </section>
 
 <!-- PILLE -->
 <section class="view" id="v-pill">
   <div class="card">
-    <h2>💊 Pillen-Blister</h2>
+    <h2>Pillen-Blister</h2>
     <div id="pill-status"></div>
     <div class="blister" id="blister"></div>
-    <button id="btn-take">Pille genommen ✓</button>
+    <button id="btn-take">Pille genommen </button>
     <div class="legend">
       <span><i style="background:var(--pill)"></i>genommen</span>
       <span><i style="background:#ffcdd2"></i>vergessen</span>
@@ -156,7 +156,7 @@ nav a.on{color:var(--pink2);font-weight:600}
     </div>
   </div>
   <div class="card">
-    <h2>⚙️ Pillen-Einstellungen</h2>
+    <h2>Pillen-Einstellungen</h2>
     <label><input type="checkbox" id="pill-on" style="width:auto"> Ich nehme die Pille</label>
     <label>Erster Tag des aktuellen Blisters</label>
     <input type="date" id="pill-start">
@@ -167,11 +167,11 @@ nav a.on{color:var(--pink2);font-weight:600}
     <label>Erinnerung um</label>
     <input type="time" id="pill-time" value="20:00">
     <div class="row"><button id="pill-save">Speichern</button></div>
-    <div class="row"><button class="sec" id="notif">🔔 Erinnerungen erlauben</button></div>
+    <div class="row"><button class="sec" id="notif">Erinnerungen erlauben</button></div>
     <p class="info" style="font-size:12px;color:var(--muted)">Hinweis: Erinnerungen funktionieren, solange die App geöffnet bzw. im Hintergrund aktiv ist. Für 100% Sicherheit zusätzlich einen Handy-Wecker stellen.</p>
   </div>
   <div class="card">
-    <h2>ℹ️ Pille vergessen?</h2>
+    <h2>Pille vergessen?</h2>
     <p class="info">Unter 12 Std. (Mikropille, meist): sofort nachnehmen, Schutz bleibt meist bestehen. Über 12 Std.: sofort nachnehmen, die nächsten 7 Tage zusätzlich verhüten. Immer den Beipackzettel deiner Pille beachten bzw. ärztlich nachfragen.</p>
   </div>
 </section>
@@ -179,19 +179,19 @@ nav a.on{color:var(--pink2);font-weight:600}
 <!-- EINSTELLUNGEN / VERLAUF -->
 <section class="view" id="v-set">
   <div class="card">
-    <h2>🗓️ Zyklus-Einstellungen</h2>
+    <h2>Zyklus-Einstellungen</h2>
     <label>Standard-Zykluslänge (Tage)</label><input type="number" id="cyc-len" min="15" max="60">
     <label>Standard-Periodendauer (Tage)</label><input type="number" id="per-len" min="1" max="12">
     <label><input type="checkbox" id="auto-avg" style="width:auto"> Automatisch aus meinen Einträgen berechnen</label>
     <div class="row"><button id="set-save">Speichern</button></div>
   </div>
   <div class="card">
-    <h2>📜 Verlauf</h2>
+    <h2>Verlauf</h2>
     <div class="row" style="margin-top:0;margin-bottom:8px"><button class="sec" id="add-past">+ Vergangene Periode hinzufügen</button></div>
     <ul class="hist" id="hist"></ul>
   </div>
   <div class="card">
-    <h2>💾 Daten</h2>
+    <h2>Daten</h2>
     <p class="info" style="font-size:13px;color:var(--muted)">Alle Daten bleiben nur auf deinem Handy gespeichert.</p>
     <div class="row"><button class="sec" id="exp">Exportieren</button><button class="sec" id="imp">Importieren</button></div>
     <input type="file" id="impf" accept=".json" style="display:none">
@@ -201,10 +201,10 @@ nav a.on{color:var(--pink2);font-weight:600}
 </main>
 
 <nav>
-  <a href="#" data-v="home" class="on"><span class="i">🌸</span>Heute</a>
-  <a href="#" data-v="cal"><span class="i">📅</span>Kalender</a>
-  <a href="#" data-v="pill"><span class="i">💊</span>Pille</a>
-  <a href="#" data-v="set"><span class="i">⚙️</span>Mehr</a>
+  <a href="#" data-v="home" class="on"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>Heute</a>
+  <a href="#" data-v="cal"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Kalender</a>
+  <a href="#" data-v="pill"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8.5" width="18" height="7" rx="3.5" transform="rotate(-45 12 12)"/><path d="M9.5 9.5l5 5"/></svg>Pille</a>
+  <a href="#" data-v="set"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Verlauf</a>
 </nav>
 
 <div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
@@ -220,7 +220,7 @@ const add=(d,n)=>{d=new Date(d);d.setDate(d.getDate()+n);return d};
 const diff=(a,b)=>Math.round((parse(iso(a))-parse(iso(b)))/DAY);
 const fmt=d=>d.toLocaleDateString('de-DE',{day:'numeric',month:'short'});
 const fmtL=d=>d.toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'long'});
-const SYM=['Krämpfe','Kopfschmerzen','Müde','Bauchweh','Unreine Haut','Stimmungstief','Gereizt','Heißhunger','Brustspannen','Rückenschmerzen','Energie 💪','Gute Laune'];
+const SYM=['Krämpfe','Kopfschmerzen','Müde','Bauchweh','Unreine Haut','Stimmungstief','Gereizt','Heißhunger','Brustspannen','Rückenschmerzen','Energiegeladen','Gute Laune'];
 const FLOW=['leicht','mittel','stark'];
 
 let S=JSON.parse(localStorage.getItem('bluete')||'null')||{
@@ -253,11 +253,11 @@ function cycleInfo(date,noWrap){
 }
 function phase(day,cl,pl){
   const o=cl-14;
-  if(day<=pl)return['Menstruation','🩸','Dein Körper stößt die Gebärmutterschleimhaut ab. Gönn dir Ruhe, Wärme (Wärmflasche!) und eisenreiche Kost wie Linsen, Spinat oder Haferflocken. Leichte Bewegung wie Yoga kann Krämpfe lindern.'];
-  if(day<o-5)return['Follikelphase','🌱','Östrogen steigt – Energie, Laune und Motivation nehmen zu. Perfekte Zeit für neue Projekte, intensiveres Training und soziale Aktivitäten.'];
-  if(day<=o+1)return['Fruchtbares Fenster','✨',day===o?'Heute ist dein voraussichtlicher Eisprung – die fruchtbarste Zeit im Zyklus. Viele fühlen sich jetzt besonders selbstbewusst und energiegeladen.':'Du bist in deinem fruchtbaren Fenster. Spermien können bis zu 5 Tage überleben – die Wahrscheinlichkeit einer Schwangerschaft ist jetzt am höchsten.'];
-  if(day>cl-5)return['Späte Lutealphase / PMS','🌙','Progesteron und Östrogen fallen ab. Mögliche PMS-Symptome: Heißhunger, Stimmungsschwankungen, Brustspannen. Magnesium, Schlaf und sanfte Bewegung helfen.'];
-  return['Lutealphase','🍂','Progesteron dominiert. Du bist evtl. ruhiger und hungriger – das ist normal, dein Grundumsatz steigt leicht. Komplexe Kohlenhydrate halten den Blutzucker stabil.'];
+  if(day<=pl)return['Menstruation','','Dein Körper stößt die Gebärmutterschleimhaut ab. Gönn dir Ruhe, Wärme (Wärmflasche!) und eisenreiche Kost wie Linsen, Spinat oder Haferflocken. Leichte Bewegung wie Yoga kann Krämpfe lindern.'];
+  if(day<o-5)return['Follikelphase','','Östrogen steigt – Energie, Laune und Motivation nehmen zu. Perfekte Zeit für neue Projekte, intensiveres Training und soziale Aktivitäten.'];
+  if(day<=o+1)return['Fruchtbares Fenster','',day===o?'Heute ist dein voraussichtlicher Eisprung – die fruchtbarste Zeit im Zyklus. Viele fühlen sich jetzt besonders selbstbewusst und energiegeladen.':'Du bist in deinem fruchtbaren Fenster. Spermien können bis zu 5 Tage überleben – die Wahrscheinlichkeit einer Schwangerschaft ist jetzt am höchsten.'];
+  if(day>cl-5)return['Späte Lutealphase / PMS','','Progesteron und Östrogen fallen ab. Mögliche PMS-Symptome: Heißhunger, Stimmungsschwankungen, Brustspannen. Magnesium, Schlaf und sanfte Bewegung helfen.'];
+  return['Lutealphase','','Progesteron dominiert. Du bist evtl. ruhiger und hungriger – das ist normal, dein Grundumsatz steigt leicht. Komplexe Kohlenhydrate halten den Blutzucker stabil.'];
 }
 
 /* Pille */
@@ -276,10 +276,10 @@ function drawRing(ci){
   const pt=(a,r)=>[c+r*Math.sin(a),c-r*Math.cos(a)];
   for(let i=0;i<cl;i++){
     const d=i+1;const a=i/cl*2*Math.PI;const[x,y]=pt(a,R);
-    let col='#f8d7e3';
-    if(ci){if(d<=ci.pl)col='#f06292';else if(d===ci.ovuDay)col='#7e57c2';else if(d>=ci.ovuDay-5&&d<=ci.ovuDay+1)col='#b39ddb'}
+    let col='#efe2e6';
+    if(ci){if(d<=ci.pl)col='#d9849b';else if(d===ci.ovuDay)col='#7b6a9e';else if(d>=ci.ovuDay-5&&d<=ci.ovuDay+1)col='#c9bedd'}
     const cur=ci&&d===ci.day;
-    h+=`<circle cx="${x}" cy="${y}" r="${cur?11:6}" fill="${col}" ${cur?'stroke="#4a2b3a" stroke-width="3"':''}/>`;
+    h+=`<circle cx="${x}" cy="${y}" r="${cur?11:6}" fill="${col}" ${cur?'stroke="#2f2328" stroke-width="3"':''}/>`;
   }
   svg.innerHTML=h;
 }
@@ -294,9 +294,9 @@ function renderHome(){
     const toNext=diff(ci.next,t);
     $('#r-top').textContent='Zyklustag';$('#r-big').textContent=ci.day;
     $('#r-sub').textContent=ci.late?`Periode ${ci.late} Tag${ci.late>1?'e':''} überfällig`:toNext===0?'Periode heute erwartet':toNext>0?`noch ${toNext} Tag${toNext>1?'e':''} bis zur Periode`:'';
-    const[ph,ic,txt]=ci.late?['Periode erwartet','⏳','Deine Periode ist laut Prognose fällig. Leichte Abweichungen von ein paar Tagen sind völlig normal (Stress, Schlaf, Reisen). Trage sie ein, sobald sie beginnt.']:phase(ci.day,ci.cl,ci.pl);
-    $('#r-phase').textContent=ic+' '+ph;
-    $('#phase-info').innerHTML=`<b>${ic} ${ph}</b><br>${txt}`;
+    const[ph,ic,txt]=ci.late?['Periode erwartet','','Deine Periode ist laut Prognose fällig. Leichte Abweichungen von ein paar Tagen sind völlig normal (Stress, Schlaf, Reisen). Trage sie ein, sobald sie beginnt.']:phase(ci.day,ci.cl,ci.pl);
+    $('#r-phase').textContent=ph;
+    $('#phase-info').innerHTML=`<b>${ph}</b><br>${txt}`;
     $('#s-next').textContent=ci.late?'überfällig':fmt(ci.next);
     $('#s-ovu').textContent=fmt(ci.ovu);
     $('#s-fert').textContent=fmt(ci.fertS)+' – '+fmt(ci.fertE);
@@ -308,11 +308,11 @@ function renderHome(){
     $('#s-ovu').textContent='unterdrückt';$('#s-fert').textContent='geschützt*';
     $('#pill-note').style.display='block';
     $('#pill-note').textContent='* Bei korrekter Pilleneinnahme findet kein Eisprung statt. Die Blutung in der Pause ist eine Abbruchblutung und beginnt meist 2–3 Tage nach der letzten Pille.';
-    if(!ci||ci.late){$('#r-top').textContent='Blister-Tag';$('#r-big').textContent=pi.idx+1;$('#r-sub').textContent='';$('#r-phase').textContent=pi.active?'💊 Einnahme':'🌙 Pillenpause'}
+    if(!ci||ci.late){$('#r-top').textContent='Blister-Tag';$('#r-big').textContent=pi.idx+1;$('#r-sub').textContent='';$('#r-phase').textContent=pi.active?'Einnahme':'Pillenpause'}
   } else $('#pill-note').style.display='none';
   const open=S.periods.find(p=>!p.end);
   $('#end-row').style.display=open?'flex':'none';
-  $('#btn-period').textContent=open?'🩸 Periode läuft (seit '+fmt(parse(open.start))+')':'🩸 Periode hat begonnen';
+  $('#btn-period').textContent=open?'Periode läuft (seit '+fmt(parse(open.start))+')':'Periode hat begonnen';
   // Pille heute
   const pc=$('#pill-today');
   if(!S.pill.on){pc.innerHTML='<p class="info">Pillenfunktion ist aus. <a href="#" onclick="go(\'pill\');return false" style="color:var(--pink2)">Jetzt einrichten →</a></p>';return}
@@ -321,11 +321,11 @@ function renderHome(){
   if(pi.active){
     const tk=S.pill.taken[k];
     pc.innerHTML=`<p class="info">Pille <b>${pi.pillNo} von ${S.pill.days}</b> · Erinnerung ${S.pill.time} Uhr</p>
-    <p><span class="badge ${tk?'ok':'warn'}">${tk?'✓ Genommen um '+tk:'Noch nicht genommen'}</span></p>
-    ${tk?'':'<button onclick="takePill()">Jetzt genommen ✓</button>'}
-    ${missedCount()?`<p class="info" style="color:#c62828">⚠️ ${missedCount()} vergessene Pille(n) in diesem Blister</p>`:''}`;
+    <p><span class="badge ${tk?'ok':'warn'}">${tk?'Genommen um '+tk:'Noch nicht genommen'}</span></p>
+    ${tk?'':'<button onclick="takePill()">Jetzt genommen </button>'}
+    ${missedCount()?`<p class="info" style="color:#c62828">${missedCount()} vergessene Pille(n) in diesem Blister</p>`:''}`;
   } else {
-    pc.innerHTML=`<p class="info">🌙 <b>Pillenpause</b> – Tag ${pi.pauseNo} von ${S.pill.pause}</p>
+    pc.innerHTML=`<p class="info"><b>Pillenpause</b> – Tag ${pi.pauseNo} von ${S.pill.pause}</p>
     <p class="info">Neuer Blister startet am <b>${fmtL(pi.nextPack)}</b> (${diff(pi.nextPack,t)===1?'morgen':'in '+diff(pi.nextPack,t)+' Tagen'}).</p>`;
   }
 }
@@ -334,7 +334,7 @@ function missedCount(){
   for(let i=0;i<Math.min(pi.idx,S.pill.days);i++){if(!S.pill.taken[iso(add(pi.packStart,i))])n++}
   return n;
 }
-function takePill(d){const k=d||iso(today());S.pill.taken[k]=new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});save();render();toast('💊 Super, eingetragen!')}
+function takePill(d){const k=d||iso(today());S.pill.taken[k]=new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});save();render();toast('Super, eingetragen!')}
 
 function renderPill(){
   const P=S.pill;$('#pill-on').checked=P.on;$('#pill-start').value=P.start||'';$('#pill-days').value=P.days;$('#pill-pause').value=P.pause;$('#pill-time').value=P.time;
@@ -390,7 +390,7 @@ function renderSet(){
   const p=sorted().reverse();
   $('#hist').innerHTML=p.length?p.map((x,i)=>{
     const nx=p[i-1];const len=nx?diff(parse(nx.start),parse(x.start)):null;
-    return `<li><span><b>${fmt(parse(x.start))}</b>${x.end?' – '+fmt(parse(x.end)):' (läuft)'}<br><small style="color:var(--muted)">${x.end?(diff(parse(x.end),parse(x.start))+1)+' Tage Blutung':''}${len?' · Zyklus '+len+' Tage':''}</small></span><button class="x" onclick="delP('${x.start}')">✕</button></li>`
+    return `<li><span><b>${fmt(parse(x.start))}</b>${x.end?' – '+fmt(parse(x.end)):' (läuft)'}<br><small style="color:var(--muted)">${x.end?(diff(parse(x.end),parse(x.start))+1)+' Tage Blutung':''}${len?' · Zyklus '+len+' Tage':''}</small></span><button class="x" onclick="delP('${x.start}')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button></li>`
   }).join(''):'<li style="color:var(--muted)">Noch keine Einträge</li>';
 }
 function delP(s){if(!confirm('Eintrag löschen?'))return;S.periods=S.periods.filter(p=>p.start!==s);save();render()}
@@ -402,10 +402,10 @@ function startPeriod(dateStr){
   const k=dateStr||iso(today());
   if(S.periods.some(p=>p.start===k))return toast('Schon eingetragen');
   S.periods.forEach(p=>{if(!p.end&&p.start<k)p.end=iso(add(parse(p.start),Math.min(diff(parse(k),parse(p.start))-1,stats().pl-1)))});
-  S.periods.push({start:k,end:null});save();render();toast('🩸 Eingetragen – alles neu berechnet!');
+  S.periods.push({start:k,end:null});save();render();toast('Eingetragen – alles neu berechnet!');
 }
 $('#btn-period').onclick=()=>{if(S.periods.find(p=>!p.end))return toast('Periode läuft bereits');startPeriod()};
-$('#btn-end').onclick=()=>{const p=S.periods.find(p=>!p.end);if(p){p.end=iso(today());save();render();toast('Periode beendet 🌸')}};
+$('#btn-end').onclick=()=>{const p=S.periods.find(p=>!p.end);if(p){p.end=iso(today());save();render();toast('Periode beendet ')}};
 $('#btn-take').onclick=()=>takePill();
 
 function dayModal(k){
@@ -413,9 +413,9 @@ function dayModal(k){
   const inPer=S.periods.find(p=>k>=p.start&&k<=(p.end||iso(today())));
   const pi=pillInfo(d);
   $('#sheet').innerHTML=`<h2 style="margin:0 0 12px;color:var(--pink2)">${fmtL(d)}</h2>
-   ${inPer?`<button class="sec" onclick="removeDay('${k}')">Kein Periodentag</button>`:`<button onclick="startPeriod('${k}');closeM()">🩸 Periode begann an diesem Tag</button>`}
+   ${inPer?`<button class="sec" onclick="removeDay('${k}')">Kein Periodentag</button>`:`<button onclick="startPeriod('${k}');closeM()">Periode begann an diesem Tag</button>`}
    ${S.periods.find(p=>!p.end&&p.start<=k)?`<div class="row"><button class="sec" onclick="endAt('${k}')">Periode endete an diesem Tag</button></div>`:''}
-   ${pi&&!pi.before&&pi.active&&d<=today()?`<div class="row"><button class="sec" onclick="togglePill('${k}',true);closeM()">💊 ${S.pill.taken[k]?'Pille nicht genommen':'Pille genommen'}</button></div>`:''}
+   ${pi&&!pi.before&&pi.active&&d<=today()?`<div class="row"><button class="sec" onclick="togglePill('${k}',true);closeM()">${S.pill.taken[k]?'Pille nicht genommen':'Pille genommen'}</button></div>`:''}
    <label>Blutungsstärke</label><div class="chips">${FLOW.map(f=>`<span class="chip ${D.flow===f?'on':''}" data-f="${f}">${f}</span>`).join('')}</div>
    <label>Symptome & Stimmung</label><div class="chips">${SYM.map(s=>`<span class="chip ${D.sym.includes(s)?'on':''}" data-s="${s}">${s}</span>`).join('')}</div>
    <label>Notiz</label><input id="note" value="${(D.note||'').replace(/"/g,'&quot;')}">
@@ -446,8 +446,8 @@ $('#add-past').onclick=()=>{
     S.periods.push({start:s,end:e&&e>=s?e:iso(add(parse(s),S.perLen-1))});save();closeM();render();toast('Hinzugefügt');};
 };
 $('#set-save').onclick=()=>{S.cycleLen=+$('#cyc-len').value||28;S.perLen=+$('#per-len').value||5;S.autoAvg=$('#auto-avg').checked;save();render();toast('Gespeichert')};
-$('#pill-save').onclick=()=>{Object.assign(S.pill,{on:$('#pill-on').checked,start:$('#pill-start').value||null,days:+$('#pill-days').value||21,pause:+$('#pill-pause').value||0,time:$('#pill-time').value||'20:00'});save();render();toast('💊 Gespeichert')};
-$('#notif').onclick=async()=>{if(!('Notification'in window))return toast('Nicht unterstützt – App zum Homescreen hinzufügen');const r=await Notification.requestPermission();toast(r==='granted'?'🔔 Erinnerungen aktiv':'Nicht erlaubt')};
+$('#pill-save').onclick=()=>{Object.assign(S.pill,{on:$('#pill-on').checked,start:$('#pill-start').value||null,days:+$('#pill-days').value||21,pause:+$('#pill-pause').value||0,time:$('#pill-time').value||'20:00'});save();render();toast('Gespeichert')};
+$('#notif').onclick=async()=>{if(!('Notification'in window))return toast('Nicht unterstützt – App zum Homescreen hinzufügen');const r=await Notification.requestPermission();toast(r==='granted'?'Erinnerungen aktiv':'Nicht erlaubt')};
 $('#prev').onclick=()=>{calM.setMonth(calM.getMonth()-1);renderCal()};
 $('#next').onclick=()=>{calM.setMonth(calM.getMonth()+1);renderCal()};
 $('#exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='bluete-backup-'+iso(new Date())+'.json';a.click()};
@@ -466,7 +466,7 @@ function checkReminder(){
   const[h,m]=S.pill.time.split(':').map(Number);const n=new Date();
   if(n.getHours()*60+n.getMinutes()>=h*60+m){
     localStorage.setItem('notified',k);
-    navigator.serviceWorker?.ready.then(r=>r.showNotification('💊 Zeit für deine Pille',{body:`Pille ${pi.pillNo} von ${S.pill.days}`,icon:'icon.svg',tag:'pill'})).catch(()=>new Notification('💊 Zeit für deine Pille'));
+    navigator.serviceWorker?.ready.then(r=>r.showNotification('Zeit für deine Pille',{body:`Pille ${pi.pillNo} von ${S.pill.days}`,icon:'icon.svg',tag:'pill'})).catch(()=>new Notification('Zeit für deine Pille'));
   }
 }
 setInterval(checkReminder,60000);
