@@ -84,6 +84,18 @@
   .lgbig svg{flex:none}
   .chip.sw{width:30px;height:30px;padding:0;border-radius:50%;border:2px solid #ffffff80;box-shadow:inset 0 0 0 2px #0000000d}
   .chip.sw.on{border:3px solid #fff;box-shadow:0 0 0 3px var(--acc)}
+  .setup{border-top:1px solid var(--line);margin-top:16px;padding-top:6px}
+  #timerCard.running .setup{display:none}
+  .runinfo{text-align:center;font-weight:700;opacity:.9;min-height:0;margin:-4px 0 6px}
+  .slabel{font-weight:700;font-size:13px;margin:12px 0 6px;opacity:.95}
+  .chips.scroll{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;padding-bottom:4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .chips.scroll::-webkit-scrollbar{display:none}
+  .chips.scroll .chip{flex:none}
+  .tdesc{font-size:12px;margin:2px 0 0}
+  .frow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding:10px 12px;border-radius:16px;background:var(--glass)}
+  .prow{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+  .prow #miniBox{width:100%;height:170px;margin:0}
+  .prow .goals{width:100%}
   #wxfx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:30}
   #confetti{position:fixed;inset:0;pointer-events:none;z-index:40}
   #celebrate{position:fixed;inset:0;z-index:39;display:grid;place-items:center;background:#3b3f7855;backdrop-filter:blur(4px)}
@@ -206,30 +218,38 @@
   <!-- LERNEN -->
   <section id="v-lernen" class="hidden">
     <div class="card hidden" id="liveCard"><h2>Gerade am Lernen</h2><div id="liveList"></div></div>
-    <div class="card bare">
+    <div class="card" id="timerCard">
       <div class="phase" id="phase">Bereit</div>
       <div class="timer" id="timer">25:00</div>
-      <div class="chips" id="courseChips"></div>
-      <div class="chips" id="techChips"></div>
-      <div class="chips"><span class="chip" id="focusChip" title="App offen lassen: mehr Münzen, Verlassen kostet Münzen">Fokus-Modus</span></div>
-      <div id="customBox" class="row hidden" style="max-width:360px;margin:0 auto">
-        <label style="flex:1">Lernen (Min)<input type="number" id="cWork" value="40" min="1" max="180"></label>
-        <label style="flex:1">Pause (Min)<input type="number" id="cBreak" value="8" min="1" max="60"></label>
-      </div>
-      <div id="miniBox"></div>
-      <div class="xp"><div id="xpFill"></div><span><b id="xpLvl">Lv.1</b><b id="xpTxt"></b></span></div>
-      <p class="muted" id="techDesc" style="text-align:center;margin:10px 0"></p>
-      <div style="max-width:360px;margin:0 auto"><input id="inSubject" maxlength="40" placeholder="Thema (optional), z.B. Integrale"></div>
-      <div class="row" style="justify-content:center;margin-top:6px">
+      <div class="runinfo" id="runInfo"></div>
+      <div class="row" style="justify-content:center;margin-top:4px">
         <button class="btn big" id="btnStart">Start</button>
         <button class="btn ghost" id="btnStop">Beenden</button>
       </div>
-      <p class="muted" style="text-align:center;font-size:12px;margin-top:12px">1 Minute = 1 Münze · volle Runde +5 · ab 3 Tagen Streak +20 %</p>
+      <div class="setup" id="setup">
+        <div class="slabel">Kurs</div>
+        <div class="chips scroll" id="courseChips"></div>
+        <div class="slabel">Technik</div>
+        <div class="chips scroll" id="techChips"></div>
+        <p class="muted tdesc" id="techDesc"></p>
+        <div id="customBox" class="row hidden" style="max-width:360px">
+          <label style="flex:1">Lernen (Min)<input type="number" id="cWork" value="40" min="1" max="180"></label>
+          <label style="flex:1">Pause (Min)<input type="number" id="cBreak" value="8" min="1" max="60"></label>
+        </div>
+        <div class="slabel">Thema <span class="muted" style="font-weight:500">(optional)</span></div>
+        <input id="inSubject" maxlength="40" placeholder="z.B. Integrale">
+        <div class="frow"><div><b>Fokus-Modus</b><div class="muted" style="font-size:12px">App offen lassen: mehr Münzen, Verlassen kostet Münzen</div></div><span class="chip" id="focusChip">Aus</span></div>
+      </div>
+      <p class="muted" style="text-align:center;font-size:11px;margin:12px 0 0">1 Min = 1 Münze · Runde +5 · 3-Tage-Streak +20%</p>
     </div>
-    <div class="card"><h2>Lern-Musik</h2><div class="chips" id="musicChips" style="justify-content:flex-start"></div><input type="range" class="vol" id="musicVol" min="0" max="100" value="50"></div>
-    <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Meine Ziele</h2><a href="#" id="btnGoals" class="muted">Ziele ändern</a></div><div class="goals" id="goalBox" style="margin-top:8px"></div></div>
-    <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Meine Abzeichen</h2><a href="#" id="toBadges" class="muted">alle ansehen</a></div><div class="shelf" id="shelf" style="margin-top:8px"></div></div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><h2 style="margin:0">Mein Fortschritt</h2><a href="#" id="btnGoals" class="muted">Ziele ändern</a></div>
+      <div class="xp" style="margin-top:10px"><div id="xpFill"></div><span><b id="xpLvl">Lv.1</b><b id="xpTxt"></b></span></div>
+      <div class="prow"><div id="miniBox"></div><div class="goals" id="goalBox"></div></div>
+    </div>
     <div class="card"><h2>Heute</h2><div id="todayBox" class="muted"></div></div>
+    <div class="card"><h2>Lern-Musik</h2><div class="chips scroll" id="musicChips"></div><input type="range" class="vol" id="musicVol" min="0" max="100" value="50"></div>
+    <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Meine Abzeichen</h2><a href="#" id="toBadges" class="muted">alle ansehen</a></div><div class="shelf" id="shelf" style="margin-top:8px"></div></div>
   </section>
 
   <!-- STADT -->
@@ -558,7 +578,7 @@ $("#btnStart").onclick=()=>{
 };
 $("#btnStop").onclick=()=>finish(false);
 let focusOn=localStorage.getItem("ls_focus")==="1",wakeL=null;
-function drawFocus(){$("#focusChip").classList.toggle("on",T?!!T.focus:focusOn);$("#focusChip").textContent="Fokus-Modus"+(T&&T.focus?(T.breaks?` · ${T.breaks}x verlassen`:" · makellos"):focusOn?" an":"")}
+function drawFocus(){$("#focusChip").classList.toggle("on",T?!!T.focus:focusOn);$("#focusChip").textContent=(T?!!T.focus:focusOn)?"An":"Aus"}
 $("#focusChip").onclick=()=>{if(T)return toast("Fokus-Modus vor dem Start wählen");focusOn=!focusOn;localStorage.setItem("ls_focus",focusOn?"1":"0");drawFocus();
   toast(focusOn?"Fokus an: App offen lassen = +25 % Münzen. Jedes Verlassen kostet 15 %.":"Fokus-Modus aus")};
 async function wake(on){try{if(on&&"wakeLock" in navigator&&!document.hidden)wakeL=await navigator.wakeLock.request("screen");else if(!on&&wakeL){wakeL.release();wakeL=null}}catch(e){}}
@@ -571,6 +591,8 @@ function persistT(){T?localStorage.setItem("ls_timer",JSON.stringify(T)):localSt
 function restoreTimer(){if(T){tech=TECH.find(t=>t.id===T.tech)||TECH[0];$("#inSubject").value=T.subject||"";if(T.cid)courseId=T.cid}renderTech();drawCourses();runTick();if(T)setLive()}
 function runTick(){clearInterval(tick);tick=setInterval(step,500);step()}
 function step(){
+  $("#timerCard").classList.toggle("running",!!T);
+  $("#runInfo").textContent=T?[T.course,(TECH.find(x=>x.id===T.tech)||{}).n||(T.cls?"Seminar":""),T.subject,T.focus?(T.breaks?`Fokus · ${T.breaks}x verlassen`:"Fokus makellos"):""].filter(Boolean).join(" · "):"";
   if(!T){$("#btnStart").textContent="Start";$("#phase").textContent="Bereit";clearInterval(tick);return}
   const now=T.paused||Date.now(), el=(now-T.phaseStart)/1000;
   $("#btnStart").textContent=T.paused?"Weiter":"Pause";
