@@ -237,6 +237,7 @@
 
   <!-- BATTLE -->
   <section id="v-battle" class="hidden">
+    <div class="chips hidden" id="grpQuick" style="justify-content:flex-start;margin-bottom:8px"></div>
     <div class="card">
       <h2>Wochen-Battle</h2>
       <p class="muted" id="weekInfo"></p>
@@ -272,6 +273,10 @@
       <button class="btn ghost" id="btnAddCourse2" style="margin-top:10px">+ Kurs hinzufügen</button></div>
     <div class="card"><h2>Gästebuch</h2><div id="giftLog" class="muted" style="margin-bottom:8px"></div><div id="guestbook" class="muted"></div></div>
     <div class="card" id="badgeCard"><h2>Abzeichen</h2><div id="badges" class="crests"></div></div>
+    <div class="card"><h2>Meine Gruppen</h2><p class="muted" style="margin:0 0 8px">Deine Welt und dein Fortschritt bleiben immer gleich. Du siehst jeweils die Leute der aktiven Gruppe.</p>
+      <div class="chips" id="grpList" style="justify-content:flex-start"></div>
+      <div class="row" style="align-items:flex-end;margin-top:8px"><label style="flex:2">Gruppen-Code<input id="grpCode" maxlength="30" placeholder="z.B. uni-freunde"></label><label style="flex:1">PIN<input id="grpPin" type="password" inputmode="numeric" maxlength="12"></label></div>
+      <button class="btn ghost" id="btnJoinGrp" style="margin-top:8px">+ Gruppe beitreten</button></div>
     <div class="card"><h2>Benachrichtigungen</h2><p class="muted" id="notifInfo"></p><button class="btn ghost" id="btnNotif">Benachrichtigungen erlauben</button></div>
     <div class="card"><button class="btn ghost" id="btnLogout">Abmelden</button> <p class="muted" id="syncInfo"></p></div>
   </section>
@@ -374,20 +379,27 @@ async function loadUser(id){
 let saveT=null;
 let dirty=0;
 function save(){clearTimeout(saveT);dirty=Date.now();saveT=setTimeout(async()=>{
-  const id=key(me.group,me.name);
+  const id=myId();
   if(db){const at=dirty;await db.collection("lernstadt").doc(id).set(me);if(dirty===at)dirty=0}
   else localStorage.setItem("ls_u_"+id,JSON.stringify(me));
 },300);render()}
 let seasonChecked=false;
+// Mitglieder einer Gruppe: neue Profile listen ihre Gruppen in "groups", alte nur in "group"
+const inGroup=(u,g)=>!u.alias&&(u.groups?u.groups.includes(g):u.group===g);
+let unsub2=null;
 function listenGroup(){
-  if(unsub)unsub();
-  if(db){unsub=db.collection("lernstadt").where("group","==",me.group).onSnapshot(s=>{
-    others={};s.forEach(d=>{others[d.id]=d.data()});
-    const mine=others[key(me.group,me.name)]; if(mine && mine.coins!==undefined && !timerRunning() && !dirty) me={...mine};
+  if(unsub)unsub();if(unsub2)unsub2();
+  if(db){const g=me.group,A={},B={};
+    const merge=()=>{if(!me||me.group!==g)return;others={};[A,B].forEach(X=>Object.entries(X).forEach(([id,u])=>{if(inGroup(u,g))others[id]=u}));onGroupData()};
+    unsub2=db.collection("lernstadt").where("groups","array-contains",g).onSnapshot(s=>{for(const k in B)delete B[k];s.forEach(d=>B[d.id]=d.data());merge()});
+    unsub=db.collection("lernstadt").where("group","==",g).onSnapshot(s=>{for(const k in A)delete A[k];s.forEach(d=>A[d.id]=d.data());merge()});
+  }else{others={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith("ls_u_")){const u=JSON.parse(localStorage.getItem(k));if(inGroup(u,me.group))others[k.slice(5)]=u}}}
+}
+function onGroupData(){{
+    const mine=others[myId()]; if(mine && mine.coins!==undefined && !timerRunning() && !dirty) me={...mine,group:me.group,id:myId()};
     if(!seasonChecked){seasonChecked=true;checkSeason();setTimeout(()=>showRecap(),1500)}
     render();
-  })}else{others={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith("ls_u_")){const u=JSON.parse(localStorage.getItem(k));if(u.group===me.group)others[k.slice(5)]=u}}}
-}
+}}
 
 // ---------- Login ----------
 $("#modeInfo").textContent = db ? "Online-Sync aktiv – Fortschritt wird auf allen Geräten gespeichert." : "Offline-Modus: Firebase ist noch nicht eingerichtet, Daten bleiben nur auf diesem Gerät (siehe README).";
@@ -401,13 +413,15 @@ $("#btnLogin").onclick=async()=>{
   catch(e){btn.disabled=false;btn.textContent="Los geht's";$("#modeInfo").textContent="Fehler: "+e.message;return toast("Verbindung fehlgeschlagen")}
   btn.disabled=false;btn.textContent="Los geht's";
   if(u && u.pinHash!==ph) return toast("Falsche PIN für diesen Namen");
+  let realId=id;
+  if(u&&u.alias){if(u.removed)u=null;else{realId=u.alias;u=await loadUser(realId);if(!u)return toast("Profil nicht gefunden")}}
   if(!u){u=blank(name,group,ph);toast("Neue Stadt gegründet! 30 Startmünzen")}
-  me=u; localStorage.setItem("ls_session",JSON.stringify({name,group,ph}));
+  u.id=realId;u.group=group;me=u;localStorage.setItem("ls_session",JSON.stringify({id:realId,tok:u.pinHash,group}));
   start(); save();
 };
 async function autoLogin(){const s=JSON.parse(localStorage.getItem("ls_session")||"null");if(!s)return;
-  try{const u=await loadUser(key(s.group,s.name));if(u&&u.pinHash===s.ph){me=u;start()}}catch(e){}}
-function start(){if(!db)setTimeout(checkSeason,500);if(!me.badges){me.badges=earnedBadges(me).map(b=>b.id);save()}$("#v-login").classList.add("hidden");$("#nav").classList.remove("hidden");listenGroup();listenDuels();listenVisits();show("lernen");restoreTimer()}
+  try{const id=s.id||key(s.group,s.name),u=await loadUser(id);if(u&&!u.alias&&u.pinHash===(s.tok||s.ph)){u.id=id;if(s.group&&(u.groups||[u.group]).includes(s.group))u.group=s.group;me=u;start()}}catch(e){}}
+function start(){me.id=me.id||key(me.group,me.name);if(!me.groups){me.groups=[me.group];save()}if(!me.groups.includes(me.group)){me.groups.push(me.group);save()}if(!db)setTimeout(checkSeason,500);if(!me.badges){me.badges=earnedBadges(me).map(b=>b.id);save()}$("#v-login").classList.add("hidden");$("#nav").classList.remove("hidden");listenGroup();listenDuels();listenVisits();show("lernen");restoreTimer()}
 $("#btnLogout").onclick=()=>{localStorage.removeItem("ls_session");location.reload()};
 
 // ---------- Navigation ----------
@@ -784,7 +798,7 @@ $("#btnBack").onclick=()=>{curIsland=0;viewing=null;render()};
 function weekStart(){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getTime()}
 function weekMin(u){const ws=weekStart();return(u.sessions||[]).filter(s=>s.at>=ws).reduce((a,s)=>a+s.min,0)}
 function level(min){return Math.floor(Math.sqrt(min/30))+1}
-function allUsers(){const o={...others};o[key(me.group,me.name)]=me;return o}
+function allUsers(){const o={...others};o[myId()]=me;return o}
 
 // ---------- Duelle ----------
 let duels={}, unsubD=null;
@@ -851,7 +865,7 @@ function listenDuels(){
   if(db){unsubD=db.collection("lernstadt_duels").where("group","==",me.group).onSnapshot(s=>{duels={};s.forEach(d=>duels[d.id]=d.data());settle();notifyDuels();render()})}
   else{duels={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith("ls_d_")){const d=JSON.parse(localStorage.getItem(k));if(d.group===me.group)duels[d.id]=d}}settle()}
 }
-const myId=()=>key(me.group,me.name);
+const myId=()=>me.id||key(me.group,me.name);
 function duelMin(uid,d){const u=allUsers()[uid];if(!u||!d.start)return 0;const end=Math.min(d.end,Date.now());
   return(u.sessions||[]).filter(s=>s.at>=d.start&&s.at<=end).reduce((a,s)=>a+s.min,0)}
 // Jede Person zahlt sich ihren Gewinn selbst aus (man schreibt nur ins eigene Profil)
@@ -931,6 +945,7 @@ function render(){
     $("#feed").innerHTML=feed.map(s=>`<b>${esc(s.name)}</b> hat ${s.min} Min ${s.course?esc(s.course)+" ":""}gelernt (${s.tech}${s.subject?", "+esc(s.subject):""}) · ${new Date(s.at).toLocaleString([], {weekday:"short",hour:"2-digit",minute:"2-digit"})}`).join("<br>")||"Noch keine Sessions."}
   if(view==="innen")drawInterior();
   if(view==="seminar")drawSeminar();
+  drawGroups();
   if(view==="profil"){drawNotif();drawWardrobe();drawCourseStats();drawGuestbook();drawPet();drawHeat();drawGiftLog();$("#pName").textContent=""+me.name+" · Gruppe „"+me.group+"“";
     const techs={};(me.sessions||[]).forEach(s=>techs[s.tech]=(techs[s.tech]||0)+s.min);
     $("#pStats").innerHTML=`Level <b>${level(me.totalMin)}</b> · Gesamt <b>${hm(me.totalMin)}</b> · Diese Woche <b>${hm(weekMin(me))}</b> · Streak <b>${me.streak||0} </b><br><br>`+Object.entries(techs).map(([k,v])=>`${k}: ${hm(v)}`).join("<br>");
@@ -1209,6 +1224,30 @@ function drawSeminar(){if(!me)return;const c=cls(),S=seated(),joined=inClass()&&
       ${joined?`<button class="btn ghost" id="semLeave">Raum verlassen und speichern</button>`:`<button class="btn big" id="semJoin">Hinsetzen und mitlernen</button>`}`;
   $$("#semCtrl [data-st]").forEach(x=>x.onclick=()=>{semTech=+x.dataset.st;drawSeminar()});
   if($("#semTopic"))$("#semTopic").oninput=e=>semTopicV=e.target.value;if($("#semStart"))$("#semStart").onclick=startClass;if($("#semJoin"))$("#semJoin").onclick=joinClass;if($("#semLeave"))$("#semLeave").onclick=leaveClass}
+
+// ---------- Mehrere Gruppen ----------
+function drawGroups(){const G=me.groups||[me.group];
+  const chip=g=>`<span class="chip ${g===me.group?"on":""}" data-grp="${esc(g)}">${esc(g)}</span>`;
+  $("#grpList").innerHTML=G.map(g=>chip(g)+(G.length>1?`<span class="muted" data-leave="${esc(g)}" style="cursor:pointer;margin:0 8px 0 -4px">x</span>`:"")).join("");
+  $("#grpQuick").classList.toggle("hidden",G.length<2);$("#grpQuick").innerHTML=`<span class="muted" style="align-self:center;font-weight:600">Gruppe:</span>`+G.map(chip).join("");
+  $$("[data-grp]").forEach(c=>c.onclick=()=>switchGroup(c.dataset.grp));
+  $$("[data-leave]").forEach(c=>c.onclick=()=>leaveGroup(c.dataset.leave))}
+function switchGroup(g){if(g===me.group)return;if(T&&T.cls)return toast("Verlasse zuerst den Seminarraum");
+  me.group=g;others={};duels={};visits={};gifts={};seenDuels=null;viewing=null;if(visitState)sendVisit(false);
+  localStorage.setItem("ls_session",JSON.stringify({...JSON.parse(localStorage.getItem("ls_session")||"{}"),group:g}));
+  save();listenGroup();listenDuels();listenVisits();sfx("click");toast(`Gruppe „${g}“ aktiv`)}
+$("#btnJoinGrp").onclick=async()=>{const g=$("#grpCode").value.trim().toLowerCase(),pin=$("#grpPin").value.trim();
+  if(!g||pin.length<4)return toast("Bitte Gruppen-Code und eine PIN (mind. 4) eingeben");
+  if((me.groups||[]).includes(g)){$("#grpCode").value="";return switchGroup(g)}
+  const aid=key(g,me.name);
+  if(db&&aid!==myId()){const ex=await loadUser(aid);
+    if(ex&&!(ex.alias===myId())&&!(ex.alias&&ex.removed))return toast(`In „${g}“ gibt es schon jemanden namens ${me.name}`);
+    await db.collection("lernstadt").doc(aid).set({alias:myId(),name:me.name,group:g,pinHash:await hash(g+"|"+pin),created:Date.now()})}
+  me.groups=[...(me.groups||[me.group]),g];$("#grpCode").value="";$("#grpPin").value="";switchGroup(g);
+  toast(`Du bist jetzt in „${g}“. Dort meldest du dich mit dieser PIN an.`)};
+async function leaveGroup(g){const G=me.groups||[];if(G.length<2)return;if(!confirm(`Gruppe „${g}“ verlassen? Deine Welt bleibt erhalten.`))return;
+  me.groups=G.filter(x=>x!==g);const aid=key(g,me.name);if(db&&aid!==myId())db.collection("lernstadt").doc(aid).set({removed:true},{merge:true}).catch(()=>{});
+  if(me.group===g)switchGroup(me.groups[0]);else save()}
 
 const hm=m=>m>=60?Math.floor(m/60)+"h "+(m%60)+"m":m+"m";
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
