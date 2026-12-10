@@ -475,6 +475,8 @@ const SHOP=[
  {id:"library",n:"Bibliothek",p:160,u:270,c:"shop"},{id:"post",n:"Post",p:90,u:120,c:"shop"},{id:"foodtruck",n:"Foodtruck",p:60,u:60,c:"shop"},{id:"music",n:"Musikladen",p:130,u:210,c:"shop"},
  {id:"fern",n:"Farn",p:6,u:0,c:"plant"},{id:"lavender",n:"Lavendel",p:8,u:30,c:"plant"},{id:"birch",n:"Birke",p:18,u:50,c:"plant"},{id:"rosebush",n:"Rosenbusch",p:14,u:80,c:"plant"},{id:"bamboo",n:"Bambus",p:16,u:160,c:"plant"},{id:"oak",n:"Große Eiche",p:60,u:250,c:"plant"},
  {id:"riverbridge",n:"Flussbrücke",p:20,u:0,c:"terrain"},
+ {id:"crop_carrot",n:"Karotten",p:4,u:0,c:"garden",ml:"wächst in 30 Lernmin"},{id:"crop_tomato",n:"Tomaten",p:8,u:0,c:"garden",ml:"wächst in 60 Lernmin"},
+ {id:"crop_strawberry",n:"Erdbeeren",p:12,u:30,c:"garden",ml:"wächst in 90 Lernmin"},{id:"crop_pumpkin",n:"Riesenkürbis",p:20,u:60,c:"garden",ml:"wächst in 150 Lernmin"},
  {id:"rocks",n:"Felsen",p:5,u:0,c:"deco"},{id:"stump",n:"Baumstumpf",p:4,u:0,c:"deco"},{id:"planter",n:"Blumenkübel",p:7,u:0,c:"deco"},{id:"birdhouse",n:"Vogelhaus",p:10,u:20,c:"deco"},{id:"signpost",n:"Wegweiser",p:9,u:40,c:"deco"},
  {id:"hay",n:"Heuballen",p:8,u:60,c:"deco"},{id:"gardentable",n:"Gartentisch",p:14,u:70,c:"deco"},{id:"beehive",n:"Bienenstock",p:15,u:100,c:"deco"},{id:"scarecrow",n:"Vogelscheuche",p:15,u:120,c:"deco"},{id:"rosearch",n:"Rosenbogen",p:22,u:140,c:"deco"},
  {id:"gazebo",n:"Pavillon",p:160,u:300,c:"special"},{id:"carousel",n:"Karussell",p:260,u:480,c:"special"},
@@ -496,7 +498,7 @@ const SHOP=[
  {id:"castle",n:"Schloss",p:600,u:1200,c:"special"},{id:"ferris",n:"Riesenrad",p:800,u:1800,c:"special"},
  {id:"dragon",n:"Babydrache",p:1000,u:2400,c:"special"},{id:"rocket",n:"Raumstation",p:1500,u:3000,c:"special"},
 ];
-const CATS=[["ground","Boden"],["terrain","Gelände"],["plant","Pflanzen"],["house","Häuser"],["shop","Läden"],["deco","Deko"],["special","Besonderes"],["season","Saison"]];
+const CATS=[["ground","Boden"],["terrain","Gelände"],["garden","Garten"],["plant","Pflanzen"],["house","Häuser"],["shop","Läden"],["deco","Deko"],["special","Besonderes"],["season","Saison"]];
 function lockReason(s){if(me.totalMin<s.u)return"ab "+s.u+" Min";if(s.mo&&!s.mo.includes(new Date().getMonth()))return"nur "+s.ml;
   if(s.tr&&!(me.trophies||[]).some(t=>t.r===s.tr))return"Platz "+s.tr+" in einer Saison";return""}
 let shopCat="plant";
@@ -512,7 +514,11 @@ window.HUSS_FP={fp:fpOf,vs:vsOf};
 function occMap(c){const m={};(c||[]).forEach((id,i)=>{if(!id)return;const f=fpOf(id);for(let a=0;a<f;a++)for(let b=0;b<f;b++)m[i+a*SIZE+b]=i});return m}
 function fits(c,id,i,ignore){const f=fpOf(id),x=i%SIZE,z=Math.floor(i/SIZE);if(i<0||x+f>SIZE||z+f>SIZE)return false;const m=occMap(c);
   const H=me.height||{},G=me.ground||{},h0=H[curIsland+":"+i]||0;
-  for(let a=0;a<f;a++)for(let b=0;b<f;b++){const j=i+a*SIZE+b,o=m[j];if(o!==undefined&&o!==ignore)return false;if((H[curIsland+":"+j]||0)!==h0||(G[curIsland+":"+j]==="river")!==(id==="riverbridge"))return false}return true}
+  for(let a=0;a<f;a++)for(let b=0;b<f;b++){const j=i+a*SIZE+b,o=m[j];if(o!==undefined&&o!==ignore)return false;if((H[curIsland+":"+j]||0)!==h0||(G[curIsland+":"+j]==="river")!==(id==="riverbridge"))return false;if(id.startsWith("crop_")&&G[curIsland+":"+j]!=="soil")return false}return true}
+const CROP={crop_carrot:[30,12],crop_tomato:[60,25],crop_strawberry:[90,40],crop_pumpkin:[150,70]};
+function harvest(A,ka,c){const id=c[A],[need,rew]=CROP[id],at=(me.crops||{})[ka]??me.totalMin,left=need-(me.totalMin-at);
+  if(left>0){toast(`${shopById[id].n} wachsen noch: ${left} Lernminuten`);return}
+  c[A]=null;delete me.crops[ka];me.coins+=rew;sfx("coin");toast(`${shopById[id].n} geerntet: +${rew} Münzen`);save()}
 function stairDir(i){const H=me.height||{},h=H[curIsland+":"+i]||0,x=i%SIZE,z=Math.floor(i/SIZE);
   const D=[[0,-1],[-1,0],[0,1],[1,0]];for(let r=0;r<4;r++){const nx=x+D[r][0],nz=z+D[r][1];if(nx<0||nz<0||nx>=SIZE||nz>=SIZE)continue;if((H[curIsland+":"+(nz*SIZE+nx)]||0)===h+1)return r}return -1}
 function anchorFor(c,id,i,ignore){if(fpOf(id)===1)return fits(c,id,i,ignore)?i:-1;for(const d of [0,-1,-SIZE,-SIZE-1]){const j=i+d;if(d===-1||d===-SIZE-1){if(i%SIZE===0)continue}if(fits(c,id,j,ignore))return j}return -1}
@@ -905,6 +911,9 @@ function drawPaint(){$("#paintBar").classList.toggle("hidden",mode!=="paint");if
   const row=(arr,part)=>arr.map(c=>`<span class="chip sw${paintSel.part===part&&paintSel.col===c?" on":""}" data-p="${part}" data-c="${c}" style="background:${c}"></span>`).join("");
   $("#paintWall").innerHTML=row(PAINT,"wall");$("#paintRoof").innerHTML=row(ROOFC,"roof");
   $$("#paintBar [data-p]").forEach(e=>e.onclick=()=>{paintSel={part:e.dataset.p,col:e.dataset.c};drawPaint()})}
+window.onResidentTalk=(r,own)=>{if(!own||!me)return;const k=r.isl+":"+r.k+":"+r.name,dk=dayKey();me.friends=me.friends||{};const f=me.friends[k]||{n:0,d:""};
+  if(f.d===dk)return;f.n++;f.d=dk;me.friends[k]=f;const G={3:15,7:40,15:100}[f.n];
+  if(G){me.coins+=G;sfx("coin");toast(`${r.name} mag dich sehr! Geschenk: +${G} Münzen (Freundschaft ${f.n})`)}else toast(`Freundschaft mit ${r.name}: ${f.n}`);save()};
 function tileClick(i,fx,fz){
   if(viewing)return;
   const c=getCity(me,curIsland);if(!c)return;
@@ -926,6 +935,7 @@ function tileClick(i,fx,fz){
       me.paint=me.paint||{};const pt=me.paint[a];delete me.paint[a];if(pt)me.paint[curIsland+":"+to]=pt;if(me.off)delete me.off[a];setOff(to,id,fx,fz);
       moveFrom=null;sfx("click");save()}
     render();return}
+  if(mode==="build"&&A!==undefined&&CROP[c[A]])return harvest(A,ka,c);
   if(!sel)return toast("Wähle zuerst etwas im Laden aus");
   const s=shopById[sel]; if(lockReason(s))return;
   if(me.coins<s.p)return toast("Nicht genug Münzen – ab ans Lernen!");
@@ -941,10 +951,11 @@ function tileClick(i,fx,fz){
     me.coins-=s.p;sfx("place");save();return}
   let at=anchorFor(c,sel,i);
   if(at<0&&fpOf(sel)===1&&A!==undefined&&fpOf(c[A])===1){const old=shopById[c[A]];me.coins+=Math.floor((old?old.p:0)/2);c[A]=null;at=A}
+  if(at<0&&CROP[sel])return toast("Gemüse wächst nur auf Beet-Erde (Laden: Boden)");
   if(at<0)return toast(fpOf(sel)===2?`${s.n} braucht 2×2 freie, gleich hohe Felder`:"Hier ist kein Platz");
   let sr=-1;if(sel==="riverbridge"){const x=at%SIZE,R=j=>me.ground[curIsland+":"+j]==="river";sr=(x>0&&R(at-1))||(x<SIZE-1&&R(at+1))?0:1}
   if(sel==="stairs"||sel==="ladder"){sr=stairDir(at);if(sr<0)return toast(`${s.n} muss direkt neben einen Hügel, der eine Stufe höher ist`)}
-  me.coins-=s.p;c[at]=sel;delete me.rot[curIsland+":"+at];if(sr>=0)me.rot[curIsland+":"+at]=sr;setOff(at,sel,fx,fz);sfx("place");save();checkWish(curIsland);
+  me.coins-=s.p;c[at]=sel;delete me.rot[curIsland+":"+at];if(sr>=0)me.rot[curIsland+":"+at]=sr;setOff(at,sel,fx,fz);if(CROP[sel]){me.crops=me.crops||{};me.crops[curIsland+":"+at]=me.totalMin}sfx("place");save();checkWish(curIsland);
 }
 // ---------- Figur & Kleidung ----------
 const CLOTH=[["coral","Koralle","#f2877a"],["red","Rot","#d9545f"],["pink","Rosa","#f6a6c1"],["lilac","Flieder","#cbb6ea"],["purple","Lila","#b59be0"],["blue","Hellblau","#7fa8e8"],["navy","Marine","#2f3a6a"],["denim","Jeans","#4a6a9a"],["mint","Mint","#9fe0c8"],["sage","Salbei","#9fbf98"],["green","Grün","#6fbf5a"],["yellow","Gelb","#ffd56a"],["khaki","Khaki","#c9b48a"],["beige","Beige","#eadcc4"],["cream","Creme","#f6ecd8"],["brown","Braun","#8a5a3e"],["grey","Grau","#9aa0ad"],["black","Schwarz","#3a3a48"],["white","Weiß","#f7f7f7"]];
