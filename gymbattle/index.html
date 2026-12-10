@@ -46,6 +46,8 @@
   <div class="card session" id="h-session"></div>
   <h2>Live</h2>
   <div class="card list" id="h-live"></div>
+  <h2>Gym-Dates <button class="link" id="h-newdate">+ Vorschlagen</button></h2>
+  <div id="h-dates"></div>
   <h2>Wochen-Ranking <span class="sub" id="h-days"></span></h2>
   <div class="card list" id="h-rank"></div>
 </section>
@@ -59,6 +61,13 @@
   </div>
   <div class="chips" id="f-quick"></div>
   <div id="f-list"></div>
+</section>
+
+<!-- KRAFT -->
+<section class="view" id="v-lift">
+  <header class="top"><h1>Kraft</h1></header>
+  <p class="muted pad">Tippe auf eine Übung für die Anleitung und um Sätze und Rekorde einzutragen.</p>
+  <div class="grid" id="k-list"></div>
 </section>
 
 <!-- CHALLENGES -->
@@ -77,32 +86,21 @@
     <button class="btn primary" id="p-invite">Freundin einladen</button>
   </div>
   <div class="card stats" id="p-stats"></div>
+  <div class="card">
+    <div class="item" style="padding:0"><div class="grow"><div class="t">Push-Benachrichtigungen</div><div class="s" id="p-pushtxt">Wenn deine Crew trainiert oder dir schreibt</div></div><button class="pill" id="p-push">Aktivieren</button></div>
+  </div>
   <h2>Verlauf</h2>
   <div class="card list" id="p-hist"></div>
   <button class="btn" id="p-add">Workout nachtragen</button>
   <button class="btn ghost danger" id="p-leave">Crew verlassen</button>
 </section>
 
-<!-- SHEET: Workout -->
-<div class="sheet" id="sheet" hidden>
-  <div class="sheet-card">
-    <h3 id="s-title">Workout</h3>
-    <label>Art</label>
-    <div class="chips" id="s-types"></div>
-    <div id="s-extra">
-      <div class="row">
-        <div><label for="s-min">Minuten</label><input id="s-min" type="number" inputmode="numeric" value="45"></div>
-        <div><label for="s-int">Intensität</label><select id="s-int"><option value="1">Locker</option><option value="1.3" selected>Normal</option><option value="1.6">Hart</option></select></div>
-      </div>
-      <label for="s-note">Notiz / Rekord</label><input id="s-note" placeholder="z. B. PR Kreuzheben 80 kg">
-    </div>
-    <div class="row"><button class="btn" id="s-cancel">Abbrechen</button><button class="btn primary" id="s-ok">Speichern</button></div>
-  </div>
-</div>
+<div class="sheet" id="sheet" hidden><div class="sheet-card" id="sheet-card"></div></div>
 
 <nav id="nav" hidden>
   <button data-v="home"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
   <button data-v="feed"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/></svg>Aktivität<i class="dot" id="n-dot" hidden></i></button>
+  <button data-v="lift"><svg viewBox="0 0 24 24"><path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/></svg>Kraft</button>
   <button data-v="chal"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/></svg>Challenges</button>
   <button data-v="me"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Profil</button>
 </nav>

@@ -5,6 +5,8 @@ const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 export const isDemo = !firebaseConfig.databaseURL;
 
 let api;
+export let pushSupported = false;
+export let enablePush = async () => { throw new Error('push'); };
 
 if (!isDemo) {
   const { initializeApp } = await import(FB + 'firebase-app.js');
@@ -14,6 +16,12 @@ if (!isDemo) {
   const db = d.getDatabase(app);
   const auth = a.getAuth(app);
   const cred = await a.signInAnonymously(auth);
+  pushSupported = !!firebaseConfig.vapidKey && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  enablePush = async () => {
+    if (await Notification.requestPermission() !== 'granted') throw new Error('denied');
+    const m = await import(FB + 'firebase-messaging.js');
+    return m.getToken(m.getMessaging(app), { vapidKey: firebaseConfig.vapidKey, serviceWorkerRegistration: await navigator.serviceWorker.ready });
+  };
   api = {
     uid: cred.user.uid,
     now: () => Date.now(),

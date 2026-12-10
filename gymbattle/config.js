@@ -5,5 +5,7 @@ export const firebaseConfig = {
   authDomain: "",
   databaseURL: "",
   projectId: "",
-  appId: ""
+  appId: "",
+  // Für Push: Projekteinstellungen → Cloud Messaging → Web-Push-Zertifikate → Schlüsselpaar
+  vapidKey: ""
 };
