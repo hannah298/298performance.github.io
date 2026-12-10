@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#f4efe6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Lichtung">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Lichtung – statt Doomscrolling</title>
+<style>
+:root{--bg:#f4efe6;--card:#fbf8f2;--ink:#2e2b26;--muted:#8a8378;--line:#e6dfd2;--sage:#6f8f7a;--sage2:#4f6d5a;--sand:#e9e1d1;--nav:72px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;letter-spacing:-.01em}
+.serif{font-family:"Iowan Old Style","Palatino Linotype",Georgia,serif}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+.view{position:fixed;inset:0 0 calc(var(--nav) + env(safe-area-inset-bottom)) 0;display:none;overflow-y:auto}
+.view.on{display:block}
+header.top{position:fixed;top:0;left:0;right:0;z-index:5;padding:calc(10px + env(safe-area-inset-top)) 20px 10px;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
+header.top h1{margin:0;font-weight:400;font-size:22px;color:var(--sage2)}
+.dots{display:flex;gap:4px}
+.dots i{width:6px;height:6px;border-radius:50%;background:var(--line);transition:.4s}
+.dots i.done{background:var(--sage)}
+/* FEED */
+#feed{scroll-snap-type:y mandatory;overscroll-behavior:contain}
+.slide{height:100%;scroll-snap-align:start;scroll-snap-stop:always;display:flex;align-items:center;justify-content:center;padding:calc(56px + env(safe-area-inset-top)) 18px 18px}
+.card{width:100%;max-width:480px;max-height:100%;overflow-y:auto;background:var(--card);border-radius:28px;padding:28px 26px 22px;border:1px solid var(--line);box-shadow:0 10px 40px -20px rgba(60,50,30,.25);position:relative;animation:rise .7s ease both}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.card .meta{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted);margin-bottom:18px}
+.tag{display:inline-flex;align-items:center;gap:6px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;font-size:11px}
+.tag b{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:400;font-size:12px}
+.lvl{padding:4px 10px;border-radius:20px;background:var(--sand);font-size:11px}
+.lvl.neu{background:#e4ecdf;color:var(--sage2)}
+.card h2{font-family:"Iowan Old Style","Palatino Linotype",Georgia,serif;font-weight:400;font-size:28px;line-height:1.18;margin:0 0 14px}
+.card p{font-size:17px;line-height:1.6;margin:0 0 12px;color:#3e3a33}
+.more{border-top:1px dashed var(--line);margin-top:10px;padding-top:12px;font-size:15px;line-height:1.55;color:#5d574d;display:none}
+.card.open .more{display:block;animation:rise .4s}
+.acts{display:flex;justify-content:space-between;align-items:center;margin-top:16px}
+.btn{padding:11px 16px;border-radius:14px;background:var(--sand);font-size:14px;font-weight:500}
+.btn.pri{background:var(--sage);color:#fff}
+.heart{font-size:22px;width:44px;height:44px;border-radius:50%;color:var(--muted);transition:.3s}
+.heart.on{color:#c26a6a;transform:scale(1.15)}
+.opt{display:block;width:100%;text-align:left;padding:14px 16px;margin:8px 0;border-radius:14px;border:1px solid var(--line);background:#fff;font-size:16px;transition:.3s}
+.opt.right{background:#e4ecdf;border-color:var(--sage)}
+.opt.wrong{background:#f5e3df;border-color:#d4a39a}
+.word{font-size:44px!important;margin-bottom:4px!important}
+.lang{color:var(--muted);font-style:italic;margin-bottom:16px}
+.think{background:linear-gradient(160deg,#fbf8f2,#efe9dc)}
+.think textarea{width:100%;min-height:80px;border:1px solid var(--line);border-radius:14px;padding:12px;font:inherit;font-size:15px;background:#fff;resize:none;outline:none}
+.wiki img{width:100%;max-height:200px;object-fit:cover;border-radius:16px;margin-bottom:16px}
+.end{text-align:center}
+.end .sun{font-size:56px;color:var(--sage);margin:6px 0 10px;animation:breath 6s ease-in-out infinite}
+@keyframes breath{50%{transform:scale(1.15);opacity:.7}}
+.hint{text-align:center;color:var(--muted);font-size:12px;margin-top:14px;opacity:.8}
+/* PAGES */
+.page{padding:calc(60px + env(safe-area-inset-top)) 18px 30px;max-width:520px;margin:0 auto}
+.page h3{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:26px 0 10px}
+.big{font-family:"Iowan Old Style",Georgia,serif;font-size:30px;font-weight:400;margin:0 0 6px}
+.sub{color:var(--muted);margin:0 0 10px;line-height:1.5}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;text-align:left;min-height:96px;display:flex;flex-direction:column;justify-content:space-between}
+.tile .ic{font-size:22px}
+.tile .nm{font-weight:600;font-size:15px}
+.tile small{color:var(--muted)}
+.bar{height:4px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%}
+.list .item{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:10px 0}
+.list .item h4{margin:0 0 6px;font-family:Georgia,serif;font-weight:400;font-size:19px}
+.list .item p{margin:0;color:#5d574d;font-size:14px;line-height:1.5}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;text-align:center}
+.stat b{display:block;font-family:Georgia,serif;font-size:28px;font-weight:400;color:var(--sage2)}
+.stat small{color:var(--muted);font-size:12px}
+.seg{display:flex;background:var(--sand);border-radius:14px;padding:4px}
+.seg button{flex:1;padding:9px;border-radius:10px;font-size:14px}
+.seg button.on{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+/* GAMES */
+.game{position:fixed;inset:0;z-index:20;background:#1d2a2a;display:none}
+.game.on{display:block}
+.game canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.game .x{position:absolute;top:calc(12px + env(safe-area-inset-top));right:14px;z-index:2;width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:20px;backdrop-filter:blur(6px)}
+.game .gl{position:absolute;top:calc(20px + env(safe-area-inset-top));left:18px;z-index:2;color:rgba(255,255,255,.75);font-size:13px;pointer-events:none}
+.game .gtools{position:absolute;bottom:calc(20px + env(safe-area-inset-bottom));left:0;right:0;display:flex;justify-content:center;gap:10px;z-index:2}
+.game .gtools button{padding:10px 16px;border-radius:20px;background:rgba(255,255,255,.18);color:#fff;font-size:14px;backdrop-filter:blur(6px)}
+.game.light .x,.game.light .gtools button{background:rgba(60,70,60,.12);color:#3e4a42}
+/* NAV */
+nav{position:fixed;left:0;right:0;bottom:0;height:calc(var(--nav) + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:rgba(244,239,230,.92);backdrop-filter:blur(12px);border-top:1px solid var(--line);display:flex;z-index:10}
+nav button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;color:var(--muted)}
+nav button span{font-size:20px;line-height:1}
+nav button.on{color:var(--sage2)}
+.toast{position:fixed;left:50%;bottom:calc(var(--nav) + 20px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:#3e4a42;color:#fff;padding:12px 18px;border-radius:16px;font-size:14px;opacity:0;transition:.5s;z-index:30;max-width:88%;text-align:center;pointer-events:none}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<header class="top"><h1 class="serif">Lichtung</h1><div class="dots" id="dots"></div></header>
+
+<section class="view on" id="feed"></section>
+
+<section class="view" id="themen"><div class="page">
+  <p class="big">Themen</p><p class="sub">Tippe ein Thema an, um alle Karten dazu in Ruhe zu lesen.</p>
+  <div class="grid" id="topicGrid"></div>
+  <div id="topicList" class="list"></div>
+</div></section>
+
+<section class="view" id="welt"><div class="page">
+  <p class="big">Die Welt</p><p class="sub">Kein Ziel, keine Punkte. Einfach abschalten.</p>
+  <div class="grid">
+    <button class="tile" onclick="openGame('teich')"><span class="ic">🌙</span><div><div class="nm">Teich bei Nacht</div><small>Koi füttern, Seerosen pflanzen, Glühwürmchen</small></div></button>
+    <button class="tile" onclick="openGame('blasen')"><span class="ic">🫧</span><div><div class="nm">Luftpolster</div><small>Plopp. Plopp. Plopp.</small></div></button>
+    <button class="tile" onclick="openGame('mandala')"><span class="ic">✺</span><div><div class="nm">Mandala</div><small>Zeichnen mit Spiegelsymmetrie</small></div></button>
+    <button class="tile" onclick="openGame('sand')"><span class="ic">⏳</span><div><div class="nm">Farbsand</div><small>Sand rieseln lassen und schichten</small></div></button>
+  </div>
+  <h3>Atmen</h3>
+  <button class="tile" style="width:100%" onclick="openGame('atem')"><span class="ic">◯</span><div><div class="nm">Eine Minute Ruhe</div><small>Geführte Atmung, 4 – 4 – 6</small></div></button>
+</div></section>
+
+<section class="view" id="ich"><div class="page">
+  <p class="big">Dein Weg</p><p class="sub" id="greet"></p>
+  <div class="stats"><div class="stat"><b id="stStreak">0</b><small>Tage in Folge</small></div><div class="stat"><b id="stSeen">0</b><small>Karten entdeckt</small></div><div class="stat"><b id="stQuiz">0</b><small>Quiz richtig</small></div></div>
+  <h3>Karten pro Tag</h3>
+  <div class="seg" id="amount"><button data-v="6">6 · sanft</button><button data-v="10">10</button><button data-v="15">15 · neugierig</button></div>
+  <h3>Mischung</h3>
+  <div class="seg" id="mix"><button data-v="bekannt">Vertrautes</button><button data-v="beides">Beides</button><button data-v="neu">Neuland</button></div>
+  <h3>Gemerkt</h3><div class="list" id="savedList"></div>
+  <h3>Deine Gedanken</h3><div class="list" id="notesList"></div>
+  <p class="hint">Lichtung erneuert sich jeden Tag mit neuen Karten und dem Wikipedia-Artikel des Tages.</p>
+</div></section>
+
+<div class="game" id="game"><canvas id="gc"></canvas><div class="gl" id="glabel"></div><button class="x" onclick="closeGame()">✕</button><div class="gtools" id="gtools"></div></div>
+
+<nav>
+  <button class="on" data-v="feed"><span>☼</span>Heute</button>
+  <button data-v="themen"><span>❋</span>Themen</button>
+  <button data-v="welt"><span>◠</span>Welt</button>
+  <button data-v="ich"><span>◍</span>Ich</button>
+</nav>
+<div class="toast" id="toast"></div>
+
+<script src="content.js"></script>
+<script src="games.js"></script>
+<script>
+// ---------- state ----------
+const S=Object.assign({seen:{},saved:[],notes:{},quiz:0,quizDone:{},days:[],amount:10,mix:"beides",extra:{}},JSON.parse(localStorage.getItem("lichtung")||"{}"));
+const save=()=>localStorage.setItem("lichtung",JSON.stringify(S));
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const today=new Date(),key=today.toISOString().slice(0,10);
+function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("on");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("on"),3800)}
+// streak
+if(!S.days.includes(key)){S.days.push(key);S.days=S.days.slice(-400);save()}
+function streak(){let n=0,d=new Date();while(S.days.includes(d.toISOString().slice(0,10))){n++;d.setDate(d.getDate()-1)}return n}
+
+// ---------- daily selection (seeded) ----------
+function rng(seed){let h=2166136261;for(const c of seed)h=Math.imul(h^c.charCodeAt(0),16777619);return()=>{h+=0x6D2B79F5;let t=h;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
+function pickDay(n,seed){
+  const r=rng(seed);
+  let pool=CARDS.filter(c=>S.mix==="beides"||c.lvl===S.mix);
+  const sc=c=>(S.seen[c.id]&&S.seen[c.id]!==key?1:0)+r();   // unseen first, random within
+  pool=pool.map(c=>[sc(c),c]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+  // spread topics: no two same topic in a row if avoidable
+  const out=[];const rest=pool.slice();
+  while(out.length<n&&rest.length){let i=rest.findIndex(c=>!out.length||c.top!==out[out.length-1].top);if(i<0)i=0;out.push(rest.splice(i,1)[0])}
+  return out;
+}
+
+// ---------- card rendering ----------
+function cardHTML(c){
+  const T=TOPICS[c.top];
+  const meta=`<div class="meta"><span class="tag"><b style="background:${T.c}">${T.e}</b>${T.n}</span><span class="lvl ${c.lvl}">${c.lvl==="neu"?"Neuland":"Schon mal gehört?"}</span></div>`;
+  const heart=`<button class="heart ${S.saved.includes(c.id)?"on":""}" onclick="toggleSave('${c.id}',this)">♥</button>`;
+  if(c.t==="quiz")return `<div class="card" data-id="${c.id}">${meta}<h2>${c.h}</h2>${c.o.map((o,i)=>`<button class="opt" onclick="answer(this,'${c.id}',${i})">${o}</button>`).join("")}<div class="more">${c.x}</div><div class="acts"><span class="hint" style="margin:0">Rate ruhig – es zählt nichts.</span>${heart}</div></div>`;
+  if(c.t==="think")return `<div class="card think" data-id="${c.id}">${meta}<h2>${c.h}</h2><p>${c.b}</p><textarea placeholder="Wenn du magst, schreib einen Gedanken auf …" oninput="note('${c.id}',this.value)">${esc(S.notes[c.id]||"")}</textarea><div class="acts"><span></span>${heart}</div></div>`;
+  if(c.t==="word")return `<div class="card" data-id="${c.id}">${meta}<h2 class="word">${c.h}</h2><div class="lang">${c.l}</div><p>${c.b}</p><div class="acts"><span class="hint" style="margin:0">Ein Wort für die Sammlung</span>${heart}</div></div>`;
+  return `<div class="card" data-id="${c.id}">${meta}<h2>${c.h}</h2><p>${c.b}</p>${c.m?`<div class="more">${c.m}</div>`:""}<div class="acts">${c.m?`<button class="btn" onclick="this.closest('.card').classList.toggle('open');this.textContent=this.closest('.card').classList.contains('open')?'Weniger':'Tiefer eintauchen'">Tiefer eintauchen</button>`:"<span></span>"}${heart}</div></div>`;
+}
+function toggleSave(id,el){const i=S.saved.indexOf(id);i<0?S.saved.push(id):S.saved.splice(i,1);el.classList.toggle("on");save()}
+function note(id,v){S.notes[id]=v;save()}
+function answer(el,id,i){
+  const card=el.closest(".card");if(card.dataset.done)return;card.dataset.done=1;
+  const c=CARDS.find(x=>x.id===id);const opts=card.querySelectorAll(".opt");
+  opts[c.a].classList.add("right");if(i!==c.a)el.classList.add("wrong");
+  if(i===c.a&&!S.quizDone[id]){S.quiz++;S.quizDone[id]=1;save()}
+  card.classList.add("open");
+}
+
+// ---------- Wikipedia (daily update) ----------
+async function wiki(){
+  const ck="wiki-"+key;const c=localStorage.getItem(ck);if(c)return JSON.parse(c);
+  try{
+    const [y,m,d]=key.split("-");
+    const r=await fetch(`https://de.wikipedia.org/api/rest_v1/feed/featured/${y}/${m}/${d}`);if(!r.ok)throw 0;
+    const j=await r.json();const out={};
+    if(j.tfa)out.tfa={h:j.tfa.titles.normalized,b:j.tfa.extract,img:j.tfa.thumbnail&&j.tfa.thumbnail.source,url:j.tfa.content_urls.mobile.page};
+    if(j.onthisday&&j.onthisday.length){const r2=rng(key+"otd");const e=j.onthisday[Math.floor(r2()*Math.min(8,j.onthisday.length))];out.otd={y:e.year,b:e.text,url:e.pages&&e.pages[0]&&e.pages[0].content_urls.mobile.page}}
+    for(const k of Object.keys(localStorage))if(k.startsWith("wiki-"))localStorage.removeItem(k);
+    localStorage.setItem(ck,JSON.stringify(out));return out;
+  }catch(e){return {}}
+}
+const trim=(s,n)=>s.length>n?s.slice(0,s.lastIndexOf(" ",n))+" …":s;
+function wikiCards(w){
+  const out=[];
+  if(w.tfa)out.push(`<div class="card wiki">${w.tfa.img?`<img src="${esc(w.tfa.img)}" alt="">`:""}<div class="meta"><span class="tag"><b style="background:#8a8378">W</b>Artikel des Tages</span><span class="lvl neu">Wikipedia</span></div><h2>${esc(w.tfa.h)}</h2><p>${esc(trim(w.tfa.b,420))}</p><div class="acts"><a class="btn" href="${esc(w.tfa.url)}" target="_blank" rel="noopener" style="text-decoration:none">Weiterlesen</a><span></span></div></div>`);
+  if(w.otd)out.push(`<div class="card"><div class="meta"><span class="tag"><b style="background:#a67c5b">⌘</b>Heute vor ${today.getFullYear()-w.otd.y} Jahren</span><span class="lvl">${w.otd.y}</span></div><h2>${today.toLocaleDateString("de-DE",{day:"numeric",month:"long"})} ${w.otd.y}</h2><p>${esc(w.otd.b)}</p><div class="acts">${w.otd.url?`<a class="btn" href="${esc(w.otd.url)}" target="_blank" rel="noopener" style="text-decoration:none">Mehr dazu</a>`:"<span></span>"}<span></span></div></div>`);
+  return out;
+}
+
+// ---------- feed ----------
+let feedCards=[];
+async function buildFeed(){
+  const extra=S.extra[key]||0;
+  const cards=pickDay(+S.amount+extra*5,key);
+  const html=cards.map(cardHTML);
+  const w=await wiki();const wc=wikiCards(w);
+  if(wc[0])html.splice(2,0,wc[0]);
+  if(wc[1])html.splice(Math.min(6,html.length),0,wc[1]);
+  feedCards=html;
+  const greet=["Schön, dass du da bist.","Nimm dir Zeit. Hier läuft nichts weg.","Eine Karte nach der anderen."][today.getDate()%3];
+  $("#feed").innerHTML=`<div class="slide"><div class="card end"><div class="sun">☼</div><h2>${greet}</h2><p>Heute warten <b>${html.length} Karten</b> auf dich – Vertrautes und Neuland. Dann ist Schluss für heute. Versprochen.</p><p class="hint">Nach oben wischen ↑</p></div></div>`+
+   html.map(h=>`<div class="slide">${h}</div>`).join("")+
+   `<div class="slide"><div class="card end"><div class="sun">❦</div><h2>Das war's für heute.</h2><p>Du hast heute ${html.length} Gedanken gesammelt. Morgen wartet eine neue Lichtung.</p><div style="display:grid;gap:10px;margin-top:18px"><button class="btn pri" onclick="go('welt')">In die Welt zum Abschalten</button><button class="btn" onclick="go('themen')">In einem Thema stöbern</button>${extra<1?`<button class="btn" onclick="moreCards()">Noch 5 Karten, bitte</button>`:""}</div></div></div>`;
+  dots(html.length);
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){const id=e.target.querySelector(".card")?.dataset.id;if(id&&!S.seen[id]){S.seen[id]=key;save()}updDots()}}),{threshold:.6});
+  document.querySelectorAll("#feed .slide").forEach(s=>io.observe(s));
+}
+function moreCards(){S.extra[key]=1;save();buildFeed().then(()=>toast("5 Karten mehr – danach ist wirklich Pause ✿"))}
+function dots(n){$("#dots").innerHTML="<i></i>".repeat(Math.min(n,20))}
+function updDots(){const f=$("#feed");const i=Math.round(f.scrollTop/f.clientHeight);$("#dots").querySelectorAll("i").forEach((d,k)=>d.classList.toggle("done",k<i))}
+$("#feed").addEventListener("scroll",()=>{clearTimeout(window._sd);window._sd=setTimeout(updDots,100)});
+
+// ---------- topics ----------
+function renderTopics(){
+  $("#topicGrid").innerHTML=Object.entries(TOPICS).map(([k,T])=>{const all=CARDS.filter(c=>c.top===k),s=all.filter(c=>S.seen[c.id]).length;
+    return `<button class="tile" onclick="showTopic('${k}')"><span class="ic" style="color:${T.c}">${T.e}</span><div><div class="nm">${T.n}</div><small>${s} / ${all.length} entdeckt</small><div class="bar"><i style="width:${s/all.length*100}%;background:${T.c}"></i></div></div></button>`}).join("");
+}
+function showTopic(k){
+  const list=$("#topicList");
+  list.innerHTML=`<h3>${TOPICS[k].n}</h3>`+CARDS.filter(c=>c.top===k).map(c=>`<div style="margin:12px 0">${cardHTML(c)}</div>`).join("");
+  list.querySelectorAll(".card").forEach(c=>{S.seen[c.dataset.id]=S.seen[c.dataset.id]||key});save();
+  list.scrollIntoView({behavior:"smooth"});
+}
+// ---------- me ----------
+function renderMe(){
+  $("#stStreak").textContent=streak();$("#stSeen").textContent=Object.keys(S.seen).length;$("#stQuiz").textContent=S.quiz;
+  const h=today.getHours();$("#greet").textContent=(h<11?"Guten Morgen":h<18?"Schönen Tag":"Guten Abend")+". Du hast "+Object.keys(S.seen).length+" von "+CARDS.length+" Karten entdeckt.";
+  document.querySelectorAll("#amount button").forEach(b=>b.classList.toggle("on",b.dataset.v==S.amount));
+  document.querySelectorAll("#mix button").forEach(b=>b.classList.toggle("on",b.dataset.v==S.mix));
+  const sv=S.saved.map(id=>CARDS.find(c=>c.id===id)).filter(Boolean);
+  $("#savedList").innerHTML=sv.length?sv.map(c=>`<div class="item"><h4>${c.h}</h4><p>${c.b||c.x}</p></div>`).join(""):`<p class="sub">Tippe auf ♥, um Karten hier aufzuheben.</p>`;
+  const nt=Object.entries(S.notes).filter(([,v])=>v.trim());
+  $("#notesList").innerHTML=nt.length?nt.map(([id,v])=>`<div class="item"><h4>${(CARDS.find(c=>c.id===id)||{}).h||""}</h4><p>${esc(v)}</p></div>`).join(""):`<p class="sub">Bei Nachdenk-Karten kannst du Gedanken notieren.</p>`;
+}
+["amount","mix"].forEach(id=>$("#"+id).addEventListener("click",e=>{const v=e.target.dataset.v;if(!v)return;S[id]=id==="amount"?+v:v;save();renderMe();buildFeed()}));
+
+// ---------- nav ----------
+function go(v){document.querySelectorAll(".view").forEach(x=>x.classList.toggle("on",x.id===v));document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));
+  $("#dots").style.visibility=v==="feed"?"visible":"hidden";if(v==="themen")renderTopics();if(v==="ich")renderMe()}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>go(b.dataset.v));
+
+// ---------- gentle timer ----------
+let mins=0;setInterval(()=>{if(document.hidden)return;mins++;
+  if(mins===15)toast("Schon 15 Minuten hier. Vielleicht kurz aus dem Fenster schauen? 🌿");
+  if(mins===30)toast("30 Minuten – wie wär's mit einem Glas Wasser und einer Pause?")},60000);
+
+buildFeed();
+if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
