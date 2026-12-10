@@ -495,6 +495,40 @@ function addRiverFall(g, i, d) {
   const sheet = new THREE.Mesh(new THREE.PlaneGeometry(CS * .8, 7.5), fallMat); sheet.position.set(ex + d[0] * .03, TOP - 3.75, ez + d[1] * .03); sheet.rotation.y = Math.atan2(d[0], d[1]); g.add(sheet);
   for (let k = 0; k < 4; k++) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(.25 + k * .06, 0), mistMat); m.position.set(ex + (ax ? (k - 1.5) * .18 : 0), TOP - 7.4 + (k % 2) * .2, ez + (ax ? 0 : (k - 1.5) * .18)); m.userData.mist = k; g.add(m); }
 }
+// Pflanzen passen sich der Jahreszeit an
+const DECID = new Set(["tree", "apple", "cherry", "birch", "oak", "willow", "bush"]);
+const BLOOMS = new Set(["flower", "tulips", "sunflower", "lavender", "rosebush", "berrybush", "hedge", "planter", "cactus", "rosearch"]);
+const BROWNS = new Set([0x8a5a3a, 0x7a4a2a, 0xc9825a, 0xd98b5f]);
+function greenish(hex) { const h = {}; new THREE.Color(hex).getHSL(h); return h.h > .18 && h.h < .45 && h.s > .2; }
+const radOf = o => { const p = o.geometry && o.geometry.parameters; return p ? (p.radius ?? p.radiusTop ?? 1) : 1; };
+function seasonize(m, id) {
+  if (SEASON === "summer") return;
+  const rm = [];
+  if (DECID.has(id)) {
+    const canopy = [];
+    m.traverse(o => { if (!o.isMesh) return; const t = o.geometry.type, r = radOf(o);
+      const isCan = ((t === "IcosahedronGeometry" || t === "SphereGeometry") && r >= .15) || (id === "willow" && t === "BoxGeometry");
+      const fruit = t === "IcosahedronGeometry" && r < .1;
+      if (isCan) canopy.push(o);
+      if (SEASON === "winter" && id !== "bush" && (isCan || fruit)) rm.push(o); });
+    if (SEASON === "autumn") canopy.forEach((o, k) => o.material = M([0xe8903a, 0xd9603a, 0xf2b84b, 0xc98a3a][k % 4]));
+    if (SEASON === "winter" && id === "bush") canopy.forEach(o => o.material = M(0x8a7a5a));
+    if (SEASON === "spring" && id !== "cherry") { canopy.forEach((o, k) => o.material = M([0x9edb72, 0xb3e48c][k % 2]));
+      if (["tree", "apple", "oak"].includes(id)) canopy.slice(0, 1).forEach(o => { const r = radOf(o) * o.scale.x; for (let k = 0; k < 7; k++) { const a = k * 2.3, e = .3 + (k % 3) * .25;
+        m.add(ball(.035, k % 2 ? C.white : 0xffd0e0, o.position.x + Math.cos(a) * Math.cos(e) * r, o.position.y + Math.sin(e) * r, o.position.z + Math.sin(a) * Math.cos(e) * r)); } }); }
+  }
+  if (BLOOMS.has(id)) m.traverse(o => { if (!o.isMesh) return; const t = o.geometry.type, hex = o.material.color.getHex();
+    if (!["IcosahedronGeometry", "ConeGeometry", "CylinderGeometry"].includes(t) || radOf(o) > .1 || greenish(hex) || BROWNS.has(hex)) return;
+    if (SEASON === "winter") rm.push(o);
+    else if (SEASON === "autumn" && id !== "berrybush") o.material = M(new THREE.Color(hex).lerp(new THREE.Color(0xb0703a), .5).getHex()); });
+  rm.forEach(o => o.parent && o.parent.remove(o));
+  if (SEASON === "winter" && DECID.has(id) && id !== "bush") { // kahle Äste
+    const b = new THREE.Box3().setFromObject(m), top = b.max.y;
+    for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2 + .4, br = cyl(.012, .022, .3, C.wood, 4, 0);
+      br.position.set(Math.cos(a) * .08, top + .08, Math.sin(a) * .08); br.rotation.set(Math.sin(a) * .7, 0, -Math.cos(a) * .7); m.add(br); }
+    m.add(at(cyl(.012, .02, .28, C.wood, 4, 0), 0, top + .14, 0));
+  }
+}
 function fillCity(g, city, isl = 0, user = {}, full = true) {
   const rot = user.rot || {}, ground = user.ground || {}; city = city || [];
   const gOf = i => ground[isl + ":" + i] || (city[i] === "road" ? "path" : null);
@@ -512,7 +546,7 @@ function fillCity(g, city, isl = 0, user = {}, full = true) {
     if (t === "river") DIRS.forEach(d => { if (nbr(i, d) === -1) addRiverFall(g, i, d); }); }
   city.forEach((id, i) => {
     if (!id || id === "road" || !MODELS[id]) return;
-    const m = MODELS[id](); const [x, z] = cen(i, id); const r = rot[isl + ":" + i];
+    const m = MODELS[id](); seasonize(m, id); const [x, z] = cen(i, id); const r = rot[isl + ":" + i];
     m.position.set(x, TOP + hl(i) * HH, z); m.scale.setScalar(VSF(id)); m.rotation.y = r != null ? r * Math.PI / 2 : (id === "water" || id === "lilypond" ? 0 : ((i * 13) % 3 - 1) * .15);
     m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     m.userData.i = i; m.userData.id = id; g.add(m);
