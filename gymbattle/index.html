@@ -3,247 +3,110 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#15121c">
+<meta name="theme-color" content="#0e1014">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="GymBattle">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>GymBattle – motiviert euch gegenseitig</title>
-<style>
-:root{--bg:#15121c;--card:#211d2b;--line:#332d40;--ink:#f4f1f8;--muted:#9a93a8;--me:#ff5c8a;--you:#3ec7c2;--gold:#ffc94d}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
-body{padding:calc(16px + env(safe-area-inset-top)) 16px calc(90px + env(safe-area-inset-bottom));max-width:520px;margin:0 auto}
-button,input,select{font:inherit;color:inherit}
-button{border:0;cursor:pointer}
-h1{font-size:26px;margin:4px 0 14px;letter-spacing:-.02em}
-h2{font-size:15px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:22px 0 10px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;margin-bottom:12px}
-.view{display:none}.view.on{display:block;animation:in .3s ease}
-@keyframes in{from{opacity:0;transform:translateY(8px)}}
-.vs{display:flex;align-items:center;justify-content:space-between;text-align:center}
-.vs .p{flex:1}.vs .n{font-weight:700;font-size:15px}.vs .s{font-size:42px;font-weight:800;line-height:1.1}
-.vs .x{font-weight:900;color:var(--gold);font-size:20px;padding:0 8px}
-.me{color:var(--me)}.you{color:var(--you)}
-.bar{height:14px;border-radius:7px;background:var(--you);overflow:hidden;margin:14px 0 6px}
-.bar i{display:block;height:100%;background:var(--me);transition:width .6s}
-.muted{color:var(--muted);font-size:14px}
-.big{display:block;width:100%;padding:16px;border-radius:16px;background:linear-gradient(135deg,var(--me),#ff8a5c);font-weight:800;font-size:17px;color:#fff;margin:8px 0}
-.sec{display:block;width:100%;padding:14px;border-radius:14px;background:var(--line);font-weight:700;margin:8px 0}
-.chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{padding:10px 14px;border-radius:999px;background:var(--line);font-weight:600;font-size:14px}
-.chip.on{background:var(--me);color:#fff}
-input,select{width:100%;padding:13px;border-radius:12px;border:1px solid var(--line);background:#191520;margin:6px 0 10px}
-label{font-size:13px;color:var(--muted)}
-.row{display:flex;gap:10px}.row>*{flex:1}
-.log{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
-.log:last-child{border:0}
-.ch{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.ch b{font-size:15px}
-.mini{font-size:12px;padding:3px 8px;border-radius:8px;background:var(--line)}
-.cheer{background:linear-gradient(135deg,#3ec7c233,#ff5c8a33);border-color:#3ec7c266}
-nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;background:#15121cee;backdrop-filter:blur(12px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-nav button{flex:1;max-width:130px;background:none;padding:10px 0 12px;font-size:11px;color:var(--muted)}
-nav button span{display:block;font-size:22px}
-nav button.on{color:var(--ink)}
-#toast{position:fixed;left:50%;top:calc(20px + env(safe-area-inset-top));transform:translate(-50%,-150%);background:var(--gold);color:#222;padding:12px 18px;border-radius:14px;font-weight:700;transition:.35s;z-index:9;max-width:90%;text-align:center}
-#toast.on{transform:translate(-50%,0)}
-.badge{font-size:28px;margin-right:6px}
-</style>
+<title>GymBattle</title>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div id="toast"></div>
+<div id="demo" hidden>Demo-Modus · Daten nur auf diesem Gerät</div>
 
-<!-- SETUP -->
-<section class="view" id="v-setup">
-  <h1>💪 GymBattle</h1>
+<!-- ONBOARDING -->
+<section class="view" id="v-start">
+  <div class="hero">
+    <img src="icon.svg" alt="" width="64" height="64">
+    <h1>GymBattle</h1>
+    <p class="muted">Trainiert zusammen, seht live, wer gerade im Gym ist, und battelt euch jede Woche.</p>
+  </div>
   <div class="card">
-    <p class="muted">Ihr loggt eure Workouts, sammelt Punkte und battelt euch jede Woche. Synchronisiert wird über einen Link, den ihr euch z. B. per WhatsApp schickt – ganz ohne Account.</p>
-    <label>Dein Name</label><input id="s-me" placeholder="z. B. Hannah">
-    <label>Name deiner Freundin</label><input id="s-you" placeholder="z. B. Lena">
-    <button class="big" id="s-go">Los geht's 🔥</button>
+    <label for="o-name">Dein Name</label>
+    <input id="o-name" autocomplete="given-name" placeholder="Vorname">
+    <div id="o-join" hidden>
+      <p class="note">Du wurdest in die Crew <b id="o-code"></b> eingeladen.</p>
+      <button class="btn primary" id="o-joinbtn">Crew beitreten</button>
+    </div>
+    <div id="o-new">
+      <button class="btn primary" id="o-create">Neue Crew erstellen</button>
+      <div class="divider"><span>oder</span></div>
+      <input id="o-codein" placeholder="Crew-Code eingeben" autocapitalize="characters" maxlength="6">
+      <button class="btn" id="o-codebtn">Beitreten</button>
+    </div>
   </div>
 </section>
 
-<!-- BATTLE -->
-<section class="view" id="v-battle">
-  <h1>⚔️ Wochen-Battle</h1>
-  <div class="card">
-    <div class="vs">
-      <div class="p"><div class="n me" id="b-mn"></div><div class="s me" id="b-ms">0</div></div>
-      <div class="x">VS</div>
-      <div class="p"><div class="n you" id="b-yn"></div><div class="s you" id="b-ys">0</div></div>
-    </div>
-    <div class="bar"><i id="b-bar" style="width:50%"></i></div>
-    <div class="muted" id="b-msg" style="text-align:center"></div>
-  </div>
-  <div id="b-cheer"></div>
-  <button class="big" onclick="go('log')">+ Workout eintragen</button>
-  <button class="sec" onclick="share()">📲 Stand an Freundin schicken</button>
-  <h2>Statistik</h2>
-  <div class="card" id="b-stats"></div>
-  <h2>Siegesbilanz</h2>
-  <div class="card" id="b-wins"></div>
+<!-- HOME -->
+<section class="view" id="v-home">
+  <header class="top"><div><p class="eyebrow" id="h-date"></p><h1 id="h-hi"></h1></div></header>
+  <div class="card session" id="h-session"></div>
+  <h2>Live</h2>
+  <div class="card list" id="h-live"></div>
+  <h2>Wochen-Ranking <span class="sub" id="h-days"></span></h2>
+  <div class="card list" id="h-rank"></div>
 </section>
 
-<!-- LOG -->
-<section class="view" id="v-log">
-  <h1>🏋️ Workout eintragen</h1>
-  <div class="card">
-    <label>Was hast du gemacht?</label>
-    <div class="chips" id="l-types"></div>
-    <div class="row" style="margin-top:12px">
-      <div><label>Minuten</label><input id="l-min" type="number" inputmode="numeric" value="45"></div>
-      <div><label>Intensität</label><select id="l-int"><option value="1">😌 locker</option><option value="1.3" selected>😤 normal</option><option value="1.6">🥵 Vollgas</option></select></div>
-    </div>
-    <label>Neuer Rekord / Notiz (optional)</label><input id="l-note" placeholder="z. B. Squat 60 kg PR!">
-    <div class="muted" id="l-pts"></div>
-    <button class="big" id="l-save">Speichern ✅</button>
+<!-- FEED -->
+<section class="view" id="v-feed">
+  <header class="top"><h1>Aktivität</h1></header>
+  <div class="card compose">
+    <input id="f-msg" placeholder="Feuere deine Crew an …" maxlength="140">
+    <button class="btn primary icon" id="f-send" aria-label="Senden"><svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2-6z"/></svg></button>
   </div>
-  <h2>Deine letzten Workouts</h2>
-  <div class="card" id="l-list"></div>
+  <div class="chips" id="f-quick"></div>
+  <div id="f-list"></div>
 </section>
 
 <!-- CHALLENGES -->
 <section class="view" id="v-chal">
-  <h1>🎯 Challenges</h1>
-  <p class="muted">Diese Woche gilt: Wer eine Challenge zuerst schafft, bekommt +25 Bonuspunkte.</p>
+  <header class="top"><h1>Challenges</h1></header>
+  <p class="muted pad">Wer eine Challenge diese Woche zuerst schafft, bekommt 25 Bonuspunkte.</p>
   <div id="c-list"></div>
 </section>
 
-<!-- CHEER -->
-<section class="view" id="v-cheer">
-  <h1>📣 Anfeuern</h1>
+<!-- PROFIL -->
+<section class="view" id="v-me">
+  <header class="top"><h1>Profil</h1></header>
   <div class="card">
-    <label>Nachricht an <span id="c-you"></span></label>
-    <div class="chips" id="c-pre"></div>
-    <input id="c-msg" placeholder="Eigene Nachricht…" style="margin-top:12px">
-    <button class="big" id="c-send">Mit Stand verschicken 📲</button>
-    <p class="muted">Die Nachricht kommt zusammen mit deinem aktuellen Punktestand bei ihr an.</p>
+    <p class="eyebrow">Deine Crew</p>
+    <div class="code" id="p-code"></div>
+    <button class="btn primary" id="p-invite">Freundin einladen</button>
   </div>
-  <h2>Einstellungen</h2>
-  <div class="card">
-    <button class="sec" id="c-import">🔗 Link von Freundin einfügen</button>
-    <button class="sec" id="c-reset" style="color:#ff7b7b">Alles zurücksetzen</button>
-  </div>
+  <div class="card stats" id="p-stats"></div>
+  <h2>Verlauf</h2>
+  <div class="card list" id="p-hist"></div>
+  <button class="btn" id="p-add">Workout nachtragen</button>
+  <button class="btn ghost danger" id="p-leave">Crew verlassen</button>
 </section>
 
-<nav>
-  <button data-v="battle"><span>⚔️</span>Battle</button>
-  <button data-v="log"><span>🏋️</span>Training</button>
-  <button data-v="chal"><span>🎯</span>Challenges</button>
-  <button data-v="cheer"><span>📣</span>Anfeuern</button>
+<!-- SHEET: Workout -->
+<div class="sheet" id="sheet" hidden>
+  <div class="sheet-card">
+    <h3 id="s-title">Workout</h3>
+    <label>Art</label>
+    <div class="chips" id="s-types"></div>
+    <div id="s-extra">
+      <div class="row">
+        <div><label for="s-min">Minuten</label><input id="s-min" type="number" inputmode="numeric" value="45"></div>
+        <div><label for="s-int">Intensität</label><select id="s-int"><option value="1">Locker</option><option value="1.3" selected>Normal</option><option value="1.6">Hart</option></select></div>
+      </div>
+      <label for="s-note">Notiz / Rekord</label><input id="s-note" placeholder="z. B. PR Kreuzheben 80 kg">
+    </div>
+    <div class="row"><button class="btn" id="s-cancel">Abbrechen</button><button class="btn primary" id="s-ok">Speichern</button></div>
+  </div>
+</div>
+
+<nav id="nav" hidden>
+  <button data-v="home"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
+  <button data-v="feed"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/></svg>Aktivität<i class="dot" id="n-dot" hidden></i></button>
+  <button data-v="chal"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/></svg>Challenges</button>
+  <button data-v="me"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Profil</button>
 </nav>
 
-<script>
-const TYPES=[['🏋️','Kraft'],['🏃','Cardio'],['🧘','Yoga'],['🚴','Spinning'],['🥊','Kurs'],['🏊','Schwimmen'],['🚶','Spaziergang']];
-const CHALS=[
- {id:'w3',t:'3 Workouts diese Woche',ic:'🔥',f:w=>w.length>=3},
- {id:'w5',t:'5 Workouts diese Woche',ic:'👑',f:w=>w.length>=5},
- {id:'m150',t:'150 Minuten Training',ic:'⏱️',f:w=>w.reduce((a,x)=>a+x.min,0)>=150},
- {id:'mix',t:'3 verschiedene Sportarten',ic:'🎨',f:w=>new Set(w.map(x=>x.type)).size>=3},
- {id:'beast',t:'2× Vollgas-Session',ic:'🥵',f:w=>w.filter(x=>x.int>=1.6).length>=2},
- {id:'pr',t:'Neuen Rekord notieren',ic:'🏆',f:w=>w.some(x=>/pr|rekord/i.test(x.note||''))}
-];
-const PRE=['Du schaffst das! 💪','Heute Gym? Ich warte nicht 😏','Stolz auf dich! 🥹','Ich hol dich ein… 👀','Beast Mode! 🦍','Keine Ausreden heute 😤'];
-const K='gymbattle-v1';
-let S=JSON.parse(localStorage.getItem(K)||'null')||{id:Math.random().toString(36).slice(2,8),me:'',you:'',w:[],rival:null,cheer:null};
-const save=()=>localStorage.setItem(K,JSON.stringify(S));
-const $=id=>document.getElementById(id);
-const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(t._);t._=setTimeout(()=>t.classList.remove('on'),2600)};
-const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-
-function weekStart(d=new Date()){const x=new Date(d);x.setHours(0,0,0,0);x.setDate(x.getDate()-((x.getDay()+6)%7));return x.getTime()}
-const pts=w=>Math.round(10+w.min/3*w.int);
-const thisWeek=ws=>ws.filter(w=>w.d>=weekStart());
-function score(ws,others){const tw=thisWeek(ws);let p=tw.reduce((a,w)=>a+pts(w),0);
-  CHALS.forEach(c=>{const t=firstDone(ws,c);if(t==null)return;const o=others?firstDone(others,c):null;if(o==null||t<=o)p+=25});return p}
-function firstDone(ws,c){const tw=thisWeek(ws).sort((a,b)=>a.d-b.d);for(let i=1;i<=tw.length;i++)if(c.f(tw.slice(0,i)))return tw[i-1].d;return null}
-function streak(ws){const days=new Set(ws.map(w=>new Date(w.d).toDateString()));let n=0,d=new Date();
-  if(!days.has(d.toDateString()))d.setDate(d.getDate()-1);
-  // streak = consecutive weeks with ≥2 workouts
-  let wk=weekStart();n=0;const cnt=t=>ws.filter(w=>w.d>=t&&w.d<t+6048e5).length;
-  if(cnt(wk)<2)wk-=6048e5;while(cnt(wk)>=2){n++;wk-=6048e5}return n}
-function pastWins(){let me=0,you=0;if(!S.rival)return{me,you};const R=S.rival.w;
-  for(let k=1;k<=12;k++){const t=weekStart()-k*6048e5;const f=ws=>ws.filter(w=>w.d>=t&&w.d<t+6048e5).reduce((a,w)=>a+pts(w),0);
-    const a=f(S.w),b=f(R);if(a>b)me++;else if(b>a)you++}return{me,you}}
-
-function go(v){if(!S.me)v='setup';document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));
-  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
-  $('nav')?.remove;document.querySelector('nav').style.display=v==='setup'?'none':'flex';render(v);scrollTo(0,0)}
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.v));
-
-function render(v){
-  const R=S.rival?.w||[];const ms=score(S.w,R),ys=score(R,S.w);
-  if(v==='battle'){
-    $('b-mn').textContent=S.me;$('b-yn').textContent=S.you;$('b-ms').textContent=ms;$('b-ys').textContent=ys;
-    $('b-bar').style.width=(ms+ys?ms/(ms+ys)*100:50)+'%';
-    const days=7-((new Date().getDay()+6)%7);
-    $('b-msg').innerHTML=(!S.rival?`Noch kein Stand von ${esc(S.you)} – schick ihr deinen Link!<br>`:'')+
-      (ms>ys?`Du führst mit ${ms-ys} Punkten 🔥`:ms<ys?`${esc(S.you)} führt mit ${ys-ms} Punkten – hol sie dir! 😤`:'Gleichstand! ⚖️')+` · noch ${days} Tag${days>1?'e':''}`+
-      (S.rival?`<br><small>Stand von ${esc(S.you)}: ${new Date(S.rival.at).toLocaleString('de-DE',{weekday:'short',hour:'2-digit',minute:'2-digit'})}</small>`:'');
-    $('b-cheer').innerHTML=S.cheer?`<div class="card cheer"><b class="you">${esc(S.you)}:</b> ${esc(S.cheer.m)}</div>`:'';
-    const tw=thisWeek(S.w),ty=thisWeek(R);
-    $('b-stats').innerHTML=`<div class="log"><span>Workouts diese Woche</span><span><b class="me">${tw.length}</b> : <b class="you">${ty.length}</b></span></div>
-      <div class="log"><span>Minuten diese Woche</span><span><b class="me">${tw.reduce((a,w)=>a+w.min,0)}</b> : <b class="you">${ty.reduce((a,w)=>a+w.min,0)}</b></span></div>
-      <div class="log"><span>Wochen-Streak (≥2 Workouts)</span><span><b class="me">${streak(S.w)}</b> : <b class="you">${streak(R)}</b></span></div>
-      <div class="log"><span>Workouts insgesamt</span><span><b class="me">${S.w.length}</b> : <b class="you">${R.length}</b></span></div>`;
-    const pw=pastWins();
-    $('b-wins').innerHTML=`<div class="vs"><div class="p"><span class="badge">🏆</span><b class="me">${pw.me}</b></div><div class="muted">gewonnene Wochen<br>(letzte 12)</div><div class="p"><b class="you">${pw.you}</b><span class="badge">🏆</span></div></div>`;
-  }
-  if(v==='log'){
-    $('l-types').innerHTML=TYPES.map(([i,t])=>`<button class="chip ${t===(S._t||'Kraft')?'on':''}" data-t="${t}">${i} ${t}</button>`).join('');
-    $('l-types').querySelectorAll('.chip').forEach(c=>c.onclick=()=>{S._t=c.dataset.t;render('log')});
-    upd();
-    $('l-list').innerHTML=S.w.slice().reverse().slice(0,15).map((w,i)=>`<div class="log"><span>${(TYPES.find(t=>t[1]===w.type)||['💪'])[0]} ${w.type} · ${w.min} min${w.note?`<br><small class="muted">${esc(w.note)}</small>`:''}</span><span><b class="me">+${pts(w)}</b> <button class="mini" data-del="${w.d}">✕</button><br><small class="muted">${new Date(w.d).toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'numeric'})}</small></span></div>`).join('')||'<span class="muted">Noch nichts – ab ins Gym! 🏃‍♀️</span>';
-    $('l-list').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(confirm('Workout löschen?')){S.w=S.w.filter(w=>w.d!=b.dataset.del);save();render('log')}});
-  }
-  if(v==='chal'){
-    $('c-list').innerHTML=CHALS.map(c=>{const a=firstDone(S.w,c),b=firstDone(R,c);
-      const st=a!=null&&(b==null||a<=b)?`<span class="mini me">✅ Du +25</span>`:b!=null?`<span class="mini you">✅ ${esc(S.you)} +25</span>`:'<span class="mini">offen</span>';
-      return `<div class="card ch"><span><span class="badge">${c.ic}</span><b>${c.t}</b><br><small class="muted">Du: ${a!=null?'✔':'–'} · ${esc(S.you)}: ${b!=null?'✔':'–'}</small></span>${st}</div>`}).join('');
-  }
-  if(v==='cheer'){
-    $('c-you').textContent=S.you;
-    $('c-pre').innerHTML=PRE.map(p=>`<button class="chip">${p}</button>`).join('');
-    $('c-pre').querySelectorAll('.chip').forEach(c=>c.onclick=()=>{$('c-msg').value=c.textContent});
-  }
-}
-function upd(){$('l-pts').textContent=`= ${pts({min:+$('l-min').value||0,int:+$('l-int').value})} Punkte`}
-$('l-min').oninput=$('l-int').onchange=upd;
-$('l-save').onclick=()=>{const min=+$('l-min').value;if(!min||min<1)return toast('Wie viele Minuten?');
-  const w={d:Date.now(),type:S._t||'Kraft',min:Math.min(min,300),int:+$('l-int').value,note:$('l-note').value.trim()};
-  const before=score(S.w,S.rival?.w||[]);S.w.push(w);save();$('l-note').value='';
-  const after=score(S.w,S.rival?.w||[]);toast(`+${after-before} Punkte! ${after-before>pts(w)?'Challenge geschafft 🎯':'Stark 💪'}`);
-  setTimeout(()=>{if(confirm(`${S.you} Bescheid geben? 📲`))share();else go('battle')},700)};
-
-// --- Sync via Link ---
-function payload(msg){const cut=Date.now()-91*864e5;
-  return btoa(unescape(encodeURIComponent(JSON.stringify({id:S.id,n:S.me,at:Date.now(),m:msg||'',w:S.w.filter(w=>w.d>cut).map(w=>[w.d,w.type,w.min,w.int,w.note])}))))}
-function share(msg){const url=location.origin+location.pathname+'#d='+payload(msg);
-  const txt=`${msg?msg+'\n':''}⚔️ GymBattle: ${S.me} hat ${score(S.w,S.rival?.w||[])} Punkte diese Woche. Dein Zug!`;
-  if(navigator.share)navigator.share({text:txt,url}).catch(()=>{});
-  else navigator.clipboard.writeText(txt+'\n'+url).then(()=>toast('Link kopiert – jetzt per WhatsApp schicken'));}
-function importData(h){try{const d=JSON.parse(decodeURIComponent(escape(atob(h))));
-  if(d.id===S.id)return toast('Das ist dein eigener Link 😄');
-  if(S.rival&&S.rival.at>d.at)return toast('Du hast schon einen neueren Stand');
-  S.rival={id:d.id,at:d.at,w:d.w.map(a=>({d:a[0],type:a[1],min:a[2],int:a[3],note:a[4]}))};
-  if(!S.you||S.you==='?')S.you=d.n;if(d.m)S.cheer={m:d.m,at:d.at};save();
-  toast(`Stand von ${d.n} geladen ⚔️`);return true}catch(e){toast('Link ungültig')}}
-$('c-send').onclick=()=>{const m=$('c-msg').value.trim();if(!m)return toast('Schreib was Nettes 😊');share(m);$('c-msg').value=''};
-$('c-import').onclick=()=>{const l=prompt('Link von deiner Freundin einfügen:');const m=l&&l.match(/#d=([^\s]+)/);if(m&&importData(m[1]))go('battle')};
-$('c-reset').onclick=()=>{if(confirm('Wirklich alles löschen?')){localStorage.removeItem(K);location.hash='';location.reload()}};
-$('s-go').onclick=()=>{const a=$('s-me').value.trim(),b=$('s-you').value.trim();if(!a)return toast('Wie heißt du?');S.me=a;S.you=b||S.you||'Freundin';save();go('battle')};
-
-let start='battle';
-if(location.hash.startsWith('#d=')){const h=location.hash.slice(3);history.replaceState(null,'',location.pathname);
-  if(!S.me){const d=(()=>{try{return JSON.parse(decodeURIComponent(escape(atob(h))))}catch(e){}})();if(d){$('s-you').value=d.n;S._pending=h}}
-  else importData(h)}
-const _go=$('s-go').onclick;$('s-go').onclick=()=>{_go();if(S.me&&S._pending){importData(S._pending);delete S._pending;save();go('battle')}};
-go(S.me?'battle':'setup');
-if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
-</script>
+<script type="module" src="app.js"></script>
 </body>
 </html>
