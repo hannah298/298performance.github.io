@@ -760,6 +760,7 @@ function show(user, o = {}) {
 function setWalk(on) {
   walkMode = on; walker.visible = on; walking = false; crossing = null; pendingBridge = null; resident.visible = !isMini && !(on && opts.editable);
   document.getElementById("wWalk")?.classList.toggle("on", on);
+  ["wWave", "wSit"].forEach(id => document.getElementById(id)?.classList.toggle("hidden", !on));
   if (on) { walker.position.set(0, TOP, HALF - .5); controls.target.set(0, 0, HALF - .5); camera.position.set(3, 4, HALF + 5); }
   else resetView(isMini);
   gridG.visible = !on && !!(opts.editable && opts.highlight);
@@ -778,6 +779,7 @@ renderer.domElement.addEventListener("pointerup", e => {
   ptr.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
   ray.setFromCamera(ptr, camera);
   const hit = new THREE.Vector3();
+  { const gh = ray.intersectObjects(giftG.children, true)[0]; if (gh) { let o = gh.object; while (o && !o.userData.gift) o = o.parent; if (o && window.onGiftTap) { window.onGiftTap(o.userData.gift); return; } } }
   { const rh = ray.intersectObjects(lifeG.children, true)[0]; if (rh) { let o = rh.object; while (o && !o.userData.res) o = o.parent; if (o && talkTo(o)) return; } }
   if (walkMode && !crossing && bridgeG.visible) {
     const bh = ray.intersectObjects(bridgeG.children, false).find(x => x.object.userData.br !== undefined);
@@ -1084,6 +1086,8 @@ function animateFx(dt, t) {
   WIN_MATS.forEach(m => { const on = env.dark > m.userData.th; m.emissiveIntensity += ((on ? 1.1 : 0) - m.emissiveIntensity) * Math.min(1, dt * 1.5); });
   flyG.visible = outside && env.dark > .5 && (SEASON === "summer" || SEASON === "spring") && !["rain", "storm", "snow"].includes(kind);
   if (flyG.visible) flyG.children.forEach((f, k) => { const [x, z, ph] = f.userData.base; f.position.set(x + Math.sin(t * .6 + ph) * .35, TOP + hOf(0) * 0 + .2 + Math.sin(t * 1.1 + ph * 2) * .12, z + Math.cos(t * .5 + ph) * .35); f.scale.setScalar(.6 + Math.max(0, Math.sin(t * 3 + ph * 5)) * .8); });
+  giftG.children.forEach((o, k) => { o.rotation.y = Math.sin(t * 1.5 + k) * .25; });
+  giftG.visible = !inRoom;
   cloudShadows.forEach(m => { m.position.x += dt * m.userData.v; if (m.position.x > 6.5) { m.position.x = -6.5; m.position.z = (Math.random() - .5) * 6; }
     const d = Math.hypot(m.position.x, m.position.z), fade = Math.max(0, 1 - Math.pow(d / 4.6, 4)); m.material.opacity = outside && day && (kind === "clear" || kind === "cloudy") ? .16 * fade : 0; });
   rainbowG.visible = outside && day && (kind === "rain" || ((kind === "clear" || kind === "cloudy") && Date.now() - lastWet < 20 * 60000));
@@ -1117,6 +1121,7 @@ function loop() {
   if (snow.visible) { const p = snowGeo.attributes.position.array; for (let i = 0; i < SNOW_N; i++) { p[i * 3 + 1] -= dt * .9; p[i * 3] += Math.sin(t + i) * dt * .2; if (p[i * 3 + 1] < -6) p[i * 3 + 1] += 16; } snowGeo.attributes.position.needsUpdate = true; }
   if (env.weather && env.weather.kind === "storm") { if (flash <= 0 && Math.random() < dt / 8) flash = .25; if (flash > 0) flash -= dt; hemi.intensity = hemi.userData.base + (flash > .1 ? 2 : 0); }
   scene.traverse(o => { if (o.userData.mist !== undefined) o.scale.setScalar(1 + Math.sin(t * 1.5 + o.userData.mist) * .15); });
+  hopAnim(walker);
   if (walkMode && walking) {
     const d = walkTarget.clone().sub(walker.position); d.y = 0; const dist = d.length();
     if (dist < .03) { walking = false; if (pendingBridge) { crossing = { pts: pendingBridge.pts, to: pendingBridge.to, s: 0 }; pendingBridge = null; } }
@@ -1546,6 +1551,22 @@ function roomPick(e) {
 // ---------- Gäste (andere Spieler, die gerade da sind) ----------
 const guestG = new THREE.Group(); root.add(guestG);
 const guests = {};
+const giftG = new THREE.Group(); root.add(giftG); let giftKey = "";
+function makeGiftBox(c) { const g = grp(box(.32, .26, .32, c), at(box(.34, .06, .34, c, 0), 0, .27, 0), at(box(.06, .28, .34, C.yellow, 0), 0, .15, 0), at(box(.34, .28, .06, C.yellow, 0), 0, .15, 0));
+  [-1, 1].forEach(s => { const l = ball(.06, C.yellow, s * .06, .34, 0); l.scale.set(1.2, .7, .6); g.add(l); }); g.traverse(o => { if (o.isMesh) o.castShadow = true; }); return g; }
+function setGifts(list) {
+  const k = JSON.stringify(list || []); if (k === giftKey) return; giftKey = k; giftG.clear();
+  (list || []).forEach((gf, n) => { const o = makeGiftBox([C.pink, C.blue, C.mint, C.purple, C.coral][n % 5]); o.scale.setScalar(.8); o.position.set(gf.x, TOP + yAt(gf.x, gf.z), gf.z); o.userData.gift = gf.id; giftG.add(o); });
+}
+function standPose(a) { const b = a && a.userData.body; if (b && b.userData.legs) { b.userData.sit = false; b.userData.legs.forEach(l => { l.rotation.x = 0; l.position.z = 0; }); } }
+function playEmote(holder, k) {
+  const a = holder.children.find(c => c !== rideG && c.userData.body); if (!a) return;
+  holder.children.filter(c => c.userData.emo).forEach(c => holder.remove(c));
+  const b = bubble(k === "wave" ? "Hallo!" : k === "sit" ? "Pause …" : "Juhu!", 1); b.position.y = 1.1; b.userData.emo = 1; holder.add(b);
+  if (k === "sit") { sitPose(a); a.position.y = -.12; } else { a.userData.hop = performance.now(); }
+  clearTimeout(holder.userData.emoT); holder.userData.emoT = setTimeout(() => { holder.remove(b); if (k === "sit") { standPose(a); a.position.y = 0; } }, 5000);
+}
+function emote(k) { if (!walkMode) return false; playEmote(walker, k); return true; }
 function setGuests(list) {
   const seen = new Set();
   (list || []).forEach(gu => {
@@ -1555,16 +1576,20 @@ function setGuests(list) {
     if (!g) { g = guests[gu.id] = new THREE.Group(); g.position.set(gu.x ?? 0, TOP, gu.z ?? HALF - .5); guestG.add(g); }
     if (g.userData.k !== k) { g.clear(); const a = makeAvatar(gu.avatar || {}); g.add(a); g.userData.body = a.userData.body; g.userData.k = k; }
     g.userData.tx = gu.x ?? g.position.x; g.userData.tz = gu.z ?? g.position.z;
+    if (gu.emo && gu.emo.at > (g.userData.emoAt || 0) && Date.now() - gu.emo.at < 8000) { g.userData.emoAt = gu.emo.at; playEmote(g, gu.emo.k); }
   });
   Object.keys(guests).forEach(id => { if (!seen.has(id)) { guestG.remove(guests[id]); delete guests[id]; } });
 }
 function moveGuests(dt, t) {
   Object.values(guests).forEach(g => {
+    g.position.y = TOP + yAt(g.position.x, g.position.z); hopAnim(g, t);
     const dx = g.userData.tx - g.position.x, dz = g.userData.tz - g.position.z, d = Math.hypot(dx, dz);
     if (d > .03) { const st = Math.min(d, dt * 1.6); g.position.x += dx / d * st; g.position.z += dz / d * st; g.rotation.y = Math.atan2(dx, dz);
       if (g.userData.body) g.userData.body.position.y = .22 + Math.abs(Math.sin(t * 12)) * .05; }
   });
 }
+function hopAnim(holder) { const a = holder.children.find(c => c.userData && c.userData.hop); if (!a) return; const e = (performance.now() - a.userData.hop) / 1000;
+  if (e > 1.2) { a.position.y = 0; delete a.userData.hop; } else { a.position.y = Math.abs(Math.sin(e * Math.PI * 2.5)) * .12; a.rotation.y = Math.sin(e * 12) * .3; } }
 function walkerPos() { return { x: +walker.position.x.toFixed(2), z: +walker.position.z.toFixed(2), walking: walkMode }; }
 
 function nearby() {
@@ -1576,5 +1601,6 @@ function nearby() {
   const near = walkMode ? 1 : .55;
   return { water: Math.max(0, 1 - dw / (walkMode ? 2.2 : 4)) * near, crowd: Math.max(0, 1 - dc / (walkMode ? 1.8 : 4)) * near };
 }
-window.World = { nearby, show, petThumb, showRoom, leaveRoom, drawBoard, setWalk, thumb, avatarThumb, setGuests, walkerPos, walkToIsland, isWalking: () => walkMode, env: () => ({ ...env }) };
+function freeSpot() { const occ = covered(curCity); for (let n = 0; n < 60; n++) { const i = Math.floor(Math.random() * SIZE * SIZE); if (!occ.has(i) && !waterCells.has(i)) { const [x, z] = cell(i); return { x: +x.toFixed(2), z: +z.toFixed(2) }; } } return { x: 0, z: HALF - .6 }; }
+window.World = { emote, setGifts, freeSpot, nearby, show, petThumb, showRoom, leaveRoom, drawBoard, setWalk, thumb, avatarThumb, setGuests, walkerPos, walkToIsland, isWalking: () => walkMode, env: () => ({ ...env }) };
 if (window.render) window.render();

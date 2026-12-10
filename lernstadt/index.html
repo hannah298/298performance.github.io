@@ -301,6 +301,8 @@
     <div class="wish hidden" id="wishBar"></div>
     <p class="muted hidden" id="guestInfo" style="margin:0 0 8px;font-weight:600"></p>
     <div id="worldBox"><div class="worldTools">
+      <button id="wWave" class="hidden" title="Winken"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V6a1.5 1.5 0 0 1 3 0v5M11 11V4.5a1.5 1.5 0 0 1 3 0V11M14 11V6a1.5 1.5 0 0 1 3 0v7c0 4-2.5 7-6 7-2.5 0-4-1.5-5.5-4L4 13a1.5 1.5 0 0 1 2.5-1.5L8 13"/></svg></button>
+      <button id="wSit" class="hidden" title="Hinsetzen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v9h10l1 7M6 13l-1 7M10 9h7"/></svg></button>
       <button id="wWalk" title="Spazieren gehen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="13" cy="4" r="2"/><path d="M9 21l3-6 3 3v3M12 15l-1-5 4 2 3 1M11 10l-3 2-1 3"/></svg></button>
       <button id="wReset" title="Ansicht zurücksetzen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
     </div></div>
@@ -1055,9 +1057,9 @@ const ACTIVE_MS=25000;
 function listenVisits(){
   if(!db)return; if(unsubV)unsubV();
   unsubV=db.collection("lernstadt_visits").where("group","==",me.group).onSnapshot(s=>{
-    visits={};gifts={};s.forEach(d=>{const x=d.data();if(x.kind)gifts[d.id]=x;else visits[d.id]=x});claimGifts();checkNotes();chatNotify();classNotify();if(view==="seminar")drawSeminar();if(view==="stadt")drawPins();
+    visits={};gifts={};s.forEach(d=>{const x=d.data();if(x.kind)gifts[d.id]=x;else visits[d.id]=x});claimGifts();wgiftNotify();checkNotes();chatNotify();classNotify();if(view==="seminar")drawSeminar();if(view==="stadt")drawPins();
     Object.values(visits).forEach(v=>{ // Begrüßung, wenn jemand neu reinkommt
-      if(v.host===myId()&&v.here&&Date.now()-v.at<ACTIVE_MS&&greeted[v.visitor]!==v.since){greeted[v.visitor]=v.since;
+      if(v.host===myId()&&v.visitor!==myId()&&v.here&&Date.now()-v.at<ACTIVE_MS&&greeted[v.visitor]!==v.since){greeted[v.visitor]=v.since;
         if(Date.now()-v.since<ACTIVE_MS){toast(`${v.visitorName} besucht gerade deine Welt!`);notify("Besuch!",`${v.visitorName} besucht gerade deine Welt.`)}}
     });
     updateGuests();if(view==="profil")drawGuestbook();
@@ -1068,28 +1070,32 @@ function updateGuests(){
   if(!window.World)return;
   const host=view==="stadt"?(viewing||myId()):null;
   const list=host?activeVisitors(host).filter(v=>(v.island||0)===curIsland):[];
-  World.setGuests(list.map(v=>({id:v.visitor,avatar:v.avatar,x:v.x,z:v.z})));
-  const names=host?activeVisitors(host).map(v=>v.visitorName):[];
+  World.setGuests(list.map(v=>({id:v.visitor,avatar:v.avatar,x:v.x,z:v.z,emo:v.emo})));
+  const gh=view==="stadt"?(viewing||myId()):null;
+  World.setGifts(gh?Object.entries(gifts).filter(([,g])=>g.kind==="wgift"&&g.to===gh&&!g.opened&&(g.island||0)===curIsland).map(([id,g])=>({id,x:g.x,z:g.z})):[]);
+  const names=host?activeVisitors(host).filter(v=>v.visitor!==host||host!==myId()).map(v=>v.visitor===v.host?v.visitorName+" (wohnt hier)":v.visitorName):[];
   $("#guestInfo").classList.toggle("hidden",!names.length);
   $("#guestInfo").textContent=names.length?(host===myId()?"Gerade zu Besuch: ":"Auch hier: ")+names.join(", "):"";
 }
-let visitState=null;
+let visitState=null,lastEmo=null;
+$("#wWave").onclick=()=>{if(World.emote("wave")){lastEmo={k:"wave",at:Date.now()};sfx("chime");if(visitState)sendVisit(true)}};
+$("#wSit").onclick=()=>{if(World.emote("sit")){lastEmo={k:"sit",at:Date.now()};sfx("click");if(visitState)sendVisit(true)}};
 async function sendVisit(here){
   if(!db||!me)return;
   if(!here&&!visitState)return;
-  const host=here?viewing:visitState.host;
+  const host=here?(viewing||myId()):visitState.host;
   const id=myId()+"__"+host;
   if(here&&(!visitState||visitState.host!==host)){if(visitState)sendVisit(false);visitState={host,since:Date.now()}}
   const p=window.World?World.walkerPos():{};
   const doc={group:me.group,visitor:myId(),visitorName:me.name,host,hostName:(allUsers()[host]||{}).name||"",at:Date.now(),since:visitState.since,here,
-    avatar:avatarOf(me),island:curIsland,x:p.walking?p.x:null,z:p.walking?p.z:null};
+    avatar:avatarOf(me),island:curIsland,x:p.walking?p.x:null,z:p.walking?p.z:null,emo:lastEmo};
   if(!here)visitState=null;
   try{await db.collection("lernstadt_visits").doc(id).set(doc)}catch(e){}
 }
 let lastPos="";
 setInterval(()=>{
   if(!me)return;
-  const visitingNow=view==="stadt"&&viewing&&!document.hidden;
+  const visitingNow=view==="stadt"&&!document.hidden&&(viewing||(window.World&&World.isWalking()&&activeVisitors(myId()).length));
   if(visitingNow){const p=window.World?World.walkerPos():{};const k=JSON.stringify(p)+curIsland;
     // beim Spazieren schnell, sonst alle 10 s ein Lebenszeichen
     if(k!==lastPos||!visitState||Date.now()-(visitState.sent||0)>10000){lastPos=k;sendVisit(true);visitState.sent=Date.now()}}
@@ -1100,7 +1106,7 @@ addEventListener("pagehide",()=>{if(visitState)sendVisit(false)});
 function ago(t){const m=Math.round((Date.now()-t)/60000);return m<1?"gerade eben":m<60?`vor ${m} Min`:m<1440?`vor ${Math.round(m/60)} Std`:`vor ${Math.round(m/1440)} Tagen`}
 function drawGuestbook(){
   if(!db){$("#guestbook").textContent="Nur mit Online-Sync verfügbar.";return}
-  const list=Object.values(visits).filter(v=>v.host===myId()).sort((a,b)=>b.at-a.at).slice(0,15);
+  const list=Object.values(visits).filter(v=>v.host===myId()&&v.visitor!==myId()).sort((a,b)=>b.at-a.at).slice(0,15);
   $("#guestbook").innerHTML=list.map(v=>`<b>${esc(v.visitorName)}</b> ${v.here&&Date.now()-v.at<ACTIVE_MS?"ist gerade da":"war "+ago(v.at)+" da"}`).join("<br>")||"Noch keine Besuche – lade deine Freunde ein!";
 }
 
@@ -1262,8 +1268,19 @@ function claimGifts(){Object.entries(gifts).forEach(([id,g])=>{if(!["heart","che
   db.collection("lernstadt_visits").doc(id).set({claimed:true},{merge:true}).catch(()=>{});
   const gt=g.kind==="heart"?`${g.fromName} hat dir ein Herz geschickt`:g.kind==="cheer"?`${g.fromName} feuert dich an!`:`${g.fromName} hat dir ${g.coins} Münzen geschenkt!`;toast(gt);notify("Huss",gt);sfx("chime")})}
 function drawReact(){const on=view==="stadt"&&viewing&&db;$("#reactBar").classList.toggle("hidden",!on);if(!on)return;const u=allUsers()[viewing]||{};
-  $("#reactBar").innerHTML=`<button class="btn ghost" data-r="heart">Herz senden</button>${u.live?`<button class="btn ghost" data-r="cheer">Anfeuern</button>`:""}<button class="btn ghost" data-r="10">10 Münzen schenken</button><button class="btn ghost" data-r="25">25 schenken</button>`;
+  $("#reactBar").innerHTML=`<button class="btn ghost" data-r="heart">Herz senden</button>${u.live?`<button class="btn ghost" data-r="cheer">Anfeuern</button>`:""}<button class="btn ghost" data-w="10">Geschenk dalassen (10)</button><button class="btn ghost" data-w="25">Geschenk (25)</button><button class="btn ghost" data-w="50">Geschenk (50)</button>`;
+  $$("#reactBar [data-w]").forEach(b=>b.onclick=()=>leaveGift(+b.dataset.w));
   $$("#reactBar [data-r]").forEach(b=>b.onclick=()=>{const r=b.dataset.r;if(+r){if(confirm(`${r} Münzen an ${u.name} schenken?`))sendGift(viewing,"coins",+r)}else sendGift(viewing,r)})}
+async function leaveGift(n){const u=allUsers()[viewing]||{};if(me.coins<n)return toast("Nicht genug Münzen");if(!confirm(`Ein Geschenk mit ${n} Münzen bei ${u.name} auf die Insel legen?`))return;
+  const p=World.isWalking()?World.walkerPos():World.freeSpot();const id="wgift_"+myId()+"_"+Date.now();
+  const d={kind:"wgift",group:me.group,from:myId(),fromName:me.name,to:viewing,toName:u.name||"",coins:n,island:curIsland,x:+(p.x+.3).toFixed(2),z:+p.z.toFixed(2),at:Date.now()};
+  me.coins-=n;save();gifts[id]=d;updateGuests();sfx("place");toast(`Dein Geschenk liegt jetzt bei ${u.name}!`);try{await db.collection("lernstadt_visits").doc(id).set(d)}catch(e){}}
+window.onGiftTap=id=>{const g=gifts[id];if(!g||g.opened)return;
+  if(g.to!==myId())return toast(`Ein Geschenk von ${g.fromName} für ${g.toName}`);
+  g.opened=true;me.coins+=g.coins;save();confetti();sfx("levelup");toast(`Geschenk von ${g.fromName}: ${g.coins} Münzen!`);updateGuests();
+  if(db)db.collection("lernstadt_visits").doc(id).set({opened:true},{merge:true}).catch(()=>{})};
+function wgiftNotify(){Object.entries(gifts).forEach(([id,g])=>{if(g.kind!=="wgift"||g.to!==myId()||g.opened||g.seen)return;g.seen=true;const k="ls_wg_"+id;if(localStorage.getItem(k))return;localStorage.setItem(k,"1");
+  const t=`${g.fromName} hat dir ein Geschenk auf die Insel gelegt!`;toast(t);notify("Huss",t)})}
 function drawGiftLog(){const l=Object.values(gifts).filter(g=>["heart","cheer","coins"].includes(g.kind)&&g.to===myId()).sort((a,b)=>b.at-a.at).slice(0,8);
   $("#giftLog").innerHTML=(me.hearts?`<b>${me.hearts} ${me.hearts===1?"Herz":"Herzen"}</b> bekommen<br>`:"")+l.map(g=>`${esc(g.fromName)}: ${g.kind==="heart"?"Herz":g.kind==="cheer"?"angefeuert":g.coins+" Münzen"} · ${ago(g.at)}`).join("<br>")}
 
