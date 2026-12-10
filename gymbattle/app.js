@@ -344,8 +344,14 @@ function toggleDate(k) {
 }
 
 // ---------- Feed / Profil ----------
-$('f-send').onclick = () => { const t = $('f-msg').value.trim(); if (!t) return; db.set(P('feed/' + id()), { uid: me(), kind: 'msg', text: t, d: Date.now() }); $('f-msg').value = ''; };
-$('f-msg').onkeydown = e => e.key === 'Enter' && $('f-send').click();
+$('f-form').onsubmit = async e => {
+  e.preventDefault();
+  const inp = $('f-msg'), t = inp.value.trim();
+  if (!t) { inp.focus(); return; }
+  inp.value = '';
+  try { await db.set(P('feed/' + id()), { uid: me(), kind: 'msg', text: t, d: Date.now() }); }
+  catch (err) { inp.value = t; toast('Senden fehlgeschlagen: ' + (err.code || err.message || 'unbekannt')); }
+};
 $('p-add').onclick = () => workoutSheet({ title: 'Workout nachtragen', showDate: true, when: Date.now() - 36e5 });
 $('p-invite').onclick = () => {
   const url = location.origin + location.pathname + '?crew=' + L.crew;

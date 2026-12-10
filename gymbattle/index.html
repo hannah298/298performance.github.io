@@ -55,10 +55,10 @@
 <!-- FEED -->
 <section class="view" id="v-feed">
   <header class="top"><h1>Aktivität</h1></header>
-  <div class="card compose">
-    <input id="f-msg" placeholder="Feuere deine Crew an …" maxlength="140">
-    <button class="btn primary icon" id="f-send" aria-label="Senden"><svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2-6z"/></svg></button>
-  </div>
+  <form class="card compose" id="f-form" autocomplete="off">
+    <input id="f-msg" type="text" name="msg" placeholder="Feuere deine Crew an …" maxlength="140" enterkeyhint="send" autocomplete="off">
+    <button type="submit" class="btn primary icon" id="f-send" aria-label="Senden"><svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2-6z"/></svg></button>
+  </form>
   <div class="chips" id="f-quick"></div>
   <div id="f-list"></div>
 </section>
