@@ -2,17 +2,29 @@ import db, { isDemo, enablePush, pushSupported, call, stravaClientId } from './d
 import { EXERCISES, CATS, byId, figure } from './exercises.js';
 
 const TYPES = ['Kraft', 'Cardio', 'Laufen', 'Radfahren', 'Yoga', 'Spinning', 'Kurs', 'Schwimmen', 'Wandern'];
-const COLORS = ['#c6f25a', '#7cc4ff', '#ff9f7c', '#d9a6ff', '#ffd36b', '#6be0c6'];
-const QUICK = ['Du schaffst das 💪', 'Wer kommt heute mit?', 'Stark! 🔥', 'Keine Ausreden heute', 'Ich hol dich ein 👀'];
-const REACTS = ['💪', '🔥', '👏'];
+const COLORS = ['#a78bfa', '#f0abfc', '#93c5fd', '#fda4af', '#c4b5fd', '#99f6e4'];
+const QUICK = ['Du schaffst das', 'Wer kommt heute mit?', 'Stark!', 'Keine Ausreden heute', 'Ich hol dich ein'];
+const IC = {
+  flame: '<path d="M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5.5 2 1.5 3 2.5 3C11 9 11 6 12 3z"/>',
+  bolt: '<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>',
+  heart: '<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',
+  crown: '<path d="M4 8l4 4 4-7 4 7 4-4-2 11H6z"/>',
+  clock: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>',
+  layers: '<path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/>',
+  trophy: '<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8"/>',
+  moon: '<path d="M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z"/>',
+  check: '<path d="M5 12l5 5 9-10"/>'
+};
+const ic = (n, cls = '') => `<svg class="ico ${cls}" viewBox="0 0 24 24">${IC[n]}</svg>`;
+const REACTS = ['bolt', 'flame', 'heart'];
 const WEEK = 6048e5, DAY = 864e5, MAX_SESSION = 3 * 36e5, REST_PER_WEEK = 2;
 const CHALS = [
-  { ic: '🔥', t: '3 Workouts', s: 'diese Woche', f: w => w.length >= 3 },
-  { ic: '👑', t: '5 Workouts', s: 'diese Woche', f: w => w.length >= 5 },
-  { ic: '⏱️', t: '150 Minuten', s: 'Trainingszeit', f: w => w.reduce((a, x) => a + x.min, 0) >= 150 },
-  { ic: '🎨', t: '3 Sportarten', s: 'verschiedene', f: w => new Set(w.map(x => x.type)).size >= 3 },
-  { ic: '🥵', t: '2× hart', s: 'hohe Intensität', f: w => w.filter(x => x.int >= 1.6).length >= 2 },
-  { ic: '🏆', t: 'Neuer Rekord', s: 'in einer Kraftübung', f: (w, lifts) => lifts.some(l => l.pr) }
+  { ic: 'flame', t: '3 Workouts', s: 'diese Woche', f: w => w.length >= 3 },
+  { ic: 'crown', t: '5 Workouts', s: 'diese Woche', f: w => w.length >= 5 },
+  { ic: 'clock', t: '150 Minuten', s: 'Trainingszeit', f: w => w.reduce((a, x) => a + x.min, 0) >= 150 },
+  { ic: 'layers', t: '3 Sportarten', s: 'verschiedene', f: w => new Set(w.map(x => x.type)).size >= 3 },
+  { ic: 'bolt', t: '2× hart', s: 'hohe Intensität', f: w => w.filter(x => x.int >= 1.6).length >= 2 },
+  { ic: 'trophy', t: 'Neuer Rekord', s: 'in einer Kraftübung', f: (w, lifts) => lifts.some(l => l.pr) }
 ];
 
 const LK = 'gb2' + (isDemo ? db.uid : '');
@@ -94,7 +106,7 @@ function render() {
       ? `<div class="state"><span class="pill live">● Live</span>${esc(s.type)} · deine Crew sieht dich</div>
          <div class="timer" data-start="${s.start}">${dur(s.start)}</div>
          <button class="btn primary" id="h-stop">Workout beenden</button>`
-      : `<div class="state">${restToday ? 'Heute ist Ruhetag 😴 – deine Streak bleibt' : `Streak: ${streak(me())} ${streak(me()) === 1 ? 'Tag' : 'Tage'} 🔥`}</div>
+      : `<div class="state">${restToday ? 'Heute ist Ruhetag – deine Streak bleibt' : `Streak: ${streak(me())} ${streak(me()) === 1 ? 'Tag' : 'Tage'}`}</div>
          <div class="timer">0:00</div>
          <button class="btn primary" id="h-start">Workout starten</button>
          ${!restToday && !trainedToday ? `<button class="restbtn" id="h-rest">Ruhetag nehmen · noch ${Math.max(0, restLeft(me()))} diese Woche</button>` : ''}`;
@@ -105,8 +117,8 @@ function render() {
     others.sort((a, b) => rankOf(b) - rankOf(a) || (D.status[b]?.seen || 0) - (D.status[a]?.seen || 0));
     $('h-live').innerHTML = others.map(u => {
       const st = D.status[u] || {}, ss = live(st.session);
-      const txt = ss ? `Im Gym · ${esc(ss.type)}` : D.rest[u]?.[today] ? 'Ruhetag 😴' : st.online ? 'Online' : st.seen ? 'Zuletzt aktiv ' + ago(st.seen) : 'Noch nicht aktiv';
-      const pill = ss ? `<span class="pill live" data-start="${ss.start}">${dur(ss.start).replace(/:\d\d$/, '')} min</span>` : `<span class="pill">${streak(u)} 🔥</span>`;
+      const txt = ss ? `Im Gym · ${esc(ss.type)}` : D.rest[u]?.[today] ? 'Ruhetag' : st.online ? 'Online' : st.seen ? 'Zuletzt aktiv ' + ago(st.seen) : 'Noch nicht aktiv';
+      const pill = ss ? `<span class="pill live" data-start="${ss.start}">${dur(ss.start).replace(/:\d\d$/, '')} min</span>` : `<span class="pill">${ic('flame')}${streak(u)}</span>`;
       return `<div class="item">${av(u)}<div class="grow"><div class="t">${esc(mem(u).name)}</div><div class="s">${txt}</div></div>${pill}</div>`;
     }).join('') || `<div class="empty">Noch niemand da. Lade deine Freundin über das Profil ein.</div>`;
 
@@ -117,7 +129,7 @@ function render() {
       return `<div class="card date"><div class="when"><span>${day}</span><b>${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</b></div>
         <div class="grow" style="flex:1;min-width:0"><div class="t">${esc(x.place || 'Gym')}${x.note ? ` · <span class="muted">${esc(x.note)}</span>` : ''}</div>
         <div class="avs">${going.map(u => av(u, 1)).join('')}</div></div>
-        <button class="pill ${mine ? 'btnon' : ''}" data-date="${x.k}">${mine ? 'Dabei ✓' : 'Bin dabei'}</button></div>`;
+        <button class="pill ${mine ? 'btnon' : ''}" data-date="${x.k}">${mine ? 'Dabei' : 'Bin dabei'}</button></div>`;
     }).join('') || `<div class="empty" style="padding:6px 0 4px">Noch kein Gym-Date geplant.</div>`;
     $('h-dates').querySelectorAll('[data-date]').forEach(b => b.onclick = () => toggleDate(b.dataset.date));
 
@@ -133,13 +145,13 @@ function render() {
     $('f-quick').querySelectorAll('.chip').forEach(c => c.onclick = () => { $('f-msg').value = c.textContent; $('f-msg').focus(); });
     $('f-list').innerHTML = feedArr.slice(0, 60).map(f => {
       const n = `<b>${esc(mem(f.uid).name)}</b>`;
-      const head = { start: `${n} hat ein Workout gestartet`, workout: `${n} hat trainiert`, join: `${n} ist der Crew beigetreten`, pr: `${n} hat einen neuen Rekord 🏆`, date: `${n} schlägt ein Gym-Date vor`, rest: `${n} macht heute Ruhetag 😴` }[f.kind] || n;
+      const head = { start: `${n} hat ein Workout gestartet`, workout: `${n} hat trainiert`, join: `${n} ist der Crew beigetreten`, pr: `${n} hat einen neuen Rekord`, date: `${n} schlägt ein Gym-Date vor`, rest: `${n} macht heute Ruhetag` }[f.kind] || n;
       let box = '';
       if (f.w) box = `<div class="wk">${f.w.src === 'strava' ? '<span class="pill" style="background:#fc520022;color:#fc7a3c">Strava</span> ' : ''}${esc(f.w.type)} · ${f.w.min} min · <b>+${pts(f.w)} Punkte</b>${f.w.note ? `<br><span class="muted">${esc(f.w.note)}</span>` : ''}</div>`;
       if (f.kind === 'pr') box = `<div class="wk">${esc(byId(f.ex)?.name)} · <b>${fmtKg(f.kg)} kg × ${f.reps}</b></div>`;
       if (f.kind === 'date') box = `<div class="wk">${new Date(f.when).toLocaleString('de-DE', { weekday: 'long', hour: '2-digit', minute: '2-digit' })} · ${esc(f.place || 'Gym')}</div>`;
       const r = f.r || {};
-      const reacts = f.kind === 'join' ? '' : `<div class="reacts">${REACTS.map(e => { const c = Object.values(r).filter(x => x === e).length; return `<button data-k="${f.k}" data-e="${e}" class="${r[me()] === e ? 'mine' : ''}">${e}${c ? ' ' + c : ''}</button>`; }).join('')}</div>`;
+      const reacts = f.kind === 'join' ? '' : `<div class="reacts">${REACTS.map(e => { const c = Object.values(r).filter(x => x === e).length; return `<button data-k="${f.k}" data-e="${e}" class="${r[me()] === e ? 'mine' : ''}">${ic(e)}${c ? ' ' + c : ''}</button>`; }).join('')}</div>`;
       return `<div class="card post">${av(f.uid, 1)}<div class="body"><div class="meta">${head} · ${ago(f.d)}</div>${f.text ? `<p class="txt">${esc(f.text)}</p>` : ''}${box}${reacts}</div></div>`;
     }).join('') || `<div class="empty">Noch keine Aktivität.</div>`;
     $('f-list').querySelectorAll('.reacts button').forEach(b => b.onclick = () => {
@@ -159,7 +171,7 @@ function render() {
     $('c-list').innerHTML = CHALS.map(c => {
       const win = winner(c), done = firstDone(me(), c) != null;
       const st = win ? `<span class="pill ${win.u === me() ? 'acc' : ''}">${win.u === me() ? '+25 für dich' : esc(mem(win.u).name) + ' +25'}</span>` : `<span class="pill">offen</span>`;
-      return `<div class="card ch ${done ? 'done' : ''}"><div class="ic">${c.ic}</div><div class="grow" style="flex:1"><div class="t"><b>${c.t}</b></div><div class="s muted">${c.s}${done ? ' · geschafft ✓' : ''}</div></div>${st}</div>`;
+      return `<div class="card ch ${done ? 'done' : ''}"><div class="ic">${ic(c.ic)}</div><div class="grow" style="flex:1"><div class="t"><b>${c.t}</b></div><div class="s muted">${c.s}${done ? ' · geschafft' : ''}</div></div>${st}</div>`;
     }).join('');
   }
 
@@ -167,9 +179,9 @@ function render() {
     $('p-code').textContent = L.crew;
     const all = wl(me());
     $('p-stats').innerHTML = `<div><b>${all.length}</b><span>Workouts</span></div><div><b>${Math.round(all.reduce((a, w) => a + w.min, 0) / 60)}</b><span>Stunden</span></div><div><b>${streak(me())}</b><span>Tage-Streak</span></div>`;
-    $('p-hist').innerHTML = all.sort((a, b) => b.d - a.d).slice(0, 30).map(w => `<div class="item"><div class="grow"><div class="t">${esc(w.type)} · ${w.min} min</div><div class="s">${new Date(w.d).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })}${w.note ? ' · ' + esc(w.note) : ''}</div></div><span class="v">+${pts(w)}</span><button class="pill" data-del="${w.k}">✕</button></div>`).join('') || `<div class="empty">Noch keine Workouts.</div>`;
+    $('p-hist').innerHTML = all.sort((a, b) => b.d - a.d).slice(0, 30).map(w => `<div class="item"><div class="grow"><div class="t">${esc(w.type)} · ${w.min} min</div><div class="s">${new Date(w.d).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })}${w.note ? ' · ' + esc(w.note) : ''}</div></div><span class="v">+${pts(w)}</span><button class="pill" data-del="${w.k}"></button></div>`).join('') || `<div class="empty">Noch keine Workouts.</div>`;
     $('p-hist').querySelectorAll('[data-del]').forEach(b => b.onclick = () => { if (confirm('Workout löschen?')) { db.remove(P('workouts/' + b.dataset.del)); db.remove(P('feed/' + b.dataset.del)); } });
-    $('p-push').textContent = L.push ? 'Aktiv ✓' : 'Aktivieren';
+    $('p-push').textContent = L.push ? 'Aktiv' : 'Aktivieren';
     $('p-push').classList.toggle('btnon', !!L.push);
     const sv = D.strava[me()];
     $('p-strava').textContent = sv ? 'Sync' : 'Verbinden';
@@ -246,7 +258,7 @@ function takeRest() {
   if (restLeft(me()) <= 0) return toast('Diese Woche sind schon 2 Ruhetage genommen');
   db.set(P(`rest/${me()}/${dayKey(Date.now())}`), true);
   db.set(P('feed/' + id()), { uid: me(), kind: 'rest', d: Date.now() });
-  toast('Gönn dir die Pause 😴 Deine Streak bleibt.');
+  toast('Gönn dir die Pause. Deine Streak bleibt.');
 }
 
 // ---------- Kraft ----------
@@ -275,8 +287,8 @@ function liftSheet(exId) {
       const prev = best(me(), exId), l = { uid: me(), ex: exId, kg, reps, d: Date.now() };
       l.pr = !!prev && (x.time ? reps > prev.reps : e1rm(l) > e1rm(prev));
       const k = id(); db.set(P('lifts/' + k), l);
-      if (l.pr) { db.set(P('feed/' + k), { uid: me(), kind: 'pr', ex: exId, kg, reps, d: l.d }); toast('Neuer Rekord! 🏆'); }
-      else toast(prev ? 'Gespeichert 💪' : 'Erster Eintrag – ab jetzt zählen Rekorde');
+      if (l.pr) { db.set(P('feed/' + k), { uid: me(), kind: 'pr', ex: exId, kg, reps, d: l.d }); toast('Neuer Rekord!'); }
+      else toast(prev ? 'Gespeichert' : 'Erster Eintrag – ab jetzt zählen Rekorde');
       closeSheet(); render();
     };
   });
@@ -289,7 +301,7 @@ $('h-newdate').onclick = () => {
   openSheet(`<h3>Gym-Date vorschlagen</h3>
     <label>Wann?</label><input id="s-when" type="datetime-local" value="${val}">
     <label>Wo?</label><input id="s-place" value="${esc(L.lastPlace || '')}" placeholder="z. B. McFit Innenstadt">
-    <label>Was steht an? (optional)</label><input id="s-note" placeholder="z. B. Beine 🍑">
+    <label>Was steht an? (optional)</label><input id="s-note" placeholder="z. B. Beine">
     <div class="row"><button class="btn" data-close>Abbrechen</button><button class="btn primary" id="s-ok">Vorschlagen</button></div>`, c => {
     c.querySelector('#s-ok').onclick = () => {
       const when = new Date(c.querySelector('#s-when').value).getTime();
@@ -305,7 +317,7 @@ $('h-newdate').onclick = () => {
 function toggleDate(k) {
   const on = D.dates[k]?.going?.[me()];
   db.set(P(`dates/${k}/going/${me()}`), on ? null : true);
-  if (!on) db.set(P('feed/' + id()), { uid: me(), kind: 'msg', text: `Bin dabei beim Gym-Date ${new Date(D.dates[k].when).toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' })} 🙌`, d: Date.now() });
+  if (!on) db.set(P('feed/' + id()), { uid: me(), kind: 'msg', text: `Bin dabei beim Gym-Date ${new Date(D.dates[k].when).toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}`, d: Date.now() });
 }
 
 // ---------- Feed / Profil ----------
@@ -327,7 +339,7 @@ $('p-strava').onclick = async () => {
   if (isDemo || !stravaClientId) return toast('Strava braucht erst die Firebase-Einrichtung');
   if (D.strava[me()]) {
     $('p-strava').textContent = '…';
-    try { const r = await call('stravaSync', { crew: L.crew }); toast(r.imported ? `${r.imported} Training(s) von Strava übernommen` : 'Alles aktuell ✓'); }
+    try { const r = await call('stravaSync', { crew: L.crew }); toast(r.imported ? `${r.imported} Training(s) von Strava übernommen` : 'Alles aktuell'); }
     catch (e) { toast('Strava-Sync fehlgeschlagen'); }
     return render();
   }
@@ -341,7 +353,7 @@ async function finishStrava() {
   history.replaceState(null, '', location.pathname);
   if (!(q.get('scope') || '').includes('activity:read')) return toast('Bitte erlaube Strava den Zugriff auf deine Aktivitäten');
   toast('Verbinde mit Strava …');
-  try { const r = await call('stravaConnect', { code, crew: L.crew }); toast(`Strava verbunden 🎉 ${r.imported} Training(s) übernommen`); }
+  try { const r = await call('stravaConnect', { code, crew: L.crew }); toast(`Strava verbunden – ${r.imported} Training(s) übernommen`); }
   catch (e) { toast('Strava-Verbindung fehlgeschlagen'); }
 }
 $('p-leave').onclick = () => { if (confirm('Crew wirklich verlassen? Deine Workouts bleiben in der Crew gespeichert.')) { db.update(P('status/' + me()), { online: false, session: null }); db.remove(P('tokens/' + me())); delete L.crew; saveL(); location.replace(location.pathname); } };
@@ -371,11 +383,11 @@ function connect() {
   db.presence(P('status/' + me()));
   const on = (path, key, cb) => db.listen(P(path), v => { const prev = D[key]; D[key] = v || {}; if (booted) cb?.(prev); if (!$('sheet').hidden && key !== 'feed') return; render(); });
   on('members', 'members', () => { if (!D.members[me()]) { delete L.crew; saveL(); location.reload(); } });
-  on('status', 'status', prev => { for (const u in D.status) if (u !== me() && live(D.status[u]?.session) && !live(prev[u]?.session)) toast(`${mem(u).name} ist jetzt im Gym 🔥`); checkForgotten(); });
+  on('status', 'status', prev => { for (const u in D.status) if (u !== me() && live(D.status[u]?.session) && !live(prev[u]?.session)) toast(`${mem(u).name} ist jetzt im Gym`); checkForgotten(); });
   on('workouts', 'workouts'); on('lifts', 'lifts'); on('dates', 'dates'); on('rest', 'rest'); on('strava', 'strava');
   db.listenLast(P('feed'), 100, v => {
     const prev = D.feed; D.feed = v || {};
-    if (booted) for (const k in D.feed) { const f = D.feed[k]; if (!prev[k] && f.uid !== me() && f.kind === 'msg') toast(`${mem(f.uid).name}: ${f.text}`); if (!prev[k] && f.uid !== me() && f.kind === 'date') toast(`${mem(f.uid).name} schlägt ein Gym-Date vor 📅`); }
+    if (booted) for (const k in D.feed) { const f = D.feed[k]; if (!prev[k] && f.uid !== me() && f.kind === 'msg') toast(`${mem(f.uid).name}: ${f.text}`); if (!prev[k] && f.uid !== me() && f.kind === 'date') toast(`${mem(f.uid).name} schlägt ein Gym-Date vor`); }
     if ($('sheet').hidden) render();
   });
   setTimeout(() => { booted = true; checkForgotten(); }, 1500);

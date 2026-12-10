@@ -13,12 +13,12 @@ exports.notifyCrew = onValueCreated({ ref: '/crews/{crew}/feed/{id}', region: 'e
   const name = members.child(f.uid).child('name').val() || 'Jemand';
   const when = f.when ? new Date(f.when).toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }) : '';
   const msg = {
-    start:   [`${name} ist jetzt im Gym 🔥`, 'Zieh nach!'],
-    workout: [`${name} hat trainiert 💪`, f.w ? `${f.w.type} · ${f.w.min} min` : ''],
+    start:   [`${name} ist jetzt im Gym`, 'Zieh nach!'],
+    workout: [`${name} hat trainiert`, f.w ? `${f.w.type} · ${f.w.min} min` : ''],
     msg:     [name, f.text || ''],
-    pr:      [`${name} hat einen neuen Rekord 🏆`, `${NAMES[f.ex] || f.ex}: ${f.kg} kg × ${f.reps}`],
-    date:    [`${name} schlägt ein Gym-Date vor 📅`, `${when}${f.place ? ' · ' + f.place : ''}`],
-    join:    [`${name} ist der Crew beigetreten 👋`, 'Jetzt wird gebattelt!']
+    pr:      [`${name} hat einen neuen Rekord`, `${NAMES[f.ex] || f.ex}: ${f.kg} kg × ${f.reps}`],
+    date:    [`${name} schlägt ein Gym-Date vor`, `${when}${f.place ? ' · ' + f.place : ''}`],
+    join:    [`${name} ist der Crew beigetreten`, 'Jetzt wird gebattelt!']
   }[f.kind];
   if (!msg) return;
 
