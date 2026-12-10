@@ -431,7 +431,7 @@ const FIREBASE_CONFIG = {
 </script>
 <script>
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const SIZE=8;
+const SIZE=16;
 
 // ---------- Lerntechniken ----------
 const TECH=[
@@ -488,16 +488,34 @@ function lockReason(s){if(me.totalMin<s.u)return"ab "+s.u+" Min";if(s.mo&&!s.mo.
   if(s.tr&&!(me.trophies||[]).some(t=>t.r===s.tr))return"Platz "+s.tr+" in einer Saison";return""}
 let shopCat="plant";
 const shopById=Object.fromEntries(SHOP.map(s=>[s.id,s]));
+// Größe auf dem Raster: Häuser, Läden und Besonderes 2x2 Felder, Kleines 1 Feld
+const FP2=new Set(["water","lilypond","willow","fountain"]);
+const VSCALE={tree:.7,pine:.7,apple:.72,cherry:.75,palm:.75,snowpine:.7,flower:.5,bush:.55,tulips:.5,mushroom:.42,sunflower:.55,hedge:.55,berrybush:.5,pumpkins:.48,cactus:.55,
+  fence:.55,bench:.48,lantern:.6,mailbox:.48,picnic:.55,campfire:.5,umbrella:.62,swing:.62,well:.62,snowman:.55,statue:.62,xmastree:.78,xlights:.55,gifts:.48,ginger:.6,eggs:.45,bunny:.45,beachchair:.5,jacko:.45,ghost:.5,tent:.85,igloo:.9};
+function fpOf(id){const s=shopById[id];return FP2.has(id)||(s&&["house","shop","special"].includes(s.c))?2:1}
+function vsOf(id){return VSCALE[id]??fpOf(id)*.5}
+window.HUSS_FP={fp:fpOf,vs:vsOf};
+function occMap(c){const m={};(c||[]).forEach((id,i)=>{if(!id)return;const f=fpOf(id);for(let a=0;a<f;a++)for(let b=0;b<f;b++)m[i+a*SIZE+b]=i});return m}
+function fits(c,id,i,ignore){const f=fpOf(id),x=i%SIZE,z=Math.floor(i/SIZE);if(i<0||x+f>SIZE||z+f>SIZE)return false;const m=occMap(c);
+  for(let a=0;a<f;a++)for(let b=0;b<f;b++){const o=m[i+a*SIZE+b];if(o!==undefined&&o!==ignore)return false}return true}
+function anchorFor(c,id,i,ignore){if(fpOf(id)===1)return fits(c,id,i,ignore)?i:-1;for(const d of [0,-1,-SIZE,-SIZE-1]){const j=i+d;if(d===-1||d===-SIZE-1){if(i%SIZE===0)continue}if(fits(c,id,j,ignore))return j}return -1}
+// alte Welten (8x8) auf das feinere Raster (16x16) umrechnen
+function upgradeGrid(u){if(!u||u.gridV>=2)return u;
+  const blk=i=>{const x=i%8,z=Math.floor(i/8);return 2*z*16+2*x};
+  const conv=c=>{if(!Array.isArray(c))return c;const n=Array(256).fill(null);c.forEach((id,i)=>{if(!id)return;const a=blk(i);if(id==="road")[0,1,16,17].forEach(d=>n[a+d]="road");else n[a]=id});return n};
+  const keys=(o,all)=>{if(!o)return o;const r={};for(const k in o){const [isl,i]=k.split(":");const a=blk(+i);(all?[0,1,16,17]:[0]).forEach(d=>r[isl+":"+(a+d)]=o[k])}return r};
+  u.city=conv(u.city);if(u.islands){const o={};for(const k in u.islands)o[k]=conv(u.islands[k]);u.islands=o}
+  u.ground=keys(u.ground,true);u.rot=keys(u.rot,false);u.gridV=2;u._up=1;return u}
 
 // ---------- Speicherung ----------
 const db = (FIREBASE_CONFIG && window.firebase) ?(firebase.initializeApp(FIREBASE_CONFIG), firebase.firestore()) : null;
 let me=null, others={}, viewing=null, unsub=null;
 const key=(g,n)=>(g+"__"+n).toLowerCase().replace(/[^a-z0-9_äöüß-]/g,"_");
 async function hash(s){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
-function blank(name,group,pinHash){return{name,group,pinHash,coins:30,totalMin:0,sessions:[],city:Array(SIZE*SIZE).fill(null),streak:0,lastDay:null,created:Date.now()}}
+function blank(name,group,pinHash){return{name,group,pinHash,coins:30,totalMin:0,sessions:[],gridV:2,city:Array(SIZE*SIZE).fill(null),streak:0,lastDay:null,created:Date.now()}}
 async function loadUser(id){
-  if(db){const d=await db.collection("lernstadt").doc(id).get();return d.exists?d.data():null}
-  return JSON.parse(localStorage.getItem("ls_u_"+id)||"null");
+  if(db){const d=await db.collection("lernstadt").doc(id).get();return d.exists?upgradeGrid(d.data()):null}
+  return upgradeGrid(JSON.parse(localStorage.getItem("ls_u_"+id)||"null"));
 }
 let saveT=null;
 let dirty=0;
@@ -519,7 +537,7 @@ setInterval(()=>{if(me&&view==="battle")drawFeed()},15000);
 function listenGroup(){
   if(unsub)unsub();if(unsub2)unsub2();
   if(db){const g=me.group,A={},B={};
-    const merge=()=>{if(!me||me.group!==g)return;others={};[A,B].forEach(X=>Object.entries(X).forEach(([id,u])=>{if(inGroup(u,g))others[id]=u}));onGroupData();if(view==="battle")drawFeed()};
+    const merge=()=>{if(!me||me.group!==g)return;others={};[A,B].forEach(X=>Object.entries(X).forEach(([id,u])=>{if(inGroup(u,g)){upgradeGrid(u);delete u._up;others[id]=u}}));onGroupData();if(view==="battle")drawFeed()};
     unsub2=db.collection("lernstadt").where("groups","array-contains",g).onSnapshot(s=>{for(const k in B)delete B[k];s.forEach(d=>B[d.id]=d.data());merge()});
     unsub=db.collection("lernstadt").where("group","==",g).onSnapshot(s=>{for(const k in A)delete A[k];s.forEach(d=>A[d.id]=d.data());merge()});
   }else{others={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith("ls_u_")){const u=JSON.parse(localStorage.getItem(k));if(inGroup(u,me.group))others[k.slice(5)]=u}}}
@@ -550,7 +568,7 @@ $("#btnLogin").onclick=async()=>{
 };
 async function autoLogin(){const s=JSON.parse(localStorage.getItem("ls_session")||"null");if(!s)return;
   try{const id=s.id||key(s.group,s.name),u=await loadUser(id);if(u&&!u.alias&&u.pinHash===(s.tok||s.ph)){u.id=id;if(s.group&&(u.groups||[u.group]).includes(s.group))u.group=s.group;me=u;start()}}catch(e){}}
-function start(){me.id=me.id||key(me.group,me.name);if(!me.groups){me.groups=[me.group];save()}if(!me.groups.includes(me.group)){me.groups.push(me.group);save()}if(!db)setTimeout(checkSeason,500);if(!me.badges){me.badges=earnedBadges(me).map(b=>b.id);save()}$("#v-login").classList.add("hidden");$("#nav").classList.remove("hidden");listenGroup();listenDuels();listenVisits();show("lernen");restoreTimer()}
+function start(){me.id=me.id||key(me.group,me.name);if(me._up){delete me._up;save()}if(!me.groups){me.groups=[me.group];save()}if(!me.groups.includes(me.group)){me.groups.push(me.group);save()}if(!db)setTimeout(checkSeason,500);if(!me.badges){me.badges=earnedBadges(me).map(b=>b.id);save()}$("#v-login").classList.add("hidden");$("#nav").classList.remove("hidden");listenGroup();listenDuels();listenVisits();show("lernen");restoreTimer()}
 $("#btnLogout").onclick=()=>{localStorage.removeItem("ls_session");location.reload()};
 
 // ---------- Navigation ----------
@@ -856,23 +874,31 @@ $$("#shopCard [data-mode]").forEach(c=>c.onclick=()=>{mode=c.dataset.mode;moveFr
 function tileClick(i){
   if(viewing)return;
   const c=getCity(me,curIsland);if(!c)return;
-  const k=curIsland+":"+i;me.ground=me.ground||{};me.rot=me.rot||{};
+  me.ground=me.ground||{};me.rot=me.rot||{};
+  const oc=occMap(c),A=oc[i],k=curIsland+":"+i,ka=A!==undefined?curIsland+":"+A:null;
   if(mode==="sell"){
-    if(c[i]){const s=shopById[c[i]];me.coins+=Math.floor(s.p/2);c[i]=null;delete me.rot[k];sfx("pop");save()}
+    if(A!==undefined){const s=shopById[c[A]];me.coins+=Math.floor((s?s.p:0)/2);c[A]=null;delete me.rot[ka];sfx("pop");save()}
     else if(me.ground[k]){const s=shopById["g_"+me.ground[k]];me.coins+=Math.floor((s?s.p:0)/2);delete me.ground[k];sfx("pop");save()}
     return}
-  if(mode==="rotate"){if(!c[i]||c[i]==="road")return;me.rot[k]=((me.rot[k]??0)+1)%4;sfx("click");save();return}
-  if(mode==="move"){if(moveFrom===null){if(c[i])moveFrom=i}else{[c[i],c[moveFrom]]=[c[moveFrom],c[i]];
-      const a=curIsland+":"+moveFrom,ra=me.rot[a],rb=me.rot[k];if(rb===undefined)delete me.rot[a];else me.rot[a]=rb;if(ra===undefined)delete me.rot[k];else me.rot[k]=ra;
-      moveFrom=null;sfx("click");save()}render();return}
+  if(mode==="rotate"){if(A===undefined||c[A]==="road")return;me.rot[ka]=((me.rot[ka]??0)+1)%4;sfx("click");save();return}
+  if(mode==="move"){
+    if(moveFrom===null){if(A!==undefined)moveFrom=A}
+    else if(A===moveFrom)moveFrom=null;
+    else{const id=c[moveFrom],to=anchorFor(c,id,i,moveFrom);
+      if(to<0){toast("Hier ist nicht genug Platz");render();return}
+      c[moveFrom]=null;c[to]=id;const a=curIsland+":"+moveFrom,r=me.rot[a];delete me.rot[a];if(r!==undefined)me.rot[curIsland+":"+to]=r;
+      moveFrom=null;sfx("click");save()}
+    render();return}
   if(!sel)return toast("Wähle zuerst etwas im Laden aus");
   const s=shopById[sel]; if(lockReason(s))return;
   if(me.coins<s.p)return toast("Nicht genug Münzen – ab ans Lernen!");
   if(s.layer==="ground"){const g=sel.slice(2);
     if(g==="grass"){if(!me.ground[k])return;delete me.ground[k]}else{if(me.ground[k]===g)return;me.ground[k]=g}
     me.coins-=s.p;sfx("place");save();return}
-  if(c[i]){const old=shopById[c[i]];me.coins+=Math.floor(old.p/2)}
-  me.coins-=s.p;c[i]=sel;delete me.rot[k];sfx("place");save();checkWish(curIsland);
+  let at=anchorFor(c,sel,i);
+  if(at<0&&fpOf(sel)===1&&A!==undefined&&fpOf(c[A])===1){const old=shopById[c[A]];me.coins+=Math.floor((old?old.p:0)/2);c[A]=null;at=A}
+  if(at<0)return toast(fpOf(sel)===2?`${s.n} braucht 2×2 freie Felder`:"Hier steht schon etwas");
+  me.coins-=s.p;c[at]=sel;delete me.rot[curIsland+":"+at];sfx("place");save();checkWish(curIsland);
 }
 // ---------- Figur & Kleidung ----------
 const CLOTH=[["coral","Koralle","#f2877a"],["red","Rot","#d9545f"],["pink","Rosa","#f6a6c1"],["lilac","Flieder","#cbb6ea"],["purple","Lila","#b59be0"],["blue","Hellblau","#7fa8e8"],["navy","Marine","#2f3a6a"],["denim","Jeans","#4a6a9a"],["mint","Mint","#9fe0c8"],["sage","Salbei","#9fbf98"],["green","Grün","#6fbf5a"],["yellow","Gelb","#ffd56a"],["khaki","Khaki","#c9b48a"],["beige","Beige","#eadcc4"],["cream","Creme","#f6ecd8"],["brown","Braun","#8a5a3e"],["grey","Grau","#9aa0ad"],["black","Schwarz","#3a3a48"],["white","Weiß","#f7f7f7"]];
@@ -948,7 +974,7 @@ function drawShop(){
   $("#catBar").innerHTML=CATS.map(([k,n])=>`<span class="chip ${k===shopCat?"on":""}" data-cat="${k}">${n}</span>`).join("");
   $$("#catBar .chip").forEach(c=>c.onclick=()=>{shopCat=c.dataset.cat;drawShop();$("#shop").scrollLeft=0});
   $("#shop").innerHTML=SHOP.filter(s=>s.c===shopCat&&!s.h).map(s=>{const lr=lockReason(s),lock=!!lr;
-    return `<div class="item ${sel===s.id?"on":""} ${lock?"locked":""}" data-s="${s.id}"><div class="e">${window.World?`<img alt="" src="${World.thumb(s.id)}">`:""}</div>${s.n}<small>${lock?lr:s.ml?s.p+" · "+s.ml:s.p?s.p+" Münzen":"gratis"}</small></div>`}).join("");
+    return `<div class="item ${sel===s.id?"on":""} ${lock?"locked":""}" data-s="${s.id}"><div class="e">${window.World?`<img alt="" src="${World.thumb(s.id)}">`:""}</div>${s.n}<small>${lock?lr:s.ml?s.p+" · "+s.ml:s.p?s.p+" Münzen":"gratis"}${!lock&&s.layer!=="ground"?` · ${fpOf(s.id)===2?"2×2":"1"} Feld${fpOf(s.id)===2?"er":""}`:""}</small></div>`}).join("");
   $$("#shop .item").forEach(it=>it.onclick=()=>{if(it.classList.contains("locked"))return toast("Gesperrt: "+lockReason(shopById[it.dataset.s]));
     sel=sel===it.dataset.s?null:it.dataset.s;if(mode!=="build"){mode="build";$$("#shopCard [data-mode]").forEach(x=>x.classList.toggle("on",x.dataset.mode==="build"))}render()});
 }
@@ -1100,7 +1126,7 @@ function render(){
     drawHomeBar(u);drawPins();drawWish();drawGrid(u);if(!viewing)drawShop()}
   if(view==="battle"){const us=Object.entries(allUsers()).sort((a,b)=>weekMin(b[1])-weekMin(a[1]));const max=Math.max(1,...us.map(x=>weekMin(x[1])));
     $("#weekInfo").textContent="Wer lernt diese Woche am meisten? Reset jeden Montag. Tippe auf einen Namen, um die Stadt anzusehen.";
-    $("#board").innerHTML="<tr><th>#</th><th>Name</th><th>Woche</th><th>Gesamt</th><th>Gebäude</th></tr>"+us.map(([id,u],i)=>`<tr><td>${["","",""][i]||i+1}</td><td><a href="#" data-id="${id}">${esc(u.name)}</a>${u.worldName?` <span class="muted">· ${esc(u.worldName)}</span>`:""} ${lgTag(u)} <span class="muted">Lvl ${level(u.totalMin)}${u.streak>=2?" · "+u.streak+" Tage Streak":""}</span><div class="bar"><div style="width:${weekMin(u)/max*100}%"></div></div></td><td>${hm(weekMin(u))}</td><td>${hm(u.totalMin)}</td><td>${allTiles(u).filter(Boolean).length}</td></tr>`).join("");
+    $("#board").innerHTML="<tr><th>#</th><th>Name</th><th>Woche</th><th>Gesamt</th><th>Gebäude</th></tr>"+us.map(([id,u],i)=>`<tr><td>${["","",""][i]||i+1}</td><td><a href="#" data-id="${id}">${esc(u.name)}</a>${u.worldName?` <span class="muted">· ${esc(u.worldName)}</span>`:""} ${lgTag(u)} <span class="muted">Lvl ${level(u.totalMin)}${u.streak>=2?" · "+u.streak+" Tage Streak":""}</span><div class="bar"><div style="width:${weekMin(u)/max*100}%"></div></div></td><td>${hm(weekMin(u))}</td><td>${hm(u.totalMin)}</td><td>${allTiles(u).filter(x=>x&&x!=="road").length}</td></tr>`).join("");
     drawDuels();drawSeason();drawRace();drawPodium();drawLeague();
     $$("#board a").forEach(a=>a.onclick=e=>{e.preventDefault();visit(a.dataset.id)});
     drawFeed()}
