@@ -17,7 +17,9 @@ if (!isDemo) {
   const app = initializeApp(firebaseConfig);
   const db = d.getDatabase(app);
   const auth = a.getAuth(app);
-  const cred = await a.signInAnonymously(auth);
+  // Vorhandene Anmeldung (anonym oder mit E-Mail) weiterverwenden, nur sonst anonym anmelden
+  const user = await new Promise(res => { const off = a.onAuthStateChanged(auth, u => { off(); res(u); }); });
+  const cred = { user: user || (await a.signInAnonymously(auth)).user };
   pushSupported = !!firebaseConfig.vapidKey && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   enablePush = async () => {
     if (await Notification.requestPermission() !== 'granted') throw new Error('denied');
@@ -28,7 +30,21 @@ if (!isDemo) {
     const f = await import(FB + 'firebase-functions.js');
     return (await f.httpsCallable(f.getFunctions(app, 'europe-west1'), name)(data)).data;
   };
+  const authErr = e => { const m = { 'auth/email-already-in-use': 'Diese E-Mail ist schon vergeben', 'auth/invalid-email': 'Ungültige E-Mail-Adresse',
+    'auth/weak-password': 'Passwort braucht mindestens 6 Zeichen', 'auth/invalid-credential': 'E-Mail oder Passwort falsch', 'auth/wrong-password': 'E-Mail oder Passwort falsch',
+    'auth/user-not-found': 'Kein Konto mit dieser E-Mail', 'auth/too-many-requests': 'Zu viele Versuche – bitte kurz warten',
+    'auth/credential-already-in-use': 'Diese E-Mail gehört schon zu einem anderen Konto', 'auth/operation-not-allowed': 'E-Mail-Anmeldung ist in Firebase noch nicht aktiviert' };
+    return new Error(m[e.code] || e.message); };
+  var account = {
+    email: () => auth.currentUser?.email || null,
+    // Anonymes Konto mit E-Mail + Passwort sichern – UID und alle Daten bleiben gleich
+    secure: async (email, pw) => { try { await a.linkWithCredential(auth.currentUser, a.EmailAuthProvider.credential(email, pw)); } catch (e) { throw authErr(e); } },
+    login: async (email, pw) => { try { return (await a.signInWithEmailAndPassword(auth, email, pw)).user.uid; } catch (e) { throw authErr(e); } },
+    reset: async email => { try { await a.sendPasswordResetEmail(auth, email); } catch (e) { throw authErr(e); } },
+    logout: () => a.signOut(auth)
+  };
   api = {
+    account,
     uid: cred.user.uid,
     now: () => Date.now(),
     listen: (p, cb) => d.onValue(d.ref(db, p), s => cb(s.val())),
@@ -60,7 +76,16 @@ if (!isDemo) {
   let uid = sessionStorage.getItem('gb-demo-uid') || 'u' + Math.random().toString(36).slice(2, 9);
   sessionStorage.setItem('gb-demo-uid', uid);
   const lastN = (o, n) => o && Object.fromEntries(Object.entries(o).slice(-n));
+  const acc = () => JSON.parse(localStorage.getItem('gb-demo-acc') || '{}');
+  const accSave = o => localStorage.setItem('gb-demo-acc', JSON.stringify(o));
   api = {
+    account: {
+      email: () => Object.entries(acc()).find(([, v]) => v.uid === uid)?.[0] || null,
+      secure: async (email, pw) => { const o = acc(); if (o[email]) throw new Error('Diese E-Mail ist schon vergeben'); if (pw.length < 6) throw new Error('Passwort braucht mindestens 6 Zeichen'); o[email] = { pw, uid }; accSave(o); },
+      login: async (email, pw) => { const x = acc()[email]; if (!x || x.pw !== pw) throw new Error('E-Mail oder Passwort falsch'); sessionStorage.setItem('gb-demo-uid', x.uid); return x.uid; },
+      reset: async () => {},
+      logout: async () => sessionStorage.removeItem('gb-demo-uid')
+    },
     uid, now: () => Date.now(),
     listen(p, cb) { const f = () => cb(at(read(), p)); subs.add(f); f(); },
     listenLast(p, n, cb) { const f = () => cb(lastN(at(read(), p), n)); subs.add(f); f(); },

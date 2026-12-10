@@ -1,69 +1,81 @@
 {
- "rules": {
-  "crews": {
-   "$crew": {
-    ".read": "auth != null",
-    "members": {
-     "$uid": {
-      ".write": "auth.uid === $uid"
-     }
-    },
-    "status": {
-     "$uid": {
-      ".write": "auth.uid === $uid"
-     }
-    },
-    "tokens": {
-     ".read": false,
-     "$uid": {
-      ".write": "auth.uid === $uid"
-     }
-    },
-    "rest": {
-     "$uid": {
-      ".write": "auth.uid === $uid"
-     }
-    },
-    "workouts": {
-     "$id": {
-      ".write": "auth != null && (!data.exists() || data.child('uid').val() === auth.uid) && (!newData.exists() || newData.child('uid').val() === auth.uid)"
-     }
-    },
-    "lifts": {
-     "$id": {
-      ".write": "auth != null && (!data.exists() || data.child('uid').val() === auth.uid)"
-     }
-    },
-    "dates": {
-     "$id": {
-      ".write": "auth != null && (!data.exists() || data.child('uid').val() === auth.uid)",
-      "going": {
-       "$uid": {
-        ".write": "auth.uid === $uid"
-       }
+  "rules": {
+    "crews": {
+      "$crew": {
+        ".read": "auth != null && !root.child('crews/'+$crew+'/banned/'+auth.uid).exists()",
+        "members": {
+          "$uid": {
+            ".write": "(auth.uid === $uid && !root.child('crews/'+$crew+'/banned/'+auth.uid).exists()) || root.child('crews/'+$crew+'/admin').val() === auth.uid"
+          }
+        },
+        "status": {
+          "$uid": {
+            ".write": "(auth.uid === $uid && !root.child('crews/'+$crew+'/banned/'+auth.uid).exists()) || root.child('crews/'+$crew+'/admin').val() === auth.uid"
+          }
+        },
+        "tokens": {
+          ".read": false,
+          "$uid": {
+            ".write": "auth.uid === $uid"
+          }
+        },
+        "rest": {
+          "$uid": {
+            ".write": "auth.uid === $uid"
+          }
+        },
+        "workouts": {
+          "$id": {
+            ".write": "auth != null && (!data.exists() || data.child('uid').val() === auth.uid) && (!newData.exists() || newData.child('uid').val() === auth.uid)"
+          }
+        },
+        "lifts": {
+          "$id": {
+            ".write": "auth != null && (!data.exists() || data.child('uid').val() === auth.uid)"
+          }
+        },
+        "dates": {
+          "$id": {
+            ".write": "auth != null && (!data.exists() || data.child('uid').val() === auth.uid)",
+            "going": {
+              "$uid": {
+                ".write": "auth.uid === $uid"
+              }
+            }
+          }
+        },
+        "feed": {
+          "$id": {
+            ".write": "auth != null && (!data.exists() || data.child('uid').val() === auth.uid)",
+            "r": {
+              "$uid": {
+                ".write": "auth.uid === $uid"
+              }
+            }
+          }
+        },
+        "strava": {
+          "$uid": {
+            ".write": false
+          }
+        },
+        "admin": {
+          ".write": "auth != null && (data.exists() ? data.val() === auth.uid : newData.val() === auth.uid)"
+        },
+        "banned": {
+          ".write": "root.child('crews/'+$crew+'/admin').val() === auth.uid"
+        }
       }
-     }
     },
-    "feed": {
-     "$id": {
-      ".write": "auth != null && (!data.exists() || data.child('uid').val() === auth.uid)",
-      "r": {
-       "$uid": {
-        ".write": "auth.uid === $uid"
-       }
-      }
-     }
-    },
-    "strava": {
-     "$uid": {
+    "private": {
+      ".read": false,
       ".write": false
-     }
+    },
+    "users": {
+      "$uid": {
+        ".read": "auth.uid === $uid",
+        ".write": "auth.uid === $uid"
+      }
     }
-   }
-  },
-  "private": {
-   ".read": false,
-   ".write": false
   }
- }
 }
