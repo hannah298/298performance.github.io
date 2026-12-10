@@ -465,6 +465,16 @@ const SHOP=[
  {id:"greenhouse",n:"Gewächshaus",p:200,u:420,c:"shop"},{id:"cinema",n:"Kino",p:250,u:480,c:"shop"},{id:"school",n:"Schule",p:300,u:600,c:"shop"},
  // Deko
  {id:"g_path",n:"Weg",p:3,u:0,c:"ground",layer:"ground"},{id:"g_sand",n:"Sand",p:3,u:0,c:"ground",layer:"ground"},{id:"g_soil",n:"Beet-Erde",p:4,u:0,c:"ground",layer:"ground"},
+ // Gelände
+ {id:"t_up",n:"Hügel erhöhen",p:8,u:0,c:"terrain",layer:"terrain"},{id:"t_down",n:"Hügel abtragen",p:0,u:0,c:"terrain",layer:"terrain"},
+ {id:"g_river",n:"Fluss",p:6,u:0,c:"terrain",layer:"ground"},{id:"stairs",n:"Treppe",p:15,u:0,c:"terrain"},{id:"ladder",n:"Leiter",p:10,u:0,c:"terrain"},
+ // neue Häuser, Läden, Pflanzen, Deko
+ {id:"townhouse",n:"Stadthaus",p:120,u:180,c:"house"},{id:"mushhouse",n:"Pilzhaus",p:140,u:240,c:"house"},{id:"beachhut",n:"Strandhütte",p:90,u:150,c:"house"},{id:"chalet",n:"Berghütte",p:170,u:330,c:"house"},
+ {id:"library",n:"Bibliothek",p:160,u:270,c:"shop"},{id:"post",n:"Post",p:90,u:120,c:"shop"},{id:"foodtruck",n:"Foodtruck",p:60,u:60,c:"shop"},{id:"music",n:"Musikladen",p:130,u:210,c:"shop"},
+ {id:"fern",n:"Farn",p:6,u:0,c:"plant"},{id:"lavender",n:"Lavendel",p:8,u:30,c:"plant"},{id:"birch",n:"Birke",p:18,u:50,c:"plant"},{id:"rosebush",n:"Rosenbusch",p:14,u:80,c:"plant"},{id:"bamboo",n:"Bambus",p:16,u:160,c:"plant"},{id:"oak",n:"Große Eiche",p:60,u:250,c:"plant"},
+ {id:"rocks",n:"Felsen",p:5,u:0,c:"deco"},{id:"stump",n:"Baumstumpf",p:4,u:0,c:"deco"},{id:"planter",n:"Blumenkübel",p:7,u:0,c:"deco"},{id:"birdhouse",n:"Vogelhaus",p:10,u:20,c:"deco"},{id:"signpost",n:"Wegweiser",p:9,u:40,c:"deco"},
+ {id:"hay",n:"Heuballen",p:8,u:60,c:"deco"},{id:"gardentable",n:"Gartentisch",p:14,u:70,c:"deco"},{id:"beehive",n:"Bienenstock",p:15,u:100,c:"deco"},{id:"scarecrow",n:"Vogelscheuche",p:15,u:120,c:"deco"},{id:"rosearch",n:"Rosenbogen",p:22,u:140,c:"deco"},
+ {id:"gazebo",n:"Pavillon",p:160,u:300,c:"special"},{id:"carousel",n:"Karussell",p:260,u:480,c:"special"},
  {id:"g_meadow",n:"Blumenwiese",p:6,u:30,c:"ground",layer:"ground"},{id:"g_cobble",n:"Pflaster",p:6,u:60,c:"ground",layer:"ground"},{id:"g_grass",n:"Gras (zurück)",p:0,u:0,c:"ground",layer:"ground"},
  {id:"road",n:"Weg",p:3,u:0,c:"deco",ground:"road",h:1},{id:"water",n:"Teich",p:12,u:0,c:"deco",ground:"water"},{id:"fence",n:"Zaun",p:6,u:0,c:"deco"},
  {id:"bench",n:"Bank",p:15,u:30,c:"deco"},{id:"lantern",n:"Laterne",p:15,u:30,c:"deco"},{id:"mailbox",n:"Briefkasten",p:10,u:30,c:"deco"},
@@ -483,21 +493,25 @@ const SHOP=[
  {id:"castle",n:"Schloss",p:600,u:1200,c:"special"},{id:"ferris",n:"Riesenrad",p:800,u:1800,c:"special"},
  {id:"dragon",n:"Babydrache",p:1000,u:2400,c:"special"},{id:"rocket",n:"Raumstation",p:1500,u:3000,c:"special"},
 ];
-const CATS=[["ground","Boden"],["plant","Pflanzen"],["house","Häuser"],["shop","Läden"],["deco","Deko"],["special","Besonderes"],["season","Saison"]];
+const CATS=[["ground","Boden"],["terrain","Gelände"],["plant","Pflanzen"],["house","Häuser"],["shop","Läden"],["deco","Deko"],["special","Besonderes"],["season","Saison"]];
 function lockReason(s){if(me.totalMin<s.u)return"ab "+s.u+" Min";if(s.mo&&!s.mo.includes(new Date().getMonth()))return"nur "+s.ml;
   if(s.tr&&!(me.trophies||[]).some(t=>t.r===s.tr))return"Platz "+s.tr+" in einer Saison";return""}
 let shopCat="plant";
 const shopById=Object.fromEntries(SHOP.map(s=>[s.id,s]));
 // Größe auf dem Raster: Häuser, Läden und Besonderes 2x2 Felder, Kleines 1 Feld
-const FP2=new Set(["water","lilypond","willow","fountain"]);
+const FP2=new Set(["water","lilypond","willow","fountain","oak"]);
 const VSCALE={tree:.7,pine:.7,apple:.72,cherry:.75,palm:.75,snowpine:.7,flower:.5,bush:.55,tulips:.5,mushroom:.42,sunflower:.55,hedge:.55,berrybush:.5,pumpkins:.48,cactus:.55,
-  fence:.55,bench:.48,lantern:.6,mailbox:.48,picnic:.55,campfire:.5,umbrella:.62,swing:.62,well:.62,snowman:.55,statue:.62,xmastree:.78,xlights:.55,gifts:.48,ginger:.6,eggs:.45,bunny:.45,beachchair:.5,jacko:.45,ghost:.5,tent:.85,igloo:.9};
+  fence:.55,bench:.48,lantern:.6,mailbox:.48,picnic:.55,campfire:.5,umbrella:.62,swing:.62,well:.62,snowman:.55,statue:.62,xmastree:.78,xlights:.55,gifts:.48,ginger:.6,eggs:.45,bunny:.45,beachchair:.5,jacko:.45,ghost:.5,tent:.85,igloo:.9,
+  stairs:.5,ladder:.5,fern:.5,lavender:.5,birch:.72,rosebush:.5,bamboo:.6,rocks:.5,stump:.5,planter:.5,birdhouse:.6,signpost:.6,hay:.5,gardentable:.55,beehive:.55,scarecrow:.65,rosearch:.65,foodtruck:.85};
 function fpOf(id){const s=shopById[id];return FP2.has(id)||(s&&["house","shop","special"].includes(s.c))?2:1}
 function vsOf(id){return VSCALE[id]??fpOf(id)*.5}
 window.HUSS_FP={fp:fpOf,vs:vsOf};
 function occMap(c){const m={};(c||[]).forEach((id,i)=>{if(!id)return;const f=fpOf(id);for(let a=0;a<f;a++)for(let b=0;b<f;b++)m[i+a*SIZE+b]=i});return m}
 function fits(c,id,i,ignore){const f=fpOf(id),x=i%SIZE,z=Math.floor(i/SIZE);if(i<0||x+f>SIZE||z+f>SIZE)return false;const m=occMap(c);
-  for(let a=0;a<f;a++)for(let b=0;b<f;b++){const o=m[i+a*SIZE+b];if(o!==undefined&&o!==ignore)return false}return true}
+  const H=me.height||{},G=me.ground||{},h0=H[curIsland+":"+i]||0;
+  for(let a=0;a<f;a++)for(let b=0;b<f;b++){const j=i+a*SIZE+b,o=m[j];if(o!==undefined&&o!==ignore)return false;if((H[curIsland+":"+j]||0)!==h0||G[curIsland+":"+j]==="river")return false}return true}
+function stairDir(i){const H=me.height||{},h=H[curIsland+":"+i]||0,x=i%SIZE,z=Math.floor(i/SIZE);
+  const D=[[0,-1],[-1,0],[0,1],[1,0]];for(let r=0;r<4;r++){const nx=x+D[r][0],nz=z+D[r][1];if(nx<0||nz<0||nx>=SIZE||nz>=SIZE)continue;if((H[curIsland+":"+(nz*SIZE+nx)]||0)===h+1)return r}return -1}
 function anchorFor(c,id,i,ignore){if(fpOf(id)===1)return fits(c,id,i,ignore)?i:-1;for(const d of [0,-1,-SIZE,-SIZE-1]){const j=i+d;if(d===-1||d===-SIZE-1){if(i%SIZE===0)continue}if(fits(c,id,j,ignore))return j}return -1}
 // alte Welten (8x8) auf das feinere Raster (16x16) umrechnen
 function upgradeGrid(u){if(!u||u.gridV>=2)return u;
@@ -892,13 +906,21 @@ function tileClick(i){
   if(!sel)return toast("Wähle zuerst etwas im Laden aus");
   const s=shopById[sel]; if(lockReason(s))return;
   if(me.coins<s.p)return toast("Nicht genug Münzen – ab ans Lernen!");
+  if(s.layer==="terrain"){me.height=me.height||{};const h=me.height[k]||0;
+    if(A!==undefined)return toast("Räum dieses Feld zuerst ab");
+    if(me.ground[k]==="river")return toast("Auf dem Fluss geht das nicht");
+    if(sel==="t_up"){if(h>=2)return toast("Höher geht es nicht");me.height[k]=h+1}
+    else{if(!h)return toast("Hier ist kein Hügel");if(h===1)delete me.height[k];else me.height[k]=h-1}
+    me.coins-=s.p;sfx("place");save();return}
+  if(sel==="g_river"){if((me.height||{})[k])return toast("Flüsse gehen nur unten, nicht auf Hügeln");if(A!==undefined)return toast("Hier steht schon etwas")}
   if(s.layer==="ground"){const g=sel.slice(2);
     if(g==="grass"){if(!me.ground[k])return;delete me.ground[k]}else{if(me.ground[k]===g)return;me.ground[k]=g}
     me.coins-=s.p;sfx("place");save();return}
   let at=anchorFor(c,sel,i);
   if(at<0&&fpOf(sel)===1&&A!==undefined&&fpOf(c[A])===1){const old=shopById[c[A]];me.coins+=Math.floor((old?old.p:0)/2);c[A]=null;at=A}
-  if(at<0)return toast(fpOf(sel)===2?`${s.n} braucht 2×2 freie Felder`:"Hier steht schon etwas");
-  me.coins-=s.p;c[at]=sel;delete me.rot[curIsland+":"+at];sfx("place");save();checkWish(curIsland);
+  if(at<0)return toast(fpOf(sel)===2?`${s.n} braucht 2×2 freie, gleich hohe Felder`:"Hier ist kein Platz");
+  let sr=-1;if(sel==="stairs"||sel==="ladder"){sr=stairDir(at);if(sr<0)return toast(`${s.n} muss direkt neben einen Hügel, der eine Stufe höher ist`)}
+  me.coins-=s.p;c[at]=sel;delete me.rot[curIsland+":"+at];if(sr>=0)me.rot[curIsland+":"+at]=sr;sfx("place");save();checkWish(curIsland);
 }
 // ---------- Figur & Kleidung ----------
 const CLOTH=[["coral","Koralle","#f2877a"],["red","Rot","#d9545f"],["pink","Rosa","#f6a6c1"],["lilac","Flieder","#cbb6ea"],["purple","Lila","#b59be0"],["blue","Hellblau","#7fa8e8"],["navy","Marine","#2f3a6a"],["denim","Jeans","#4a6a9a"],["mint","Mint","#9fe0c8"],["sage","Salbei","#9fbf98"],["green","Grün","#6fbf5a"],["yellow","Gelb","#ffd56a"],["khaki","Khaki","#c9b48a"],["beige","Beige","#eadcc4"],["cream","Creme","#f6ecd8"],["brown","Braun","#8a5a3e"],["grey","Grau","#9aa0ad"],["black","Schwarz","#3a3a48"],["white","Weiß","#f7f7f7"]];
@@ -974,7 +996,7 @@ function drawShop(){
   $("#catBar").innerHTML=CATS.map(([k,n])=>`<span class="chip ${k===shopCat?"on":""}" data-cat="${k}">${n}</span>`).join("");
   $$("#catBar .chip").forEach(c=>c.onclick=()=>{shopCat=c.dataset.cat;drawShop();$("#shop").scrollLeft=0});
   $("#shop").innerHTML=SHOP.filter(s=>s.c===shopCat&&!s.h).map(s=>{const lr=lockReason(s),lock=!!lr;
-    return `<div class="item ${sel===s.id?"on":""} ${lock?"locked":""}" data-s="${s.id}"><div class="e">${window.World?`<img alt="" src="${World.thumb(s.id)}">`:""}</div>${s.n}<small>${lock?lr:s.ml?s.p+" · "+s.ml:s.p?s.p+" Münzen":"gratis"}${!lock&&s.layer!=="ground"?` · ${fpOf(s.id)===2?"2×2":"1"} Feld${fpOf(s.id)===2?"er":""}`:""}</small></div>`}).join("");
+    return `<div class="item ${sel===s.id?"on":""} ${lock?"locked":""}" data-s="${s.id}"><div class="e">${window.World?`<img alt="" src="${World.thumb(s.id)}">`:""}</div>${s.n}<small>${lock?lr:s.ml?s.p+" · "+s.ml:s.p?s.p+" Münzen":"gratis"}${!lock&&!s.layer?` · ${fpOf(s.id)===2?"2×2":"1"} Feld${fpOf(s.id)===2?"er":""}`:""}</small></div>`}).join("");
   $$("#shop .item").forEach(it=>it.onclick=()=>{if(it.classList.contains("locked"))return toast("Gesperrt: "+lockReason(shopById[it.dataset.s]));
     sel=sel===it.dataset.s?null:it.dataset.s;if(mode!=="build"){mode="build";$$("#shopCard [data-mode]").forEach(x=>x.classList.toggle("on",x.dataset.mode==="build"))}render()});
 }
