@@ -55,6 +55,48 @@ header.top h1{margin:0;font-weight:400;font-size:22px;color:var(--sage2)}
 .end .sun{font-size:56px;color:var(--sage);margin:6px 0 10px;animation:breath 6s ease-in-out infinite}
 @keyframes breath{50%{transform:scale(1.15);opacity:.7}}
 .hint{text-align:center;color:var(--muted);font-size:12px;margin-top:14px;opacity:.8}
+/* FLIP */
+.card{transition:transform .23s ease-in}
+.card.turning{transform:rotateY(90deg) scale(.96)}
+.card .face.back{display:none}
+.card.flipped .face.back{display:block;animation:rise .35s}
+.card.flipped .face.front{display:none}
+.card.flipped{background:linear-gradient(170deg,#fbf8f2,#f1ebdd)}
+.flipbtn{font-size:14px;color:var(--sage2);font-weight:500;padding:11px 4px}
+.anim{width:100%;height:130px;display:block;margin:4px 0 12px}
+.simple{font-size:18px!important;line-height:1.65!important}
+.a-pulse{animation:pulse 3s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes pulse{50%{transform:scale(1.15);opacity:.8}}
+.a-orbit{animation:spin 8s linear infinite;transform-origin:100px 60px}
+.a-twinkle{animation:tw 2.4s ease-in-out infinite}@keyframes tw{50%{opacity:.15}}
+.a-grow{animation:grow 4s ease-out infinite;transform-origin:100px 106px}@keyframes grow{0%{transform:scaleY(0)}40%,100%{transform:scaleY(1)}}
+.a-sway{animation:sway 3s ease-in-out infinite;transform-origin:100px 76px}@keyframes sway{50%{transform:rotate(6deg)}}
+.a-float{animation:fl 3.2s ease-in-out infinite;transform-box:fill-box}@keyframes fl{0%,100%{transform:translateY(4px);opacity:.5}50%{transform:translateY(-8px);opacity:1}}
+.a-flip{animation:hg 5s ease-in-out infinite;transform-origin:100px 60px}@keyframes hg{0%,80%{transform:rotate(0)}100%{transform:rotate(180deg)}}
+.a-drain{animation:drain 5s linear infinite;transform-box:fill-box;transform-origin:center bottom}@keyframes drain{0%{transform:scaleY(1)}80%,100%{transform:scaleY(.15)}}
+.a-pop{animation:pop 2.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}@keyframes pop{0%,100%{transform:scale(.85);opacity:.4}40%,60%{transform:scale(1);opacity:1}}
+.a-draw{stroke-dasharray:400;animation:draw 4s ease-in-out infinite}@keyframes draw{0%{stroke-dashoffset:400}60%,100%{stroke-dashoffset:0}}
+.a-beat{animation:beat 1.2s ease-in-out infinite;transform-origin:100px 62px}@keyframes beat{0%,40%,100%{transform:scale(1)}20%{transform:scale(1.1)}30%{transform:scale(.97)}}
+.a-spin{animation:spin 6s linear infinite}.a-spin-r{animation:spin 4s linear infinite reverse}@keyframes spin{to{transform:rotate(360deg)}}
+.a-tilt{animation:tilt 4s ease-in-out infinite}@keyframes tilt{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}}
+/* READER */
+#reader{position:fixed;inset:0;z-index:25;background:rgba(40,36,30,.35);display:none}
+#reader.on{display:block;animation:fade .3s}
+@keyframes fade{from{opacity:0}}
+#reader .rscroll{position:absolute;inset:calc(30px + env(safe-area-inset-top)) 0 0 0;background:var(--card);border-radius:28px 28px 0 0;overflow-y:auto;animation:up .4s ease}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+#reader .rbody{max-width:620px;margin:0 auto;padding:22px 24px calc(40px + env(safe-area-inset-bottom))}
+#reader .rclose{position:sticky;top:10px;float:right;width:40px;height:40px;border-radius:50%;background:var(--sand);margin:10px 12px 0 0;z-index:2}
+.rhead h2{font-family:"Iowan Old Style",Georgia,serif;font-weight:400;font-size:32px;margin:8px 0 14px}
+.rsum{background:#eef2ea;border-radius:16px;padding:14px 16px;line-height:1.6;font-size:15px;margin-bottom:18px}
+.rsec p,#rtext p{font-family:"Iowan Old Style",Georgia,serif;font-size:18px;line-height:1.75;color:#3e3a33;margin:0 0 14px}
+.rsec h4{font-family:Georgia,serif;font-weight:400;font-size:22px;margin:26px 0 8px;color:var(--sage2)}
+.rsec h4.sub{font-size:18px;color:#5d574d}
+.rsec.hid{display:none}
+.rel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:8px 0}
+.rel summary{cursor:pointer;font-weight:500}
+.rel p{line-height:1.55;color:#5d574d}
+#reader h3{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:28px 0 8px}
 /* PAGES */
 .page{padding:calc(60px + env(safe-area-inset-top)) 18px 30px;max-width:520px;margin:0 auto}
 .page h3{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:26px 0 10px}
@@ -129,6 +171,7 @@ nav button.on{color:var(--sage2)}
   <p class="hint">Lichtung erneuert sich jeden Tag mit neuen Karten und dem Wikipedia-Artikel des Tages.</p>
 </div></section>
 
+<div id="reader" onclick="if(event.target===this)closeReader()"><div class="rscroll"><button class="rclose" onclick="closeReader()">✕</button><div class="rbody"></div></div></div>
 <div class="game" id="game"><canvas id="gc"></canvas><div class="gl" id="glabel"></div><button class="x" onclick="closeGame()">✕</button><div class="gtools" id="gtools"></div></div>
 
 <nav>
@@ -140,7 +183,10 @@ nav button.on{color:var(--sage2)}
 <div class="toast" id="toast"></div>
 
 <script src="content.js"></script>
+<script src="content-more.js"></script>
+<script src="content-back.js"></script>
 <script src="games.js"></script>
+<script src="back.js"></script>
 <script>
 // ---------- state ----------
 const S=Object.assign({seen:{},saved:[],notes:{},quiz:0,quizDone:{},days:[],amount:10,mix:"beides",extra:{}},JSON.parse(localStorage.getItem("lichtung")||"{}"));
@@ -171,10 +217,13 @@ function cardHTML(c){
   const T=TOPICS[c.top];
   const meta=`<div class="meta"><span class="tag"><b style="background:${T.c}">${T.e}</b>${T.n}</span><span class="lvl ${c.lvl}">${c.lvl==="neu"?"Neuland":"Schon mal gehört?"}</span></div>`;
   const heart=`<button class="heart ${S.saved.includes(c.id)?"on":""}" onclick="toggleSave('${c.id}',this)">♥</button>`;
-  if(c.t==="quiz")return `<div class="card" data-id="${c.id}">${meta}<h2>${c.h}</h2>${c.o.map((o,i)=>`<button class="opt" onclick="answer(this,'${c.id}',${i})">${o}</button>`).join("")}<div class="more">${c.x}</div><div class="acts"><span class="hint" style="margin:0">Rate ruhig – es zählt nichts.</span>${heart}</div></div>`;
-  if(c.t==="think")return `<div class="card think" data-id="${c.id}">${meta}<h2>${c.h}</h2><p>${c.b}</p><textarea placeholder="Wenn du magst, schreib einen Gedanken auf …" oninput="note('${c.id}',this.value)">${esc(S.notes[c.id]||"")}</textarea><div class="acts"><span></span>${heart}</div></div>`;
-  if(c.t==="word")return `<div class="card" data-id="${c.id}">${meta}<h2 class="word">${c.h}</h2><div class="lang">${c.l}</div><p>${c.b}</p><div class="acts"><span class="hint" style="margin:0">Ein Wort für die Sammlung</span>${heart}</div></div>`;
-  return `<div class="card" data-id="${c.id}">${meta}<h2>${c.h}</h2><p>${c.b}</p>${c.m?`<div class="more">${c.m}</div>`:""}<div class="acts">${c.m?`<button class="btn" onclick="this.closest('.card').classList.toggle('open');this.textContent=this.closest('.card').classList.contains('open')?'Weniger':'Tiefer eintauchen'">Tiefer eintauchen</button>`:"<span></span>"}${heart}</div></div>`;
+  const fb=`<button class="flipbtn" onclick="flip(this)">↻ Karte umdrehen</button>`;
+  let body,cls="";
+  if(c.t==="quiz")body=`<h2>${c.h}</h2>${c.o.map((o,i)=>`<button class="opt" onclick="answer(this,'${c.id}',${i})">${o}</button>`).join("")}<div class="more">${c.x}</div>`;
+  else if(c.t==="think"){cls=" think";body=`<h2>${c.h}</h2><p>${c.b}</p><textarea placeholder="Wenn du magst, schreib einen Gedanken auf …" oninput="note('${c.id}',this.value)">${esc(S.notes[c.id]||"")}</textarea>`}
+  else if(c.t==="word")body=`<h2 class="word">${c.h}</h2><div class="lang">${c.l}</div><p>${c.b}</p>`;
+  else body=`<h2>${c.h}</h2><p>${c.b}</p>`;
+  return `<div class="card${cls}" data-id="${c.id}"><div class="face front">${meta}${body}<div class="acts">${fb}${heart}</div></div>${backHTML(c)}</div>`;
 }
 function toggleSave(id,el){const i=S.saved.indexOf(id);i<0?S.saved.push(id):S.saved.splice(i,1);el.classList.toggle("on");save()}
 function note(id,v){S.notes[id]=v;save()}
