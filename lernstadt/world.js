@@ -710,7 +710,7 @@ let goalIsland = null;
 function startBridge(br) {
   const fwd = br.a === curAct, start = fwd ? br.pts[0] : br.pts[br.pts.length - 1];
   pendingBridge = { pts: fwd ? br.pts : [...br.pts].reverse(), to: fwd ? br.b : br.a };
-  walkTarget.set(start.x * .97, TOP, start.z * .97); walking = true;
+  walkTarget.set(start.x * .97, TOP, start.z * .97); walking = true; if (walker.userData.sitting) { standUp(walker); setSitBtn(); }
 }
 function walkToIsland(j) {
   if (!walkMode || crossing || j === curAct) return false;
@@ -746,7 +746,7 @@ function show(user, o = {}) {
   if (shiftBy) { // nach Brückenüberquerung: Welt neu angeordnet, Kamera und Figur nahtlos mitnehmen
     camera.position.sub(shiftBy); controls.target.sub(shiftBy);
     walker.position.set(endLocal.x, TOP, endLocal.z);
-    walkTarget.set(endLocal.x * .8, TOP, endLocal.z * .8); walking = true;
+    walkTarget.set(endLocal.x * .8, TOP, endLocal.z * .8); walking = true; if (walker.userData.sitting) { standUp(walker); setSitBtn(); }
     shiftBy = null; endLocal = null;
     if (goalIsland !== null) { if (goalIsland === act) goalIsland = null; else { const g = goalIsland; setTimeout(() => walkToIsland(g), 300); } }
   }
@@ -760,6 +760,7 @@ function show(user, o = {}) {
 function setWalk(on) {
   walkMode = on; walker.visible = on; walking = false; crossing = null; pendingBridge = null; resident.visible = !isMini && !(on && opts.editable);
   document.getElementById("wWalk")?.classList.toggle("on", on);
+  if (!on) standUp(walker); setSitBtn();
   ["wWave", "wSit"].forEach(id => document.getElementById(id)?.classList.toggle("hidden", !on));
   if (on) { walker.position.set(0, TOP, HALF - .5); controls.target.set(0, 0, HALF - .5); camera.position.set(3, 4, HALF + 5); }
   else resetView(isMini);
@@ -803,7 +804,7 @@ renderer.domElement.addEventListener("pointerup", e => {
         if (sv.angleTo(hv) < .6) { goalIsland = null; startBridge(br); return; }
       }
     }
-    const lim = HALF - .15; walkTarget.set(Math.max(-lim, Math.min(lim, lx)), TOP, Math.max(-lim, Math.min(lim, lz))); walking = true; return;
+    const lim = HALF - .15; walkTarget.set(Math.max(-lim, Math.min(lim, lx)), TOP, Math.max(-lim, Math.min(lim, lz))); walking = true; if (walker.userData.sitting) { standUp(walker); setSitBtn(); } return;
   }
   if (walkMode) return;
   const cx = Math.floor((lx + HALF) / CS), cz = Math.floor((lz + HALF) / CS);
@@ -1564,9 +1565,22 @@ function playEmote(holder, k) {
   holder.children.filter(c => c.userData.emo).forEach(c => holder.remove(c));
   const b = bubble(k === "wave" ? "Hallo!" : k === "sit" ? "Pause …" : "Juhu!", 1); b.position.y = 1.1; b.userData.emo = 1; holder.add(b);
   if (k === "sit") { sitPose(a); a.position.y = -.12; } else { a.userData.hop = performance.now(); }
-  clearTimeout(holder.userData.emoT); holder.userData.emoT = setTimeout(() => { holder.remove(b); if (k === "sit") { standPose(a); a.position.y = 0; } }, 5000);
+  holder.userData.sitting = k === "sit";
+  clearTimeout(holder.userData.emoT); holder.userData.emoT = setTimeout(() => { holder.remove(b); if (k === "sit") standUp(holder); }, k === "sit" ? 60000 : 5000);
 }
-function emote(k) { if (!walkMode) return false; playEmote(walker, k); return true; }
+function standUp(holder) {
+  if (!holder || !holder.userData.sitting) return false;
+  holder.userData.sitting = false; clearTimeout(holder.userData.emoT);
+  holder.children.filter(c => c.userData.emo).forEach(c => holder.remove(c));
+  holder.children.filter(c => c !== rideG && c.userData.body).forEach(a => { standPose(a); a.position.y = 0; });
+  return true;
+}
+function emote(k) {
+  if (!walkMode) return false;
+  if (k === "sit" && walker.userData.sitting) { standUp(walker); setSitBtn(); return "stand"; }
+  playEmote(walker, k); setSitBtn(); return k;
+}
+function setSitBtn() { const b = document.getElementById("wSit"); if (b) { b.classList.toggle("on", !!walker.userData.sitting); b.title = walker.userData.sitting ? "Aufstehen" : "Hinsetzen"; } }
 function setGuests(list) {
   const seen = new Set();
   (list || []).forEach(gu => {
@@ -1576,7 +1590,7 @@ function setGuests(list) {
     if (!g) { g = guests[gu.id] = new THREE.Group(); g.position.set(gu.x ?? 0, TOP, gu.z ?? HALF - .5); guestG.add(g); }
     if (g.userData.k !== k) { g.clear(); const a = makeAvatar(gu.avatar || {}); g.add(a); g.userData.body = a.userData.body; g.userData.k = k; }
     g.userData.tx = gu.x ?? g.position.x; g.userData.tz = gu.z ?? g.position.z;
-    if (gu.emo && gu.emo.at > (g.userData.emoAt || 0) && Date.now() - gu.emo.at < 8000) { g.userData.emoAt = gu.emo.at; playEmote(g, gu.emo.k); }
+    if (gu.emo && gu.emo.at > (g.userData.emoAt || 0) && Date.now() - gu.emo.at < 8000) { g.userData.emoAt = gu.emo.at; if (gu.emo.k === "stand") standUp(g); else playEmote(g, gu.emo.k); }
   });
   Object.keys(guests).forEach(id => { if (!seen.has(id)) { guestG.remove(guests[id]); delete guests[id]; } });
 }
