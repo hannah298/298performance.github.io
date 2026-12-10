@@ -474,6 +474,18 @@ function snowCap(g, m) {
   cap.castShadow = true; cap.userData.cap = 1; g.add(cap);
 }
 const SEASON_DOTS = { autumn: [0xe8903a, 0xd9603a, 0xf2b84b], spring: [0xffb3cf, 0xffffff, 0xffe27a], winter: [0xffffff, 0xf2f7ff], summer: [0xffe27a, 0xffffff, 0xff9ec2] };
+const slabCache = {};
+function slabGeo(sw, se, ne, nw) { // Feld-Grundriss mit runden Außenecken, hochgezogen
+  const key = [sw, se, ne, nw].map(Number).join(""); if (slabCache[key]) return slabCache[key];
+  const c = CS / 2 + .001, r = c * .95, P = [[-c, -c], [c, -c], [c, c], [-c, c]], R = [sw, se, ne, nw], sh = new THREE.Shape();
+  for (let k = 0; k < 4; k++) { const p = P[k], a = P[(k + 3) % 4], b = P[(k + 1) % 4];
+    if (R[k]) { const p1 = [p[0] + (a[0] - p[0]) / (2 * c) * r, p[1] + (a[1] - p[1]) / (2 * c) * r], p2 = [p[0] + (b[0] - p[0]) / (2 * c) * r, p[1] + (b[1] - p[1]) / (2 * c) * r];
+      if (k === 0) sh.moveTo(p1[0], p1[1]); else sh.lineTo(p1[0], p1[1]); sh.quadraticCurveTo(p[0], p[1], p2[0], p2[1]); }
+    else if (k === 0) sh.moveTo(p[0], p[1]); else sh.lineTo(p[0], p[1]); }
+  sh.closePath();
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: HH, bevelEnabled: false, curveSegments: 8 }); geo.rotateX(-Math.PI / 2);
+  return slabCache[key] = geo;
+}
 function addRiverFall(g, i, d) {
   const [x, z] = cell(i), R = HALF * 1.3, ax = d[0] ? 0 : 1; // ax: Querachse
   const q = d[0] ? z : x, far = Math.sqrt(Math.max(R * R - q * q, (HALF + .1) ** 2)), sx = d[0] * HALF, sz = d[1] * HALF, ex = d[0] ? d[0] * far : x, ez = d[1] ? d[1] * far : z;
@@ -491,7 +503,10 @@ function fillCity(g, city, isl = 0, user = {}, full = true) {
   const isRiv = j => j === -1 || (j >= 0 && (gOf(j) === "river" || ["water", "lilypond"].includes(city[occ0.get(j)])));
   const T = THEMES[isl] || THEMES[0], topM = M(T.top), sideM = M(0xc49a6c), sideM2 = M(0xb08660);
   for (let i = 0; i < SIZE * SIZE; i++) { const h = hl(i); if (!h) continue; const [x, z] = cell(i);
-    const b = new THREE.Mesh(new THREE.BoxGeometry(CS * 1.002, h * HH, CS * 1.002), [sideM, sideM2, topM, sideM, sideM2, sideM]); b.position.set(x, TOP + h * HH / 2, z); b.castShadow = b.receiveShadow = true; g.add(b);
+    const xi = i % SIZE, zi = Math.floor(i / SIZE), nh = (dx, dz) => { const X = xi + dx, Z = zi + dz; return X < 0 || Z < 0 || X >= SIZE || Z >= SIZE ? 0 : hl(Z * SIZE + X); };
+    for (let L = 1; L <= h; L++) { // Stufe für Stufe, außen abgerundet
+      const N = nh(0, -1) < L, S = nh(0, 1) < L, E = nh(1, 0) < L, Wd = nh(-1, 0) < L;
+      const b = new THREE.Mesh(slabGeo(Wd && S, E && S, E && N, Wd && N), [topM, sideM]); b.position.set(x, TOP + (L - 1) * HH, z); b.castShadow = b.receiveShadow = true; g.add(b); }
     if (rnd(i * 2.3 + isl) < .25) { const st = new THREE.Mesh(new THREE.DodecahedronGeometry(.05, 0), M(C.rock)); st.position.set(x + (rnd(i) - .5) * CS * .9, TOP + h * HH * .4, z + CS / 2); g.add(st); } }
   for (let i = 0; i < SIZE * SIZE; i++) { const t = gOf(i); if (!t) continue; const gr = makeGround(t, i, t === "river" ? isRiv : isRoad); gr.position.y += hl(i) * HH; g.add(gr);
     if (t === "river") DIRS.forEach(d => { if (nbr(i, d) === -1) addRiverFall(g, i, d); }); }
