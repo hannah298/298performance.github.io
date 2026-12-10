@@ -301,6 +301,8 @@
     <div class="wish hidden" id="wishBar"></div>
     <p class="muted hidden" id="guestInfo" style="margin:0 0 8px;font-weight:600"></p>
     <div id="worldBox"><div class="worldTools">
+      <button id="wWave" class="hidden" title="Winken"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V6a1.5 1.5 0 0 1 3 0v5M11 11V4.5a1.5 1.5 0 0 1 3 0V11M14 11V6a1.5 1.5 0 0 1 3 0v7c0 4-2.5 7-6 7-2.5 0-4-1.5-5.5-4L4 13a1.5 1.5 0 0 1 2.5-1.5L8 13"/></svg></button>
+      <button id="wSit" class="hidden" title="Hinsetzen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v9h10l1 7M6 13l-1 7M10 9h7"/></svg></button>
       <button id="wWalk" title="Spazieren gehen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="13" cy="4" r="2"/><path d="M9 21l3-6 3 3v3M12 15l-1-5 4 2 3 1M11 10l-3 2-1 3"/></svg></button>
       <button id="wReset" title="Ansicht zurücksetzen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
     </div></div>
@@ -309,7 +311,9 @@
       <div id="pinForm" class="hidden" style="margin-top:10px"><textarea id="pinText" maxlength="140" rows="2" placeholder="Schreib was Liebes, z.B. Du schaffst das!" style="width:100%;border-radius:14px;padding:10px;border:0;font:inherit"></textarea>
       <div class="row" style="justify-content:space-between;margin-top:6px"><div class="swrow" id="pinCols"></div><button class="btn" id="btnPin">Anpinnen</button></div></div></div>
     <div class="card" id="shopCard">
-      <div class="chips"><span class="chip on" data-mode="build">Bauen</span><span class="chip" data-mode="move">Verschieben</span><span class="chip" data-mode="rotate">Drehen</span><span class="chip" data-mode="sell">Abreißen</span></div>
+      <div class="chips"><span class="chip on" data-mode="build">Bauen</span><span class="chip" data-mode="move">Verschieben</span><span class="chip" data-mode="rotate">Drehen</span><span class="chip" data-mode="paint">Färben</span><span class="chip" data-mode="sell">Abreißen</span></div>
+      <div id="paintBar" class="hidden"><div class="slabel">Wandfarbe</div><div class="swrow" id="paintWall"></div><div class="slabel">Dachfarbe</div><div class="swrow" id="paintRoof"></div>
+        <div class="muted" style="font-size:13px;margin-top:6px">Farbe wählen, dann auf ein Haus oder einen Laden tippen. Kostenlos.</div></div>
       <div class="chips" id="catBar"></div>
       <div class="shop" id="shop"></div>
     </div>
@@ -472,6 +476,9 @@ const SHOP=[
  {id:"townhouse",n:"Stadthaus",p:120,u:180,c:"house"},{id:"mushhouse",n:"Pilzhaus",p:140,u:240,c:"house"},{id:"beachhut",n:"Strandhütte",p:90,u:150,c:"house"},{id:"chalet",n:"Berghütte",p:170,u:330,c:"house"},
  {id:"library",n:"Bibliothek",p:160,u:270,c:"shop"},{id:"post",n:"Post",p:90,u:120,c:"shop"},{id:"foodtruck",n:"Foodtruck",p:60,u:60,c:"shop"},{id:"music",n:"Musikladen",p:130,u:210,c:"shop"},
  {id:"fern",n:"Farn",p:6,u:0,c:"plant"},{id:"lavender",n:"Lavendel",p:8,u:30,c:"plant"},{id:"birch",n:"Birke",p:18,u:50,c:"plant"},{id:"rosebush",n:"Rosenbusch",p:14,u:80,c:"plant"},{id:"bamboo",n:"Bambus",p:16,u:160,c:"plant"},{id:"oak",n:"Große Eiche",p:60,u:250,c:"plant"},
+ {id:"riverbridge",n:"Flussbrücke",p:20,u:0,c:"terrain"},
+ {id:"crop_carrot",n:"Karotten",p:4,u:0,c:"garden",ml:"wächst in 30 Lernmin"},{id:"crop_tomato",n:"Tomaten",p:8,u:0,c:"garden",ml:"wächst in 60 Lernmin"},
+ {id:"crop_strawberry",n:"Erdbeeren",p:12,u:30,c:"garden",ml:"wächst in 90 Lernmin"},{id:"crop_pumpkin",n:"Riesenkürbis",p:20,u:60,c:"garden",ml:"wächst in 150 Lernmin"},
  {id:"rocks",n:"Felsen",p:5,u:0,c:"deco"},{id:"stump",n:"Baumstumpf",p:4,u:0,c:"deco"},{id:"planter",n:"Blumenkübel",p:7,u:0,c:"deco"},{id:"birdhouse",n:"Vogelhaus",p:10,u:20,c:"deco"},{id:"signpost",n:"Wegweiser",p:9,u:40,c:"deco"},
  {id:"hay",n:"Heuballen",p:8,u:60,c:"deco"},{id:"gardentable",n:"Gartentisch",p:14,u:70,c:"deco"},{id:"beehive",n:"Bienenstock",p:15,u:100,c:"deco"},{id:"scarecrow",n:"Vogelscheuche",p:15,u:120,c:"deco"},{id:"rosearch",n:"Rosenbogen",p:22,u:140,c:"deco"},
  {id:"gazebo",n:"Pavillon",p:160,u:300,c:"special"},{id:"carousel",n:"Karussell",p:260,u:480,c:"special"},
@@ -493,7 +500,7 @@ const SHOP=[
  {id:"castle",n:"Schloss",p:600,u:1200,c:"special"},{id:"ferris",n:"Riesenrad",p:800,u:1800,c:"special"},
  {id:"dragon",n:"Babydrache",p:1000,u:2400,c:"special"},{id:"rocket",n:"Raumstation",p:1500,u:3000,c:"special"},
 ];
-const CATS=[["ground","Boden"],["terrain","Gelände"],["plant","Pflanzen"],["house","Häuser"],["shop","Läden"],["deco","Deko"],["special","Besonderes"],["season","Saison"]];
+const CATS=[["ground","Boden"],["terrain","Gelände"],["garden","Garten"],["plant","Pflanzen"],["house","Häuser"],["shop","Läden"],["deco","Deko"],["special","Besonderes"],["season","Saison"]];
 function lockReason(s){if(me.totalMin<s.u)return"ab "+s.u+" Min";if(s.mo&&!s.mo.includes(new Date().getMonth()))return"nur "+s.ml;
   if(s.tr&&!(me.trophies||[]).some(t=>t.r===s.tr))return"Platz "+s.tr+" in einer Saison";return""}
 let shopCat="plant";
@@ -502,14 +509,18 @@ const shopById=Object.fromEntries(SHOP.map(s=>[s.id,s]));
 const FP2=new Set(["water","lilypond","willow","fountain","oak"]);
 const VSCALE={tree:.7,pine:.7,apple:.72,cherry:.75,palm:.75,snowpine:.7,flower:.5,bush:.55,tulips:.5,mushroom:.42,sunflower:.55,hedge:.55,berrybush:.5,pumpkins:.48,cactus:.55,
   fence:.55,bench:.48,lantern:.6,mailbox:.48,picnic:.55,campfire:.5,umbrella:.62,swing:.62,well:.62,snowman:.55,statue:.62,xmastree:.78,xlights:.55,gifts:.48,ginger:.6,eggs:.45,bunny:.45,beachchair:.5,jacko:.45,ghost:.5,tent:.85,igloo:.9,
-  stairs:.5,ladder:.5,fern:.5,lavender:.5,birch:.72,rosebush:.5,bamboo:.6,rocks:.5,stump:.5,planter:.5,birdhouse:.6,signpost:.6,hay:.5,gardentable:.55,beehive:.55,scarecrow:.65,rosearch:.65,foodtruck:.85};
+  stairs:.5,ladder:.5,riverbridge:.5,fern:.5,lavender:.5,birch:.72,rosebush:.5,bamboo:.6,rocks:.5,stump:.5,planter:.5,birdhouse:.6,signpost:.6,hay:.5,gardentable:.55,beehive:.55,scarecrow:.65,rosearch:.65,foodtruck:.85};
 function fpOf(id){const s=shopById[id];return FP2.has(id)||(s&&["house","shop","special"].includes(s.c))?2:1}
 function vsOf(id){return VSCALE[id]??fpOf(id)*.5}
 window.HUSS_FP={fp:fpOf,vs:vsOf};
 function occMap(c){const m={};(c||[]).forEach((id,i)=>{if(!id)return;const f=fpOf(id);for(let a=0;a<f;a++)for(let b=0;b<f;b++)m[i+a*SIZE+b]=i});return m}
 function fits(c,id,i,ignore){const f=fpOf(id),x=i%SIZE,z=Math.floor(i/SIZE);if(i<0||x+f>SIZE||z+f>SIZE)return false;const m=occMap(c);
   const H=me.height||{},G=me.ground||{},h0=H[curIsland+":"+i]||0;
-  for(let a=0;a<f;a++)for(let b=0;b<f;b++){const j=i+a*SIZE+b,o=m[j];if(o!==undefined&&o!==ignore)return false;if((H[curIsland+":"+j]||0)!==h0||G[curIsland+":"+j]==="river")return false}return true}
+  for(let a=0;a<f;a++)for(let b=0;b<f;b++){const j=i+a*SIZE+b,o=m[j];if(o!==undefined&&o!==ignore)return false;if((H[curIsland+":"+j]||0)!==h0||(G[curIsland+":"+j]==="river")!==(id==="riverbridge"))return false;if(id.startsWith("crop_")&&G[curIsland+":"+j]!=="soil")return false}return true}
+const CROP={crop_carrot:[30,12],crop_tomato:[60,25],crop_strawberry:[90,40],crop_pumpkin:[150,70]};
+function harvest(A,ka,c){const id=c[A],[need,rew]=CROP[id],at=(me.crops||{})[ka]??me.totalMin,left=need-(me.totalMin-at);
+  if(left>0){toast(`${shopById[id].n} wachsen noch: ${left} Lernminuten`);return}
+  c[A]=null;delete me.crops[ka];me.coins+=rew;sfx("coin");toast(`${shopById[id].n} geerntet: +${rew} Münzen`);save()}
 function stairDir(i){const H=me.height||{},h=H[curIsland+":"+i]||0,x=i%SIZE,z=Math.floor(i/SIZE);
   const D=[[0,-1],[-1,0],[0,1],[1,0]];for(let r=0;r<4;r++){const nx=x+D[r][0],nz=z+D[r][1];if(nx<0||nz<0||nx>=SIZE||nz>=SIZE)continue;if((H[curIsland+":"+(nz*SIZE+nx)]||0)===h+1)return r}return -1}
 function anchorFor(c,id,i,ignore){if(fpOf(id)===1)return fits(c,id,i,ignore)?i:-1;for(const d of [0,-1,-SIZE,-SIZE-1]){const j=i+d;if(d===-1||d===-SIZE-1){if(i%SIZE===0)continue}if(fits(c,id,j,ignore))return j}return -1}
@@ -739,6 +750,14 @@ setInterval(()=>{ // Umgebungsgeräusche in der Welt
   if(e.dark<.6&&!wet&&k!=="snow"&&Math.random()<.3)sfx("chirp");
   if(e.dark>=.6&&SEASON_WARM()&&Math.random()<.35)sfx("cricket");
 },2500);
+let ambW=null,ambC=null;
+function ambNode(a,brown,type,f,q){const s=a.createBufferSource();s.buffer=noiseBuf(a,brown);s.loop=true;const fl=a.createBiquadFilter();fl.type=type;fl.frequency.value=f;fl.Q.value=q;const g=a.createGain();g.gain.value=0;
+  const lfo=a.createOscillator(),lg=a.createGain();lfo.frequency.value=brown?2.7:.4;lg.gain.value=brown?.35:.15;const mod=a.createGain();mod.gain.value=1;lfo.connect(lg).connect(mod.gain);
+  s.connect(fl).connect(mod).connect(g).connect(a.destination);s.start();lfo.start();return g}
+setInterval(()=>{ // Wasserrauschen und Stimmengewirr je nach Ort
+  if(!window.World||!World.nearby||!AC)return;const on=view==="stadt"&&!muted&&me;const n=on?World.nearby():{water:0,crowd:0};
+  if(!on&&!ambW)return;if(!ambW){ambW=ambNode(AC,false,"bandpass",1100,.5);ambC=ambNode(AC,true,"bandpass",420,1.2)}
+  ambW.gain.setTargetAtTime(n.water*.05,AC.currentTime,.4);ambC.gain.setTargetAtTime(n.crowd*.09,AC.currentTime,.4)},500);
 const SEASON_WARM=()=>{const m=new Date().getMonth();return m>=4&&m<=8};
 const SPK_ON='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
 const SPK_OFF='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
@@ -884,16 +903,30 @@ function afterProgress(minBefore){ // nach Lernen / Duell / Kauf: Level & Abzeic
 
 // ---------- Stadt ----------
 let sel=null, mode="build", moveFrom=null;
-$$("#shopCard [data-mode]").forEach(c=>c.onclick=()=>{mode=c.dataset.mode;moveFrom=null;sel=null;$$("#shopCard [data-mode]").forEach(x=>x.classList.toggle("on",x===c));render()});
-function tileClick(i){
+$$("#shopCard [data-mode]").forEach(c=>c.onclick=()=>{mode=c.dataset.mode;moveFrom=null;sel=null;$$("#shopCard [data-mode]").forEach(x=>x.classList.toggle("on",x===c));drawPaint();render()});
+const NOOFF=new Set(["fence","hedge","road","stairs","ladder","riverbridge","water","lilypond"]);
+function setOff(at,id,fx,fz){me.off=me.off||{};const k=curIsland+":"+at;delete me.off[k];
+  if(fx==null||fpOf(id)!==1||NOOFF.has(id))return;const q=v=>Math.round((v-.5)*.6*100)/100;const o=[q(fx),q(fz)];if(o[0]||o[1])me.off[k]=o}
+const PAINT=["#fff1dc","#ffd9d0","#f6c6d8","#d8c8f0","#c8dcf8","#cdeedd","#fff0a8","#f2b88a","#e0e0e8","#8a6a5a"],ROOFC=["#f08a7a","#d9545f","#7fa8e8","#3a5a9a","#6fbf5a","#b59be0","#9b6b43","#5a5a6a","#ffd56a","#ffffff"];
+let paintSel={part:"wall",col:PAINT[1]};
+function drawPaint(){$("#paintBar").classList.toggle("hidden",mode!=="paint");if(mode!=="paint")return;
+  const row=(arr,part)=>arr.map(c=>`<span class="chip sw${paintSel.part===part&&paintSel.col===c?" on":""}" data-p="${part}" data-c="${c}" style="background:${c}"></span>`).join("");
+  $("#paintWall").innerHTML=row(PAINT,"wall");$("#paintRoof").innerHTML=row(ROOFC,"roof");
+  $$("#paintBar [data-p]").forEach(e=>e.onclick=()=>{paintSel={part:e.dataset.p,col:e.dataset.c};drawPaint()})}
+window.onResidentTalk=(r,own)=>{if(!own||!me)return;const k=r.isl+":"+r.k+":"+r.name,dk=dayKey();me.friends=me.friends||{};const f=me.friends[k]||{n:0,d:""};
+  if(f.d===dk)return;f.n++;f.d=dk;me.friends[k]=f;const G={3:15,7:40,15:100}[f.n];
+  if(G){me.coins+=G;sfx("coin");toast(`${r.name} mag dich sehr! Geschenk: +${G} Münzen (Freundschaft ${f.n})`)}else toast(`Freundschaft mit ${r.name}: ${f.n}`);save()};
+function tileClick(i,fx,fz){
   if(viewing)return;
   const c=getCity(me,curIsland);if(!c)return;
   me.ground=me.ground||{};me.rot=me.rot||{};
   const oc=occMap(c),A=oc[i],k=curIsland+":"+i,ka=A!==undefined?curIsland+":"+A:null;
   if(mode==="sell"){
-    if(A!==undefined){const s=shopById[c[A]];me.coins+=Math.floor((s?s.p:0)/2);c[A]=null;delete me.rot[ka];sfx("pop");save()}
+    if(A!==undefined){const s=shopById[c[A]];me.coins+=Math.floor((s?s.p:0)/2);c[A]=null;delete me.rot[ka];if(me.off)delete me.off[ka];if(me.paint)delete me.paint[ka];sfx("pop");save()}
     else if(me.ground[k]){const s=shopById["g_"+me.ground[k]];me.coins+=Math.floor((s?s.p:0)/2);delete me.ground[k];sfx("pop");save()}
     return}
+  if(mode==="paint"){if(A===undefined)return;const s=shopById[c[A]];if(!s||!["house","shop"].includes(s.c))return toast("Färben geht bei Häusern und Läden");
+    me.paint=me.paint||{};me.paint[ka]={...(me.paint[ka]||{}),[paintSel.part]:paintSel.col};sfx("place");save();return}
   if(mode==="rotate"){if(A===undefined||c[A]==="road")return;me.rot[ka]=((me.rot[ka]??0)+1)%4;sfx("click");save();return}
   if(mode==="move"){
     if(moveFrom===null){if(A!==undefined)moveFrom=A}
@@ -901,8 +934,10 @@ function tileClick(i){
     else{const id=c[moveFrom],to=anchorFor(c,id,i,moveFrom);
       if(to<0){toast("Hier ist nicht genug Platz");render();return}
       c[moveFrom]=null;c[to]=id;const a=curIsland+":"+moveFrom,r=me.rot[a];delete me.rot[a];if(r!==undefined)me.rot[curIsland+":"+to]=r;
+      me.paint=me.paint||{};const pt=me.paint[a];delete me.paint[a];if(pt)me.paint[curIsland+":"+to]=pt;if(me.off)delete me.off[a];setOff(to,id,fx,fz);
       moveFrom=null;sfx("click");save()}
     render();return}
+  if(mode==="build"&&A!==undefined&&CROP[c[A]])return harvest(A,ka,c);
   if(!sel)return toast("Wähle zuerst etwas im Laden aus");
   const s=shopById[sel]; if(lockReason(s))return;
   if(me.coins<s.p)return toast("Nicht genug Münzen – ab ans Lernen!");
@@ -918,9 +953,11 @@ function tileClick(i){
     me.coins-=s.p;sfx("place");save();return}
   let at=anchorFor(c,sel,i);
   if(at<0&&fpOf(sel)===1&&A!==undefined&&fpOf(c[A])===1){const old=shopById[c[A]];me.coins+=Math.floor((old?old.p:0)/2);c[A]=null;at=A}
+  if(at<0&&CROP[sel])return toast("Gemüse wächst nur auf Beet-Erde (Laden: Boden)");
   if(at<0)return toast(fpOf(sel)===2?`${s.n} braucht 2×2 freie, gleich hohe Felder`:"Hier ist kein Platz");
-  let sr=-1;if(sel==="stairs"||sel==="ladder"){sr=stairDir(at);if(sr<0)return toast(`${s.n} muss direkt neben einen Hügel, der eine Stufe höher ist`)}
-  me.coins-=s.p;c[at]=sel;delete me.rot[curIsland+":"+at];if(sr>=0)me.rot[curIsland+":"+at]=sr;sfx("place");save();checkWish(curIsland);
+  let sr=-1;if(sel==="riverbridge"){const x=at%SIZE,R=j=>me.ground[curIsland+":"+j]==="river";sr=(x>0&&R(at-1))||(x<SIZE-1&&R(at+1))?0:1}
+  if(sel==="stairs"||sel==="ladder"){sr=stairDir(at);if(sr<0)return toast(`${s.n} muss direkt neben einen Hügel, der eine Stufe höher ist`)}
+  me.coins-=s.p;c[at]=sel;delete me.rot[curIsland+":"+at];if(sr>=0)me.rot[curIsland+":"+at]=sr;setOff(at,sel,fx,fz);if(CROP[sel]){me.crops=me.crops||{};me.crops[curIsland+":"+at]=me.totalMin}sfx("place");save();checkWish(curIsland);
 }
 // ---------- Figur & Kleidung ----------
 const CLOTH=[["coral","Koralle","#f2877a"],["red","Rot","#d9545f"],["pink","Rosa","#f6a6c1"],["lilac","Flieder","#cbb6ea"],["purple","Lila","#b59be0"],["blue","Hellblau","#7fa8e8"],["navy","Marine","#2f3a6a"],["denim","Jeans","#4a6a9a"],["mint","Mint","#9fe0c8"],["sage","Salbei","#9fbf98"],["green","Grün","#6fbf5a"],["yellow","Gelb","#ffd56a"],["khaki","Khaki","#c9b48a"],["beige","Beige","#eadcc4"],["cream","Creme","#f6ecd8"],["brown","Braun","#8a5a3e"],["grey","Grau","#9aa0ad"],["black","Schwarz","#3a3a48"],["white","Weiß","#f7f7f7"]];
@@ -998,7 +1035,7 @@ function drawShop(){
   $("#shop").innerHTML=SHOP.filter(s=>s.c===shopCat&&!s.h).map(s=>{const lr=lockReason(s),lock=!!lr;
     return `<div class="item ${sel===s.id?"on":""} ${lock?"locked":""}" data-s="${s.id}"><div class="e">${window.World?`<img alt="" src="${World.thumb(s.id)}">`:""}</div>${s.n}<small>${lock?lr:s.ml?s.p+" · "+s.ml:s.p?s.p+" Münzen":"gratis"}${!lock&&!s.layer?` · ${fpOf(s.id)===2?"2×2":"1"} Feld${fpOf(s.id)===2?"er":""}`:""}</small></div>`}).join("");
   $$("#shop .item").forEach(it=>it.onclick=()=>{if(it.classList.contains("locked"))return toast("Gesperrt: "+lockReason(shopById[it.dataset.s]));
-    sel=sel===it.dataset.s?null:it.dataset.s;if(mode!=="build"){mode="build";$$("#shopCard [data-mode]").forEach(x=>x.classList.toggle("on",x.dataset.mode==="build"))}render()});
+    sel=sel===it.dataset.s?null:it.dataset.s;if(mode!=="build"){mode="build";$$("#shopCard [data-mode]").forEach(x=>x.classList.toggle("on",x.dataset.mode==="build"));drawPaint()}render()});
 }
 function visit(id){curIsland=0;viewing=id;show("stadt");viewing=id;render()}
 $("#btnBack").onclick=()=>{curIsland=0;viewing=null;render()};
@@ -1020,9 +1057,9 @@ const ACTIVE_MS=25000;
 function listenVisits(){
   if(!db)return; if(unsubV)unsubV();
   unsubV=db.collection("lernstadt_visits").where("group","==",me.group).onSnapshot(s=>{
-    visits={};gifts={};s.forEach(d=>{const x=d.data();if(x.kind)gifts[d.id]=x;else visits[d.id]=x});claimGifts();checkNotes();chatNotify();classNotify();if(view==="seminar")drawSeminar();if(view==="stadt")drawPins();
+    visits={};gifts={};s.forEach(d=>{const x=d.data();if(x.kind)gifts[d.id]=x;else visits[d.id]=x});claimGifts();wgiftNotify();checkNotes();chatNotify();classNotify();if(view==="seminar")drawSeminar();if(view==="stadt")drawPins();
     Object.values(visits).forEach(v=>{ // Begrüßung, wenn jemand neu reinkommt
-      if(v.host===myId()&&v.here&&Date.now()-v.at<ACTIVE_MS&&greeted[v.visitor]!==v.since){greeted[v.visitor]=v.since;
+      if(v.host===myId()&&v.visitor!==myId()&&v.here&&Date.now()-v.at<ACTIVE_MS&&greeted[v.visitor]!==v.since){greeted[v.visitor]=v.since;
         if(Date.now()-v.since<ACTIVE_MS){toast(`${v.visitorName} besucht gerade deine Welt!`);notify("Besuch!",`${v.visitorName} besucht gerade deine Welt.`)}}
     });
     updateGuests();if(view==="profil")drawGuestbook();
@@ -1033,28 +1070,32 @@ function updateGuests(){
   if(!window.World)return;
   const host=view==="stadt"?(viewing||myId()):null;
   const list=host?activeVisitors(host).filter(v=>(v.island||0)===curIsland):[];
-  World.setGuests(list.map(v=>({id:v.visitor,avatar:v.avatar,x:v.x,z:v.z})));
-  const names=host?activeVisitors(host).map(v=>v.visitorName):[];
+  World.setGuests(list.map(v=>({id:v.visitor,avatar:v.avatar,x:v.x,z:v.z,emo:v.emo})));
+  const gh=view==="stadt"?(viewing||myId()):null;
+  World.setGifts(gh?Object.entries(gifts).filter(([,g])=>g.kind==="wgift"&&g.to===gh&&!g.opened&&(g.island||0)===curIsland).map(([id,g])=>({id,x:g.x,z:g.z})):[]);
+  const names=host?activeVisitors(host).filter(v=>v.visitor!==host||host!==myId()).map(v=>v.visitor===v.host?v.visitorName+" (wohnt hier)":v.visitorName):[];
   $("#guestInfo").classList.toggle("hidden",!names.length);
   $("#guestInfo").textContent=names.length?(host===myId()?"Gerade zu Besuch: ":"Auch hier: ")+names.join(", "):"";
 }
-let visitState=null;
+let visitState=null,lastEmo=null;
+$("#wWave").onclick=()=>{if(World.emote("wave")){lastEmo={k:"wave",at:Date.now()};sfx("chime");if(visitState)sendVisit(true)}};
+$("#wSit").onclick=()=>{if(World.emote("sit")){lastEmo={k:"sit",at:Date.now()};sfx("click");if(visitState)sendVisit(true)}};
 async function sendVisit(here){
   if(!db||!me)return;
   if(!here&&!visitState)return;
-  const host=here?viewing:visitState.host;
+  const host=here?(viewing||myId()):visitState.host;
   const id=myId()+"__"+host;
   if(here&&(!visitState||visitState.host!==host)){if(visitState)sendVisit(false);visitState={host,since:Date.now()}}
   const p=window.World?World.walkerPos():{};
   const doc={group:me.group,visitor:myId(),visitorName:me.name,host,hostName:(allUsers()[host]||{}).name||"",at:Date.now(),since:visitState.since,here,
-    avatar:avatarOf(me),island:curIsland,x:p.walking?p.x:null,z:p.walking?p.z:null};
+    avatar:avatarOf(me),island:curIsland,x:p.walking?p.x:null,z:p.walking?p.z:null,emo:lastEmo};
   if(!here)visitState=null;
   try{await db.collection("lernstadt_visits").doc(id).set(doc)}catch(e){}
 }
 let lastPos="";
 setInterval(()=>{
   if(!me)return;
-  const visitingNow=view==="stadt"&&viewing&&!document.hidden;
+  const visitingNow=view==="stadt"&&!document.hidden&&(viewing||(window.World&&World.isWalking()&&activeVisitors(myId()).length));
   if(visitingNow){const p=window.World?World.walkerPos():{};const k=JSON.stringify(p)+curIsland;
     // beim Spazieren schnell, sonst alle 10 s ein Lebenszeichen
     if(k!==lastPos||!visitState||Date.now()-(visitState.sent||0)>10000){lastPos=k;sendVisit(true);visitState.sent=Date.now()}}
@@ -1065,7 +1106,7 @@ addEventListener("pagehide",()=>{if(visitState)sendVisit(false)});
 function ago(t){const m=Math.round((Date.now()-t)/60000);return m<1?"gerade eben":m<60?`vor ${m} Min`:m<1440?`vor ${Math.round(m/60)} Std`:`vor ${Math.round(m/1440)} Tagen`}
 function drawGuestbook(){
   if(!db){$("#guestbook").textContent="Nur mit Online-Sync verfügbar.";return}
-  const list=Object.values(visits).filter(v=>v.host===myId()).sort((a,b)=>b.at-a.at).slice(0,15);
+  const list=Object.values(visits).filter(v=>v.host===myId()&&v.visitor!==myId()).sort((a,b)=>b.at-a.at).slice(0,15);
   $("#guestbook").innerHTML=list.map(v=>`<b>${esc(v.visitorName)}</b> ${v.here&&Date.now()-v.at<ACTIVE_MS?"ist gerade da":"war "+ago(v.at)+" da"}`).join("<br>")||"Noch keine Besuche – lade deine Freunde ein!";
 }
 
@@ -1227,8 +1268,19 @@ function claimGifts(){Object.entries(gifts).forEach(([id,g])=>{if(!["heart","che
   db.collection("lernstadt_visits").doc(id).set({claimed:true},{merge:true}).catch(()=>{});
   const gt=g.kind==="heart"?`${g.fromName} hat dir ein Herz geschickt`:g.kind==="cheer"?`${g.fromName} feuert dich an!`:`${g.fromName} hat dir ${g.coins} Münzen geschenkt!`;toast(gt);notify("Huss",gt);sfx("chime")})}
 function drawReact(){const on=view==="stadt"&&viewing&&db;$("#reactBar").classList.toggle("hidden",!on);if(!on)return;const u=allUsers()[viewing]||{};
-  $("#reactBar").innerHTML=`<button class="btn ghost" data-r="heart">Herz senden</button>${u.live?`<button class="btn ghost" data-r="cheer">Anfeuern</button>`:""}<button class="btn ghost" data-r="10">10 Münzen schenken</button><button class="btn ghost" data-r="25">25 schenken</button>`;
+  $("#reactBar").innerHTML=`<button class="btn ghost" data-r="heart">Herz senden</button>${u.live?`<button class="btn ghost" data-r="cheer">Anfeuern</button>`:""}<button class="btn ghost" data-w="10">Geschenk dalassen (10)</button><button class="btn ghost" data-w="25">Geschenk (25)</button><button class="btn ghost" data-w="50">Geschenk (50)</button>`;
+  $$("#reactBar [data-w]").forEach(b=>b.onclick=()=>leaveGift(+b.dataset.w));
   $$("#reactBar [data-r]").forEach(b=>b.onclick=()=>{const r=b.dataset.r;if(+r){if(confirm(`${r} Münzen an ${u.name} schenken?`))sendGift(viewing,"coins",+r)}else sendGift(viewing,r)})}
+async function leaveGift(n){const u=allUsers()[viewing]||{};if(me.coins<n)return toast("Nicht genug Münzen");if(!confirm(`Ein Geschenk mit ${n} Münzen bei ${u.name} auf die Insel legen?`))return;
+  const p=World.isWalking()?World.walkerPos():World.freeSpot();const id="wgift_"+myId()+"_"+Date.now();
+  const d={kind:"wgift",group:me.group,from:myId(),fromName:me.name,to:viewing,toName:u.name||"",coins:n,island:curIsland,x:+(p.x+.3).toFixed(2),z:+p.z.toFixed(2),at:Date.now()};
+  me.coins-=n;save();gifts[id]=d;updateGuests();sfx("place");toast(`Dein Geschenk liegt jetzt bei ${u.name}!`);try{await db.collection("lernstadt_visits").doc(id).set(d)}catch(e){}}
+window.onGiftTap=id=>{const g=gifts[id];if(!g||g.opened)return;
+  if(g.to!==myId())return toast(`Ein Geschenk von ${g.fromName} für ${g.toName}`);
+  g.opened=true;me.coins+=g.coins;save();confetti();sfx("levelup");toast(`Geschenk von ${g.fromName}: ${g.coins} Münzen!`);updateGuests();
+  if(db)db.collection("lernstadt_visits").doc(id).set({opened:true},{merge:true}).catch(()=>{})};
+function wgiftNotify(){Object.entries(gifts).forEach(([id,g])=>{if(g.kind!=="wgift"||g.to!==myId()||g.opened||g.seen)return;g.seen=true;const k="ls_wg_"+id;if(localStorage.getItem(k))return;localStorage.setItem(k,"1");
+  const t=`${g.fromName} hat dir ein Geschenk auf die Insel gelegt!`;toast(t);notify("Huss",t)})}
 function drawGiftLog(){const l=Object.values(gifts).filter(g=>["heart","cheer","coins"].includes(g.kind)&&g.to===myId()).sort((a,b)=>b.at-a.at).slice(0,8);
   $("#giftLog").innerHTML=(me.hearts?`<b>${me.hearts} ${me.hearts===1?"Herz":"Herzen"}</b> bekommen<br>`:"")+l.map(g=>`${esc(g.fromName)}: ${g.kind==="heart"?"Herz":g.kind==="cheer"?"angefeuert":g.coins+" Münzen"} · ${ago(g.at)}`).join("<br>")}
 
