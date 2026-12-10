@@ -109,7 +109,7 @@ function cell(i) { return [((i % SIZE) + .5) * CS - HALF, (Math.floor(i / SIZE) 
 const FPF = id => (window.HUSS_FP ? window.HUSS_FP.fp(id) : 1), VSF = id => (window.HUSS_FP ? window.HUSS_FP.vs(id) : .5);
 function cen(i, id) { const [x, z] = cell(i), o = (FPF(id) - 1) * CS / 2; return [x + o, z + o]; }
 const HH = .45; // Höhe einer Hügel-Stufe
-let hMap = {}, stairInfo = {}, riverCells = new Set();
+let hMap = {}, stairInfo = {}, riverCells = new Set(), curCity = [];
 const hOf = i => hMap[i] || 0;
 function cellAt(x, z) { const cx = Math.floor((x + HALF) / CS), cz = Math.floor((z + HALF) / CS); return cx < 0 || cz < 0 || cx >= SIZE || cz >= SIZE ? -1 : cz * SIZE + cx; }
 const ROT_DIR = [[0, -1], [-1, 0], [0, 1], [1, 0]];
@@ -538,6 +538,8 @@ function seasonize(m, id) {
     m.add(at(cyl(.012, .02, .28, C.wood, 4, 0), 0, top + .14, 0));
   }
 }
+const WIN_MATS = [0, 1, 2].map(j => { const m = new THREE.MeshStandardMaterial({ color: 0x9ad8f2, emissive: 0xffc56a, emissiveIntensity: 0, flatShading: true, roughness: .5 }); m.userData.th = .3 + j * .18; return m; });
+function lightWindows(m, seed) { let k = 0; m.traverse(o => { if (o.isMesh && o.material && o.material.color && o.material.color.getHex() === 0x9ad8f2) o.material = WIN_MATS[(seed + k++) % 3]; }); }
 function linkModel(id, links) { // Zaun/Hecke: verbinden sich mit Nachbarn (in Weltmaßen)
   const g = new THREE.Group(), fence = id === "fence", dirs = links.length ? links : [[1, 0], [-1, 0]], h = CS / 2;
   if (fence) { g.add(at(box(.05, .2, .05, C.white, 0), 0, .1, 0));
@@ -574,7 +576,7 @@ function fillCity(g, city, isl = 0, user = {}, full = true) {
   city.forEach((id, i) => {
     if (!id || id === "road" || !MODELS[id]) return;
     const key = isl + ":" + i, links = (id === "fence" || id === "hedge") ? DIRS.filter(d => { const j = nbr(i, d); return j >= 0 && city[occ0.get(j)] === id; }) : null;
-    const m = links ? linkModel(id, links) : MODELS[id](); seasonize(m, id); if ((user.paint || {})[key]) paintModel(m, user.paint[key]);
+    const m = links ? linkModel(id, links) : MODELS[id](); seasonize(m, id); if ((user.paint || {})[key]) paintModel(m, user.paint[key]); lightWindows(m, i);
     const off = (user.off || {})[key] || [0, 0]; const [x0, z0] = cen(i, id), x = x0 + off[0] * CS, z = z0 + off[1] * CS; const r = links ? 0 : rot[key];
     m.position.set(x, TOP + hl(i) * HH, z); m.scale.setScalar(links ? 1 : VSF(id)); m.rotation.y = r != null ? r * Math.PI / 2 : (id === "water" || id === "lilypond" ? 0 : ((i * 13) % 3 - 1) * .15);
     m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
@@ -599,12 +601,12 @@ function buildCity(city, theme, user = {}) {
   const k = JSON.stringify([city || [], theme, user.rot || {}, user.ground || {}, user.wishText || "", user.height || {}, user.paint || {}, user.off || {}]);
   if (k === cityKey) return; cityKey = k;
   waterCells = new Set(); covered(city).forEach((a, i) => { const id = city[a]; if (id === "water" || id === "lilypond") waterCells.add(i); });
-  hMap = heightsOf(user, theme); stairInfo = {}; riverCells = new Set();
+  hMap = heightsOf(user, theme); stairInfo = {}; riverCells = new Set(); curCity = city || [];
   const gr = user.ground || {}; for (const k in gr) { const [a, i] = k.split(":"); if (+a === theme && gr[k] === "river") { riverCells.add(+i); waterCells.add(+i); } }
   (city || []).forEach((id, i) => { if (id === "riverbridge") waterCells.delete(i); });
   (city || []).forEach((id, i) => { if (id === "stairs" || id === "ladder") stairInfo[i] = { d: ROT_DIR[((user.rot || {})[theme + ":" + i] || 0) % 4], h: hOf(i) }; });
   gridG.children.forEach(t => { t.position.y = TOP + .012 + hOf(t.userData.i) * HH; });
-  cityG.clear(); fillCity(cityG, city, theme, user); spawnLife(city || [], theme, user); collectFx();
+  cityG.clear(); fillCity(cityG, city, theme, user); spawnLife(city || [], theme, user); collectFx(); spawnRiverFlies();
   if (theme !== curTheme) { curTheme = theme; baseG.clear(); makeBase(baseG, theme); }
 }
 // andere Inseln rund um die aktive verteilen
@@ -1002,7 +1004,26 @@ function collectFx() {
       beam.rotation.z = Math.PI / 2; beam.position.x = 1.2; g.add(beam); root.add(g); fx.push({ type: "beam", g }); }
   });
 }
+const flyG = new THREE.Group(); root.add(flyG);
+const flyMat = new THREE.MeshBasicMaterial({ color: 0xfff27a, transparent: true, opacity: .9 });
+function spawnRiverFlies() { flyG.clear(); const cells = [...riverCells, ...[...waterCells]].filter((v, k, a) => a.indexOf(v) === k);
+  for (let k = 0; k < Math.min(18, cells.length * 2); k++) { const [x, z] = cell(cells[Math.floor(rnd(k * 3.3) * cells.length)]); const f = new THREE.Mesh(new THREE.SphereGeometry(.022, 6, 4), flyMat); f.userData.base = [x, z, rnd(k) * 6]; flyG.add(f); } }
+const shadowTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"); const g = x.createRadialGradient(32, 32, 2, 32, 32, 31); g.addColorStop(0, "rgba(40,40,80,1)"); g.addColorStop(1, "rgba(40,40,80,0)"); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+const cloudShadows = [0, 1, 2].map(k => { const m = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 2.2), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: 0, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.position.set(-6 + k * 4.5, TOP + .06, -2 + k * 2); m.userData.v = .25 + k * .07; m.renderOrder = 2; root.add(m); return m; });
+const rainbowG = new THREE.Group(); [0xe86f6f, 0xf09a3a, 0xffd66b, 0x6fbf5a, 0x7fa8e8, 0xb59be0].forEach((c, k) => { const t = new THREE.Mesh(new THREE.TorusGeometry(10 - k * .28, .14, 6, 48, Math.PI), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .3, depthWrite: false })); rainbowG.add(t); });
+rainbowG.position.set(2, -3, -16); rainbowG.visible = false; scene.add(rainbowG);
+let lastWet = 0;
 function animateFx(dt, t) {
+  const kind = env.weather ? env.weather.kind : "clear", day = env.dark < .45, outside = !inRoom && !isMini;
+  if (kind === "rain" || kind === "storm") lastWet = Date.now();
+  WIN_MATS.forEach(m => { const on = env.dark > m.userData.th; m.emissiveIntensity += ((on ? 1.1 : 0) - m.emissiveIntensity) * Math.min(1, dt * 1.5); });
+  flyG.visible = outside && env.dark > .5 && (SEASON === "summer" || SEASON === "spring") && !["rain", "storm", "snow"].includes(kind);
+  if (flyG.visible) flyG.children.forEach((f, k) => { const [x, z, ph] = f.userData.base; f.position.set(x + Math.sin(t * .6 + ph) * .35, TOP + hOf(0) * 0 + .2 + Math.sin(t * 1.1 + ph * 2) * .12, z + Math.cos(t * .5 + ph) * .35); f.scale.setScalar(.6 + Math.max(0, Math.sin(t * 3 + ph * 5)) * .8); });
+  cloudShadows.forEach(m => { m.position.x += dt * m.userData.v; if (m.position.x > 6.5) { m.position.x = -6.5; m.position.z = (Math.random() - .5) * 6; }
+    const d = Math.hypot(m.position.x, m.position.z), fade = Math.max(0, 1 - Math.pow(d / 4.6, 4)); m.material.opacity = outside && day && (kind === "clear" || kind === "cloudy") ? .16 * fade : 0; });
+  rainbowG.visible = outside && day && (kind === "rain" || ((kind === "clear" || kind === "cloudy") && Date.now() - lastWet < 20 * 60000));
+
   const night = env.dark;
   fx.forEach(f => {
     if (f.type === "smoke") f.g.children.forEach(s => { const p = (t * .3 + s.userData.ph) % 1; s.position.set(Math.sin(p * 4 + s.userData.ph * 9) * .06 + p * .15, p * 1.1, 0); s.scale.setScalar(.6 + p * 2.2); s.material.opacity = .5 * (1 - p); });
@@ -1482,5 +1503,14 @@ function moveGuests(dt, t) {
 }
 function walkerPos() { return { x: +walker.position.x.toFixed(2), z: +walker.position.z.toFixed(2), walking: walkMode }; }
 
-window.World = { show, petThumb, showRoom, leaveRoom, drawBoard, setWalk, thumb, avatarThumb, setGuests, walkerPos, walkToIsland, isWalking: () => walkMode, env: () => ({ ...env }) };
+function nearby() {
+  if (inRoom || !mountEl) return { water: 0, crowd: 0 };
+  const P = walkMode ? walker.position : controls.target; let dw = 99, dc = 99;
+  const SH = ["cafe", "bakery", "market", "pizza", "icecream", "teahouse", "foodtruck", "music", "cinema", "post", "books", "library", "toys", "flowershop"];
+  waterCells.forEach(i => { const [x, z] = cell(i); dw = Math.min(dw, Math.hypot(x - P.x, z - P.z)); });
+  curCity.forEach((id, i) => { if (SH.includes(id)) { const [x, z] = cen(i, id); dc = Math.min(dc, Math.hypot(x - P.x, z - P.z)); } });
+  const near = walkMode ? 1 : .55;
+  return { water: Math.max(0, 1 - dw / (walkMode ? 2.2 : 4)) * near, crowd: Math.max(0, 1 - dc / (walkMode ? 1.8 : 4)) * near };
+}
+window.World = { nearby, show, petThumb, showRoom, leaveRoom, drawBoard, setWalk, thumb, avatarThumb, setGuests, walkerPos, walkToIsland, isWalking: () => walkMode, env: () => ({ ...env }) };
 if (window.render) window.render();
