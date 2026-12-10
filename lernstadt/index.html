@@ -172,7 +172,46 @@
   .recap{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0;text-align:center}
   .recap div{background:#ffffff40;border-radius:16px;padding:10px}
   .recap b{display:block;font-size:22px}
-  #nav button{padding-left:4px;padding-right:4px}
+  #nav button{padding-left:2px;padding-right:2px;font-size:12.5px}
+  .gitem{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;margin-top:8px;border-radius:20px;background:var(--glass2);cursor:pointer}
+  .gitem.on{outline:2px solid #fff}
+  .gbtn{display:inline-block;background:var(--acc);color:#fff;padding:8px 16px;border-radius:20px;font-weight:700;font-size:14px;cursor:pointer;white-space:nowrap}
+  .gbtn.ghost{background:var(--glass2);color:inherit}
+  .ghead{display:flex;justify-content:space-between;align-items:center}
+  .gtime{font-size:22px;font-weight:300;font-variant-numeric:tabular-nums}
+  .gbig{font-size:42px;font-weight:300;margin:6px 0}
+  .gshake{animation:gsh .3s}
+  @keyframes gsh{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+  .sgrid{display:grid;grid-template-columns:repeat(6,1fr);max-width:330px;margin:0 auto;border:2px solid #3b3f78;border-radius:12px;overflow:hidden;background:#fff}
+  .scell{aspect-ratio:1;display:grid;place-items:center;font-size:22px;color:#3e63dd;border-right:1px solid #d8dbef;border-bottom:1px solid #d8dbef;cursor:pointer;font-weight:600}
+  .scell.giv{color:#2a2d55;font-weight:800;cursor:default;background:#f2f3fb}
+  .scell.sel{background:#ffe9a8}
+  .scell.bad{color:#e5484d}
+  .scell.br{border-right:2px solid #3b3f78}
+  .scell.bb{border-bottom:2px solid #3b3f78}
+  .spad,.kpad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:330px;margin:12px auto 0}
+  .spad span,.kpad span,.sbtns span{background:var(--glass2);border-radius:16px;padding:12px 0;text-align:center;font-weight:700;font-size:18px;cursor:pointer;user-select:none}
+  .spad span:last-child{grid-column:span 3;font-size:15px}
+  .kpad span[data-n=del],.kpad span[data-n=skip]{font-size:14px}
+  .tgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;max-width:330px;margin:0 auto}
+  .tcell{aspect-ratio:1;display:grid;place-items:center;background:#fff;color:#2a2d55;border-radius:14px;font-size:22px;font-weight:700;cursor:pointer;user-select:none;transition:opacity .2s}
+  .tcell.done{opacity:.25}
+  .mgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:330px;margin:0 auto}
+  .mcard{aspect-ratio:1;border-radius:14px;background:linear-gradient(135deg,#8fa6ef,#b39ae8);display:grid;place-items:center;cursor:pointer;transition:background .2s}
+  .mcard svg{width:62%;opacity:0;transition:opacity .2s}
+  .mcard.up{background:#fff}.mcard.up svg{opacity:1}
+  .mcard.got{background:#fffbe8}
+  .sword{text-align:center;font-size:40px;font-weight:800;margin:18px 0}
+  .sbtns{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:330px;margin:0 auto}
+  .sbtns.two{grid-template-columns:1fr 1fr}
+  .sbtns span{font-size:15px;display:flex;align-items:center;justify-content:center;gap:6px}
+  .sbtns i{width:14px;height:14px;border-radius:50%;display:inline-block}
+  .pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:260px;margin:10px auto 0}
+  .pcell{aspect-ratio:1;border-radius:18px;background:var(--glass2);cursor:pointer;transition:background .15s,transform .15s}
+  .pcell.lit{background:#ffd76a;transform:scale(1.05)}
+  .pcell.wrong{background:#e5484d}
+  .arow{display:flex;justify-content:center;gap:2px;margin:22px 0;color:#2a2d55;background:#fff;border-radius:18px;padding:10px 0}
+  .arow b{color:#3e63dd}
   .dtabs{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:8px}
   .dtabs span{text-align:center;padding:7px 0;border-radius:12px;background:var(--glass2);cursor:pointer;font-weight:700;font-size:13px;position:relative}
   .dtabs span.on{background:#fff;color:var(--deep)}
@@ -200,6 +239,7 @@
   <button data-v="stadt">Stadt</button>
   <button data-v="plan">Plan</button>
   <button data-v="seminar">Seminar</button>
+  <button data-v="spiele">Spiele</button>
   <button data-v="battle">Battle</button>
   <button data-v="profil">Profil</button>
 </nav>
@@ -338,6 +378,11 @@
   </section>
 
   <!-- PROFIL -->
+  <section id="v-spiele" class="hidden">
+    <div class="card"><h2>Aufweck-Spiele</h2><div class="muted" id="gSub" style="margin-bottom:10px"></div><div id="gList"></div></div>
+    <div id="gArea"></div>
+    <div class="card"><h2>Heute in der Gruppe</h2><div id="gBoard" class="muted"></div></div>
+  </section>
   <section id="v-profil" class="hidden">
     <div class="card"><h2 id="pName"></h2><div id="pStats"></div></div>
     <div class="card">
@@ -1039,6 +1084,7 @@ setInterval(()=>{if(me){settle();if(view==="battle")drawDuels()}},60000);
 // ---------- Render ----------
 function render(){
   if(!me)return;
+  if(view==="spiele"&&window.Games)Games.draw();
   const inv=Object.values(duels).filter(d=>d.status==="pending"&&d.b===myId()).length;
   $('#nav [data-v=battle]').textContent="Battle"+(inv?` (${inv})`:"");
   const L=level(me.totalMin),lo=30*(L-1)**2,hi=30*L**2;
@@ -1539,6 +1585,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",
 function toast(t){if(/gekauft|gehört jetzt dir/.test(t))sfx("coin");const e=$("#toast");e.textContent=t;e.classList.add("show");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("show"),2600)}
 renderTech();autoLogin();
 </script>
+<script src="games.js"></script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <script type="module" src="world.js"></script>
 </body>
