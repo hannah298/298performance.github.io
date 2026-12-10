@@ -475,15 +475,21 @@ function snowCap(g, m) {
 }
 const SEASON_DOTS = { autumn: [0xe8903a, 0xd9603a, 0xf2b84b], spring: [0xffb3cf, 0xffffff, 0xffe27a], winter: [0xffffff, 0xf2f7ff], summer: [0xffe27a, 0xffffff, 0xff9ec2] };
 const slabCache = {};
-function slabGeo(sw, se, ne, nw) { // Feld-Grundriss mit runden Außenecken, hochgezogen
-  const key = [sw, se, ne, nw].map(Number).join(""); if (slabCache[key]) return slabCache[key];
-  const c = CS / 2 + .001, r = c * .95, P = [[-c, -c], [c, -c], [c, c], [-c, c]], R = [sw, se, ne, nw], sh = new THREE.Shape();
-  for (let k = 0; k < 4; k++) { const p = P[k], a = P[(k + 3) % 4], b = P[(k + 1) % 4];
-    if (R[k]) { const p1 = [p[0] + (a[0] - p[0]) / (2 * c) * r, p[1] + (a[1] - p[1]) / (2 * c) * r], p2 = [p[0] + (b[0] - p[0]) / (2 * c) * r, p[1] + (b[1] - p[1]) / (2 * c) * r];
+const SIDE_TOP = new THREE.MeshStandardMaterial({ color: 0xc49a6c, flatShading: true, roughness: .85, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 });
+function slabGeo(sw, se, ne, nw, N, S, E, Wd, top) { // Feld mit runden Außenecken; oberste Stufe mit runder Oberkante
+  const key = [sw, se, ne, nw, N, S, E, Wd, top].map(Number).join(""); if (slabCache[key]) return slabCache[key];
+  const b = top ? .07 : 0, c = CS / 2 + .001;
+  const x0 = -c + (Wd ? b : 0), x1 = c - (E ? b : 0), y0 = -c + (S ? b : 0), y1 = c - (N ? b : 0);
+  const P = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], R = [sw, se, ne, nw], r = c * .95 - b, sh = new THREE.Shape();
+  for (let k = 0; k < 4; k++) { const p = P[k], a = P[(k + 3) % 4], q = P[(k + 1) % 4];
+    if (R[k]) { const la = Math.hypot(a[0] - p[0], a[1] - p[1]), lq = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      const p1 = [p[0] + (a[0] - p[0]) / la * r, p[1] + (a[1] - p[1]) / la * r], p2 = [p[0] + (q[0] - p[0]) / lq * r, p[1] + (q[1] - p[1]) / lq * r];
       if (k === 0) sh.moveTo(p1[0], p1[1]); else sh.lineTo(p1[0], p1[1]); sh.quadraticCurveTo(p[0], p[1], p2[0], p2[1]); }
     else if (k === 0) sh.moveTo(p[0], p[1]); else sh.lineTo(p[0], p[1]); }
   sh.closePath();
-  const geo = new THREE.ExtrudeGeometry(sh, { depth: HH, bevelEnabled: false, curveSegments: 8 }); geo.rotateX(-Math.PI / 2);
+  const geo = top ? new THREE.ExtrudeGeometry(sh, { depth: HH - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 4, curveSegments: 8 })
+                  : new THREE.ExtrudeGeometry(sh, { depth: HH + .07, bevelEnabled: false, curveSegments: 8 });
+  geo.rotateX(-Math.PI / 2); if (top) geo.translate(0, b, 0);
   return slabCache[key] = geo;
 }
 function addRiverFall(g, i, d) {
@@ -495,24 +501,58 @@ function addRiverFall(g, i, d) {
   const sheet = new THREE.Mesh(new THREE.PlaneGeometry(CS * .8, 7.5), fallMat); sheet.position.set(ex + d[0] * .03, TOP - 3.75, ez + d[1] * .03); sheet.rotation.y = Math.atan2(d[0], d[1]); g.add(sheet);
   for (let k = 0; k < 4; k++) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(.25 + k * .06, 0), mistMat); m.position.set(ex + (ax ? (k - 1.5) * .18 : 0), TOP - 7.4 + (k % 2) * .2, ez + (ax ? 0 : (k - 1.5) * .18)); m.userData.mist = k; g.add(m); }
 }
+// Pflanzen passen sich der Jahreszeit an
+const DECID = new Set(["tree", "apple", "cherry", "birch", "oak", "willow", "bush"]);
+const BLOOMS = new Set(["flower", "tulips", "sunflower", "lavender", "rosebush", "berrybush", "hedge", "planter", "cactus", "rosearch"]);
+const BROWNS = new Set([0x8a5a3a, 0x7a4a2a, 0xc9825a, 0xd98b5f]);
+function greenish(hex) { const h = {}; new THREE.Color(hex).getHSL(h); return h.h > .18 && h.h < .45 && h.s > .2; }
+const radOf = o => { const p = o.geometry && o.geometry.parameters; return p ? (p.radius ?? p.radiusTop ?? 1) : 1; };
+function seasonize(m, id) {
+  if (SEASON === "summer") return;
+  const rm = [];
+  if (DECID.has(id)) {
+    const canopy = [];
+    m.traverse(o => { if (!o.isMesh) return; const t = o.geometry.type, r = radOf(o);
+      const isCan = ((t === "IcosahedronGeometry" || t === "SphereGeometry") && r >= .15) || (id === "willow" && t === "BoxGeometry");
+      const fruit = t === "IcosahedronGeometry" && r < .1;
+      if (isCan) canopy.push(o);
+      if (SEASON === "winter" && id !== "bush" && (isCan || fruit)) rm.push(o); });
+    if (SEASON === "autumn") canopy.forEach((o, k) => o.material = M([0xe8903a, 0xd9603a, 0xf2b84b, 0xc98a3a][k % 4]));
+    if (SEASON === "winter" && id === "bush") canopy.forEach(o => o.material = M(0x8a7a5a));
+    if (SEASON === "spring" && id !== "cherry") { canopy.forEach((o, k) => o.material = M([0x9edb72, 0xb3e48c][k % 2]));
+      if (["tree", "apple", "oak"].includes(id)) canopy.slice(0, 1).forEach(o => { const r = radOf(o) * o.scale.x; for (let k = 0; k < 7; k++) { const a = k * 2.3, e = .3 + (k % 3) * .25;
+        m.add(ball(.035, k % 2 ? C.white : 0xffd0e0, o.position.x + Math.cos(a) * Math.cos(e) * r, o.position.y + Math.sin(e) * r, o.position.z + Math.sin(a) * Math.cos(e) * r)); } }); }
+  }
+  if (BLOOMS.has(id)) m.traverse(o => { if (!o.isMesh) return; const t = o.geometry.type, hex = o.material.color.getHex();
+    if (!["IcosahedronGeometry", "ConeGeometry", "CylinderGeometry"].includes(t) || radOf(o) > .1 || greenish(hex) || BROWNS.has(hex)) return;
+    if (SEASON === "winter") rm.push(o);
+    else if (SEASON === "autumn" && id !== "berrybush") o.material = M(new THREE.Color(hex).lerp(new THREE.Color(0xb0703a), .5).getHex()); });
+  rm.forEach(o => o.parent && o.parent.remove(o));
+  if (SEASON === "winter" && DECID.has(id) && id !== "bush") { // kahle Äste
+    const b = new THREE.Box3().setFromObject(m), top = b.max.y;
+    for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2 + .4, br = cyl(.012, .022, .3, C.wood, 4, 0);
+      br.position.set(Math.cos(a) * .08, top + .08, Math.sin(a) * .08); br.rotation.set(Math.sin(a) * .7, 0, -Math.cos(a) * .7); m.add(br); }
+    m.add(at(cyl(.012, .02, .28, C.wood, 4, 0), 0, top + .14, 0));
+  }
+}
 function fillCity(g, city, isl = 0, user = {}, full = true) {
   const rot = user.rot || {}, ground = user.ground || {}; city = city || [];
   const gOf = i => ground[isl + ":" + i] || (city[i] === "road" ? "path" : null);
   const isRoad = i => { if (i < 0) return false; const t = gOf(i); return t === "path" || t === "cobble"; };
   const occ0 = covered(city), hs = heightsOf(user, isl), hl = i => hs[i] || 0;
   const isRiv = j => j === -1 || (j >= 0 && (gOf(j) === "river" || ["water", "lilypond"].includes(city[occ0.get(j)])));
-  const T = THEMES[isl] || THEMES[0], topM = M(T.top), sideM = M(0xc49a6c), sideM2 = M(0xb08660);
+  const T = THEMES[isl] || THEMES[0], topM = M(T.top), sideM = M(0xc49a6c), sideTopM = SIDE_TOP;
   for (let i = 0; i < SIZE * SIZE; i++) { const h = hl(i); if (!h) continue; const [x, z] = cell(i);
     const xi = i % SIZE, zi = Math.floor(i / SIZE), nh = (dx, dz) => { const X = xi + dx, Z = zi + dz; return X < 0 || Z < 0 || X >= SIZE || Z >= SIZE ? 0 : hl(Z * SIZE + X); };
     for (let L = 1; L <= h; L++) { // Stufe für Stufe, außen abgerundet
       const N = nh(0, -1) < L, S = nh(0, 1) < L, E = nh(1, 0) < L, Wd = nh(-1, 0) < L;
-      const b = new THREE.Mesh(slabGeo(Wd && S, E && S, E && N, Wd && N), [topM, sideM]); b.position.set(x, TOP + (L - 1) * HH, z); b.castShadow = b.receiveShadow = true; g.add(b); }
+      const b = new THREE.Mesh(slabGeo(Wd && S, E && S, E && N, Wd && N, N, S, E, Wd, L === h), [topM, L === h ? sideTopM : sideM]); b.position.set(x, TOP + (L - 1) * HH, z); b.castShadow = b.receiveShadow = true; g.add(b); }
     if (rnd(i * 2.3 + isl) < .25) { const st = new THREE.Mesh(new THREE.DodecahedronGeometry(.05, 0), M(C.rock)); st.position.set(x + (rnd(i) - .5) * CS * .9, TOP + h * HH * .4, z + CS / 2); g.add(st); } }
   for (let i = 0; i < SIZE * SIZE; i++) { const t = gOf(i); if (!t) continue; const gr = makeGround(t, i, t === "river" ? isRiv : isRoad); gr.position.y += hl(i) * HH; g.add(gr);
     if (t === "river") DIRS.forEach(d => { if (nbr(i, d) === -1) addRiverFall(g, i, d); }); }
   city.forEach((id, i) => {
     if (!id || id === "road" || !MODELS[id]) return;
-    const m = MODELS[id](); const [x, z] = cen(i, id); const r = rot[isl + ":" + i];
+    const m = MODELS[id](); seasonize(m, id); const [x, z] = cen(i, id); const r = rot[isl + ":" + i];
     m.position.set(x, TOP + hl(i) * HH, z); m.scale.setScalar(VSF(id)); m.rotation.y = r != null ? r * Math.PI / 2 : (id === "water" || id === "lilypond" ? 0 : ((i * 13) % 3 - 1) * .15);
     m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     m.userData.i = i; m.userData.id = id; g.add(m);
