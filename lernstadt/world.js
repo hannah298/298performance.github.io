@@ -188,6 +188,9 @@ const MODELS = {
   stairs: () => { const g = new THREE.Group(); for (let k = 0; k < 4; k++) g.add(at(box(.8, .225 * (k + 1), .25, k % 2 ? 0xd9cfc2 : C.stone, 0), 0, .1125 * (k + 1), .375 - k * .25)); g.add(at(box(.06, .5, 1, 0xc49a6c, 0), -.43, .25, 0), at(box(.06, .5, 1, 0xc49a6c, 0), .43, .25, 0)); g.children.forEach(m => m.position.y = m.geometry.parameters.height / 2); return g; },
   ladder: () => { const g = new THREE.Group(); [-.2, .2].forEach(x => { const r = box(.05, 1.1, .05, C.wood, 0); r.position.set(x, .5, -.3); r.rotation.x = -.35; g.add(r); });
     for (let k = 0; k < 5; k++) { const r = box(.42, .035, .04, 0xb08a5a, 0); r.position.set(0, .12 + k * .19, -.18 - k * .065); g.add(r); } return g; },
+  riverbridge: () => { const g = new THREE.Group(); for (let k = 0; k < 7; k++) { const z = -.5 + k / 6, y = .1 + Math.sin(k / 6 * Math.PI) * .16; g.add(at(box(.62, .05, .15, 0xb0875a, 0), 0, y, z)); }
+    [-1, 1].forEach(x => { for (let k = 0; k < 4; k++) { const z = -.45 + k * .3, y = .1 + Math.sin((z + .5) * Math.PI) * .16; g.add(at(box(.04, .2, .04, 0x8a5a3a, 0), x * .3, y + .1, z)); }
+      const r = new THREE.Mesh(new THREE.TorusGeometry(.55, .02, 4, 12, Math.PI * .7), M(0x8a5a3a)); r.rotation.y = Math.PI / 2; r.position.set(x * .3, -.22, 0); r.rotation.z = Math.PI * .15; g.add(r); }); return g; },
   t_up: () => grp(box(.8, .45, .8, 0xc49a6c), box(.82, .06, .82, C.grass, .46), at(roof(.12, .18, C.white, 0, 3), 0, .62, 0)),
   t_down: () => grp(box(.9, .06, .9, C.grass, .03), at(cyl(.28, .2, .065, C.dirt2, 10), 0, .04, 0)),
   // ---------- neue Häuser ----------
@@ -535,6 +538,24 @@ function seasonize(m, id) {
     m.add(at(cyl(.012, .02, .28, C.wood, 4, 0), 0, top + .14, 0));
   }
 }
+function linkModel(id, links) { // Zaun/Hecke: verbinden sich mit Nachbarn (in Weltmaßen)
+  const g = new THREE.Group(), fence = id === "fence", dirs = links.length ? links : [[1, 0], [-1, 0]], h = CS / 2;
+  if (fence) { g.add(at(box(.05, .2, .05, C.white, 0), 0, .1, 0));
+    dirs.forEach(d => { const len = h; [.07, .14].forEach(y => { const r = box(d[0] ? len : .025, .025, d[0] ? .025 : len, C.white, 0); r.position.set(d[0] * len / 2, y, d[1] * len / 2); g.add(r); });
+      const p = box(.04, .17, .04, C.white, 0); p.position.set(d[0] * len * .55, .085, d[1] * len * .55); g.add(p); }); }
+  else { g.add(at(box(.17, .18, .17, 0x5fae55, 0), 0, .09, 0)); dirs.forEach(d => { const b = box(d[0] ? h : .16, .18, d[0] ? .16 : h, 0x5fae55, 0); b.position.set(d[0] * h / 2, .09, d[1] * h / 2); g.add(b); });
+    if (SEASON !== "winter" && !links.length) g.add(ball(.03, C.pink, .05, .19, .08)); }
+  return g;
+}
+function paintModel(m, pt) { // Wand- und Dachfarbe
+  let wall = null, wv = 0, roofC = null, rv = 0;
+  m.traverse(o => { if (!o.isMesh) return; const b = new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3()), v = b.x * b.y * b.z;
+    if (o.geometry.type === "BoxGeometry" && v > wv) { wv = v; wall = o.material.color.getHex(); }
+    if (o.geometry.type === "ConeGeometry" && v > rv) { rv = v; roofC = o.material.color.getHex(); } });
+  m.traverse(o => { if (!o.isMesh) return; const hx = o.material.color.getHex();
+    if (pt.wall && hx === wall && o.geometry.type === "BoxGeometry") o.material = M(new THREE.Color(pt.wall).getHex());
+    if (pt.roof && roofC != null && hx === roofC && o.geometry.type === "ConeGeometry") o.material = M(new THREE.Color(pt.roof).getHex()); });
+}
 function fillCity(g, city, isl = 0, user = {}, full = true) {
   const rot = user.rot || {}, ground = user.ground || {}; city = city || [];
   const gOf = i => ground[isl + ":" + i] || (city[i] === "road" ? "path" : null);
@@ -552,8 +573,10 @@ function fillCity(g, city, isl = 0, user = {}, full = true) {
     if (t === "river") DIRS.forEach(d => { if (nbr(i, d) === -1) addRiverFall(g, i, d); }); }
   city.forEach((id, i) => {
     if (!id || id === "road" || !MODELS[id]) return;
-    const m = MODELS[id](); seasonize(m, id); const [x, z] = cen(i, id); const r = rot[isl + ":" + i];
-    m.position.set(x, TOP + hl(i) * HH, z); m.scale.setScalar(VSF(id)); m.rotation.y = r != null ? r * Math.PI / 2 : (id === "water" || id === "lilypond" ? 0 : ((i * 13) % 3 - 1) * .15);
+    const key = isl + ":" + i, links = (id === "fence" || id === "hedge") ? DIRS.filter(d => { const j = nbr(i, d); return j >= 0 && city[occ0.get(j)] === id; }) : null;
+    const m = links ? linkModel(id, links) : MODELS[id](); seasonize(m, id); if ((user.paint || {})[key]) paintModel(m, user.paint[key]);
+    const off = (user.off || {})[key] || [0, 0]; const [x0, z0] = cen(i, id), x = x0 + off[0] * CS, z = z0 + off[1] * CS; const r = links ? 0 : rot[key];
+    m.position.set(x, TOP + hl(i) * HH, z); m.scale.setScalar(links ? 1 : VSF(id)); m.rotation.y = r != null ? r * Math.PI / 2 : (id === "water" || id === "lilypond" ? 0 : ((i * 13) % 3 - 1) * .15);
     m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     m.userData.i = i; m.userData.id = id; g.add(m);
     if (SEASON === "winter" && !NOCAP.has(id)) snowCap(g, m);
@@ -573,11 +596,12 @@ function fillCity(g, city, isl = 0, user = {}, full = true) {
 }
 let curTheme = -1;
 function buildCity(city, theme, user = {}) {
-  const k = JSON.stringify([city || [], theme, user.rot || {}, user.ground || {}, user.wishText || ""]);
+  const k = JSON.stringify([city || [], theme, user.rot || {}, user.ground || {}, user.wishText || "", user.height || {}, user.paint || {}, user.off || {}]);
   if (k === cityKey) return; cityKey = k;
   waterCells = new Set(); covered(city).forEach((a, i) => { const id = city[a]; if (id === "water" || id === "lilypond") waterCells.add(i); });
   hMap = heightsOf(user, theme); stairInfo = {}; riverCells = new Set();
   const gr = user.ground || {}; for (const k in gr) { const [a, i] = k.split(":"); if (+a === theme && gr[k] === "river") { riverCells.add(+i); waterCells.add(+i); } }
+  (city || []).forEach((id, i) => { if (id === "riverbridge") waterCells.delete(i); });
   (city || []).forEach((id, i) => { if (id === "stairs" || id === "ladder") stairInfo[i] = { d: ROT_DIR[((user.rot || {})[theme + ":" + i] || 0) % 4], h: hOf(i) }; });
   gridG.children.forEach(t => { t.position.y = TOP + .012 + hOf(t.userData.i) * HH; });
   cityG.clear(); fillCity(cityG, city, theme, user); spawnLife(city || [], theme, user); collectFx();
@@ -587,7 +611,7 @@ function buildCity(city, theme, user = {}) {
 let ghostKey = "";
 function slot(d) { const s = Math.sign(d), n = Math.abs(d); return [s * (13 + (n - 1) * 11), -1.2 * n, -3 - n * 4]; }
 function buildGhosts(list, active, user = {}) {
-  const k = JSON.stringify([list, active, user.rot || {}, user.ground || {}]);
+  const k = JSON.stringify([list, active, user.rot || {}, user.ground || {}, user.height || {}, user.paint || {}, user.off || {}]);
   if (k === ghostKey) return; ghostKey = k;
   ghostG.clear();
   list.forEach((city, j) => {
@@ -762,7 +786,7 @@ renderer.domElement.addEventListener("pointerup", e => {
   if (walkMode) return;
   const cx = Math.floor((lx + HALF) / CS), cz = Math.floor((lz + HALF) / CS);
   if (cx < 0 || cz < 0 || cx >= SIZE || cz >= SIZE) return;
-  if (opts.editable && window.tileClick) window.tileClick(cz * SIZE + cx);
+  if (opts.editable && window.tileClick) window.tileClick(cz * SIZE + cx, (lx + HALF) / CS - cx, (lz + HALF) / CS - cz);
 });
 
 // ---------- Boden-Vorschaubilder für den Laden ----------
