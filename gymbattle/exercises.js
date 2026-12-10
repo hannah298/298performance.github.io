@@ -111,7 +111,7 @@ const Z = { s: 17, e: 20, w: 20, p: 10, k: 10, f: 11 };
 const JOINTS = ['s', 'e', 'w', 'p', 'k', 'f'];
 const ease = t => (1 - Math.cos(t * Math.PI)) / 2;
 const mix = (a, b, t) => a + (b - a) * t;
-const NEAR = [216, 255, 120], FAR = [92, 118, 40];
+const NEAR = [205, 190, 255], FAR = [86, 60, 160];
 const col = t => `rgb(${NEAR.map((n, i) => Math.round(mix(FAR[i], n, Math.max(0, Math.min(1, t))))).join(',')})`;
 
 // Liefert Gelenk in Weltkoordinaten (X vor, Y hoch, Z seitlich) für Seite sg (+1 links, -1 rechts)
@@ -214,6 +214,6 @@ function draw(st, t) {
   }
 
   items.sort((a, b) => a.d - b.d);
-  st.svg.innerHTML = `<defs><radialGradient id="hg" cx=".35" cy=".35" r=".8"><stop offset="0" stop-color="#e6ff9a"/><stop offset="1" stop-color="#7f9d30"/></radialGradient></defs>`
+  st.svg.innerHTML = `<defs><radialGradient id="hg" cx=".35" cy=".35" r=".8"><stop offset="0" stop-color="#e4dcff"/><stop offset="1" stop-color="#6d4bc4"/></radialGradient></defs>`
     + `<g stroke-linecap="round" stroke="none">${out}${items.map(i => i.s).join('')}</g>`;
 }
