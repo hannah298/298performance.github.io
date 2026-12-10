@@ -109,8 +109,9 @@ function render() {
       : `<div class="state">${restToday ? 'Heute ist Ruhetag – deine Streak bleibt' : `Streak: ${streak(me())} ${streak(me()) === 1 ? 'Tag' : 'Tage'}`}</div>
          <div class="timer">0:00</div>
          <button class="btn primary" id="h-start">Workout starten</button>
+         <button class="restbtn" id="h-late">Vergessenes Workout nachtragen</button>
          ${!restToday && !trainedToday ? `<button class="restbtn" id="h-rest">Ruhetag nehmen · noch ${Math.max(0, restLeft(me()))} diese Woche</button>` : ''}`;
-    if (s) $('h-stop').onclick = stopSession; else { $('h-start').onclick = startSession; $('h-rest') && ($('h-rest').onclick = takeRest); }
+    if (s) $('h-stop').onclick = stopSession; else { $('h-start').onclick = startSession; $('h-late').onclick = () => $('p-add').click(); $('h-rest') && ($('h-rest').onclick = takeRest); }
 
     const others = Object.keys(D.members).filter(u => u !== me());
     const rankOf = u => { const st = D.status[u] || {}; return live(st.session) ? 2 : st.online ? 1 : 0; };
@@ -147,7 +148,7 @@ function render() {
       const n = `<b>${esc(mem(f.uid).name)}</b>`;
       const head = { start: `${n} hat ein Workout gestartet`, workout: `${n} hat trainiert`, join: `${n} ist der Crew beigetreten`, pr: `${n} hat einen neuen Rekord`, date: `${n} schlägt ein Gym-Date vor`, rest: `${n} macht heute Ruhetag` }[f.kind] || n;
       let box = '';
-      if (f.w) box = `<div class="wk">${f.w.src === 'strava' ? '<span class="pill" style="background:#fc520022;color:#fc7a3c">Strava</span> ' : ''}${esc(f.w.type)} · ${f.w.min} min · <b>+${pts(f.w)} Punkte</b>${f.w.note ? `<br><span class="muted">${esc(f.w.note)}</span>` : ''}</div>`;
+      if (f.w) box = `<div class="wk">${f.w.src === 'strava' ? '<span class="pill" style="background:#fc520022;color:#fc7a3c">Strava</span> ' : ''}${esc(f.w.type)} · ${f.w.min} min · <b>+${pts(f.w)} Punkte</b>${f.w.at ? `<br><span class="muted">nachgetragen für ${new Date(f.w.at).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</span>` : ''}${f.w.note ? `<br><span class="muted">${esc(f.w.note)}</span>` : ''}</div>`;
       if (f.kind === 'pr') box = `<div class="wk">${esc(byId(f.ex)?.name)} · <b>${fmtKg(f.kg)} kg × ${f.reps}</b></div>`;
       if (f.kind === 'date') box = `<div class="wk">${new Date(f.when).toLocaleString('de-DE', { weekday: 'long', hour: '2-digit', minute: '2-digit' })} · ${esc(f.place || 'Gym')}</div>`;
       const r = f.r || {};
@@ -179,8 +180,8 @@ function render() {
     $('p-code').textContent = L.crew;
     const all = wl(me());
     $('p-stats').innerHTML = `<div><b>${all.length}</b><span>Workouts</span></div><div><b>${Math.round(all.reduce((a, w) => a + w.min, 0) / 60)}</b><span>Stunden</span></div><div><b>${streak(me())}</b><span>Tage-Streak</span></div>`;
-    $('p-hist').innerHTML = all.sort((a, b) => b.d - a.d).slice(0, 30).map(w => `<div class="item"><div class="grow"><div class="t">${esc(w.type)} · ${w.min} min</div><div class="s">${new Date(w.d).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })}${w.note ? ' · ' + esc(w.note) : ''}</div></div><span class="v">+${pts(w)}</span><button class="pill" data-del="${w.k}"></button></div>`).join('') || `<div class="empty">Noch keine Workouts.</div>`;
-    $('p-hist').querySelectorAll('[data-del]').forEach(b => b.onclick = () => { if (confirm('Workout löschen?')) { db.remove(P('workouts/' + b.dataset.del)); db.remove(P('feed/' + b.dataset.del)); } });
+    $('p-hist').innerHTML = all.sort((a, b) => b.d - a.d).slice(0, 30).map(w => `<button class="item hist" data-edit="${w.k}"><div class="grow"><div class="t">${esc(w.type)} · ${w.min} min</div><div class="s">${new Date(w.d).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })}${w.note ? ' · ' + esc(w.note) : ''}</div></div><span class="v">+${pts(w)}</span><svg class="ico chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>`).join('') || `<div class="empty">Noch keine Workouts.</div>`;
+    $('p-hist').querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { const w = D.workouts[b.dataset.edit]; if (w) workoutSheet({ title: 'Workout bearbeiten', edit: { k: b.dataset.edit, ...w } }); });
     $('p-push').textContent = L.push ? 'Aktiv' : 'Aktivieren';
     $('p-push').classList.toggle('btnon', !!L.push);
     const sv = D.strava[me()];
@@ -201,23 +202,40 @@ function openSheet(html, bind) {
   $('sheet-card').querySelectorAll('[data-close]').forEach(b => b.onclick = closeSheet);
   bind?.($('sheet-card'));
 }
-function closeSheet() { $('sheet').hidden = true; sheetStop?.(); sheetStop = null; }
+function closeSheet() { $("sheet").hidden = true; sheetStop?.(); sheetStop = null; setTimeout(render, 0); }
 $('sheet').onclick = e => e.target === $('sheet') && closeSheet();
 const typeChips = sel => `<div class="chips" id="s-types">${TYPES.map(t => `<button class="chip ${t === sel ? 'on' : ''}">${t}</button>`).join('')}</div>`;
 const bindChips = c => c.querySelectorAll('#s-types .chip').forEach(b => b.onclick = () => { c.querySelectorAll('#s-types .chip').forEach(x => x.classList.remove('on')); b.classList.add('on'); });
 const chosen = c => c.querySelector('#s-types .chip.on')?.textContent || 'Kraft';
 
-function workoutSheet({ title, type = L.lastType || 'Kraft', min = 45, onSave }) {
-  openSheet(`<h3>${title}</h3><label>Art</label>${typeChips(type)}
-    <div class="row"><div><label>Minuten</label><input id="s-min" type="number" inputmode="numeric" value="${min}"></div>
-    <div><label>Intensität</label><select id="s-int"><option value="1">Locker</option><option value="1.3" selected>Normal</option><option value="1.6">Hart</option></select></div></div>
-    <label>Notiz</label><input id="s-note" placeholder="Wie lief's?">
-    <div class="row"><button class="btn" data-close>Abbrechen</button><button class="btn primary" id="s-ok">Speichern</button></div>`, c => {
+// Workout-Dialog: neu, nachtragen (mit Datum) oder bearbeiten (edit = vorhandenes Workout mit .k)
+const localDT = t => { const d = new Date(t); return `${dayKey(d)}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+function workoutSheet({ title, type = L.lastType || 'Kraft', min = 45, onSave, edit, when = Date.now(), showDate }) {
+  const w0 = edit || { type, min, int: 1.3, note: '', d: when };
+  const opt = (v, l) => `<option value="${v}" ${w0.int === v ? 'selected' : ''}>${l}</option>`;
+  openSheet(`<h3>${title}</h3><label>Art</label>${typeChips(w0.type)}
+    <div class="row"><div><label>Minuten</label><input id="s-min" type="number" inputmode="numeric" value="${w0.min}"></div>
+    <div><label>Intensität</label><select id="s-int">${opt(1, 'Locker')}${opt(1.3, 'Normal')}${opt(1.6, 'Hart')}</select></div></div>
+    ${showDate || edit ? `<label>Wann?</label><input id="s-when" type="datetime-local" value="${localDT(w0.d)}" max="${localDT(Date.now())}">` : ''}
+    <label>Notiz</label><input id="s-note" placeholder="Wie lief's?" value="${esc(w0.note)}">
+    <div class="row"><button class="btn" data-close>Abbrechen</button><button class="btn primary" id="s-ok">Speichern</button></div>
+    ${edit ? '<button class="btn ghost danger" id="s-del">Workout löschen</button>' : ''}`, c => {
     bindChips(c);
     c.querySelector('#s-ok').onclick = () => {
-      const w = { uid: me(), type: chosen(c), min: Math.min(300, Math.max(1, +c.querySelector('#s-min').value || 0)), int: +c.querySelector('#s-int').value, note: c.querySelector('#s-note').value.trim() };
-      closeSheet(); logWorkout(w, onSave);
+      const whenEl = c.querySelector('#s-when');
+      let d = whenEl ? new Date(whenEl.value).getTime() : Date.now();
+      if (!d) return toast('Bitte Datum und Uhrzeit angeben');
+      if (d > Date.now() + 6e4) return toast('Das liegt in der Zukunft');
+      if (d < Date.now() - 60 * DAY) return toast('Höchstens 60 Tage zurück');
+      const w = { uid: me(), type: chosen(c), min: Math.min(300, Math.max(1, +c.querySelector('#s-min').value || 0)), int: +c.querySelector('#s-int').value, note: c.querySelector('#s-note').value.trim(), d };
+      if (edit?.src) w.src = edit.src;
+      closeSheet();
+      if (edit) updateWorkout(edit.k, w); else logWorkout(w, onSave);
     };
+    c.querySelector('#s-del')?.addEventListener('click', () => {
+      if (!confirm('Workout wirklich löschen?')) return;
+      db.remove(P('workouts/' + edit.k)); db.remove(P('feed/' + edit.k)); closeSheet(); toast('Workout gelöscht');
+    });
   });
 }
 function startSession() {
@@ -247,12 +265,17 @@ function checkForgotten() {
   toast('Du wurdest nach 3 Stunden automatisch abgemeldet');
 }
 function logWorkout(w, after) {
-  w.d = Date.now();
-  const k = id(), before = score(me());
+  const k = id(), before = score(me()), late = Date.now() - w.d > 2 * 36e5;
   db.set(P('workouts/' + k), w);
-  db.set(P('feed/' + k), { uid: me(), kind: 'workout', d: w.d, w: { type: w.type, min: w.min, int: w.int, note: w.note } });
+  // Im Feed erscheint es jetzt; „late“ merkt sich, wann es eigentlich war
+  db.set(P('feed/' + k), { uid: me(), kind: 'workout', d: Date.now(), w: { type: w.type, min: w.min, int: w.int, note: w.note, ...(late ? { at: w.d } : {}) } });
   after?.();
   setTimeout(() => toast(`+${score(me()) - before} Punkte`), 300);
+}
+function updateWorkout(k, w) {
+  db.set(P('workouts/' + k), w);
+  if (D.feed[k]) db.update(P('feed/' + k), { w: { type: w.type, min: w.min, int: w.int, note: w.note, ...(w.src ? { src: w.src } : {}), ...(Date.now() - w.d > 2 * 36e5 ? { at: w.d } : {}) } });
+  toast('Workout aktualisiert');
 }
 function takeRest() {
   if (restLeft(me()) <= 0) return toast('Diese Woche sind schon 2 Ruhetage genommen');
@@ -323,7 +346,7 @@ function toggleDate(k) {
 // ---------- Feed / Profil ----------
 $('f-send').onclick = () => { const t = $('f-msg').value.trim(); if (!t) return; db.set(P('feed/' + id()), { uid: me(), kind: 'msg', text: t, d: Date.now() }); $('f-msg').value = ''; };
 $('f-msg').onkeydown = e => e.key === 'Enter' && $('f-send').click();
-$('p-add').onclick = () => workoutSheet({ title: 'Workout nachtragen' });
+$('p-add').onclick = () => workoutSheet({ title: 'Workout nachtragen', showDate: true, when: Date.now() - 36e5 });
 $('p-invite').onclick = () => {
   const url = location.origin + location.pathname + '?crew=' + L.crew;
   const text = `Battle mich im Gym! Tritt meiner Crew bei (Code ${L.crew}):`;
