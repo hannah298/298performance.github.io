@@ -475,15 +475,21 @@ function snowCap(g, m) {
 }
 const SEASON_DOTS = { autumn: [0xe8903a, 0xd9603a, 0xf2b84b], spring: [0xffb3cf, 0xffffff, 0xffe27a], winter: [0xffffff, 0xf2f7ff], summer: [0xffe27a, 0xffffff, 0xff9ec2] };
 const slabCache = {};
-function slabGeo(sw, se, ne, nw) { // Feld-Grundriss mit runden Außenecken, hochgezogen
-  const key = [sw, se, ne, nw].map(Number).join(""); if (slabCache[key]) return slabCache[key];
-  const c = CS / 2 + .001, r = c * .95, P = [[-c, -c], [c, -c], [c, c], [-c, c]], R = [sw, se, ne, nw], sh = new THREE.Shape();
-  for (let k = 0; k < 4; k++) { const p = P[k], a = P[(k + 3) % 4], b = P[(k + 1) % 4];
-    if (R[k]) { const p1 = [p[0] + (a[0] - p[0]) / (2 * c) * r, p[1] + (a[1] - p[1]) / (2 * c) * r], p2 = [p[0] + (b[0] - p[0]) / (2 * c) * r, p[1] + (b[1] - p[1]) / (2 * c) * r];
+const SIDE_TOP = new THREE.MeshStandardMaterial({ color: 0xc49a6c, flatShading: true, roughness: .85, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 });
+function slabGeo(sw, se, ne, nw, N, S, E, Wd, top) { // Feld mit runden Außenecken; oberste Stufe mit runder Oberkante
+  const key = [sw, se, ne, nw, N, S, E, Wd, top].map(Number).join(""); if (slabCache[key]) return slabCache[key];
+  const b = top ? .07 : 0, c = CS / 2 + .001;
+  const x0 = -c + (Wd ? b : 0), x1 = c - (E ? b : 0), y0 = -c + (S ? b : 0), y1 = c - (N ? b : 0);
+  const P = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], R = [sw, se, ne, nw], r = c * .95 - b, sh = new THREE.Shape();
+  for (let k = 0; k < 4; k++) { const p = P[k], a = P[(k + 3) % 4], q = P[(k + 1) % 4];
+    if (R[k]) { const la = Math.hypot(a[0] - p[0], a[1] - p[1]), lq = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      const p1 = [p[0] + (a[0] - p[0]) / la * r, p[1] + (a[1] - p[1]) / la * r], p2 = [p[0] + (q[0] - p[0]) / lq * r, p[1] + (q[1] - p[1]) / lq * r];
       if (k === 0) sh.moveTo(p1[0], p1[1]); else sh.lineTo(p1[0], p1[1]); sh.quadraticCurveTo(p[0], p[1], p2[0], p2[1]); }
     else if (k === 0) sh.moveTo(p[0], p[1]); else sh.lineTo(p[0], p[1]); }
   sh.closePath();
-  const geo = new THREE.ExtrudeGeometry(sh, { depth: HH, bevelEnabled: false, curveSegments: 8 }); geo.rotateX(-Math.PI / 2);
+  const geo = top ? new THREE.ExtrudeGeometry(sh, { depth: HH - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 4, curveSegments: 8 })
+                  : new THREE.ExtrudeGeometry(sh, { depth: HH + .07, bevelEnabled: false, curveSegments: 8 });
+  geo.rotateX(-Math.PI / 2); if (top) geo.translate(0, b, 0);
   return slabCache[key] = geo;
 }
 function addRiverFall(g, i, d) {
@@ -535,12 +541,12 @@ function fillCity(g, city, isl = 0, user = {}, full = true) {
   const isRoad = i => { if (i < 0) return false; const t = gOf(i); return t === "path" || t === "cobble"; };
   const occ0 = covered(city), hs = heightsOf(user, isl), hl = i => hs[i] || 0;
   const isRiv = j => j === -1 || (j >= 0 && (gOf(j) === "river" || ["water", "lilypond"].includes(city[occ0.get(j)])));
-  const T = THEMES[isl] || THEMES[0], topM = M(T.top), sideM = M(0xc49a6c), sideM2 = M(0xb08660);
+  const T = THEMES[isl] || THEMES[0], topM = M(T.top), sideM = M(0xc49a6c), sideTopM = SIDE_TOP;
   for (let i = 0; i < SIZE * SIZE; i++) { const h = hl(i); if (!h) continue; const [x, z] = cell(i);
     const xi = i % SIZE, zi = Math.floor(i / SIZE), nh = (dx, dz) => { const X = xi + dx, Z = zi + dz; return X < 0 || Z < 0 || X >= SIZE || Z >= SIZE ? 0 : hl(Z * SIZE + X); };
     for (let L = 1; L <= h; L++) { // Stufe für Stufe, außen abgerundet
       const N = nh(0, -1) < L, S = nh(0, 1) < L, E = nh(1, 0) < L, Wd = nh(-1, 0) < L;
-      const b = new THREE.Mesh(slabGeo(Wd && S, E && S, E && N, Wd && N), [topM, sideM]); b.position.set(x, TOP + (L - 1) * HH, z); b.castShadow = b.receiveShadow = true; g.add(b); }
+      const b = new THREE.Mesh(slabGeo(Wd && S, E && S, E && N, Wd && N, N, S, E, Wd, L === h), [topM, L === h ? sideTopM : sideM]); b.position.set(x, TOP + (L - 1) * HH, z); b.castShadow = b.receiveShadow = true; g.add(b); }
     if (rnd(i * 2.3 + isl) < .25) { const st = new THREE.Mesh(new THREE.DodecahedronGeometry(.05, 0), M(C.rock)); st.position.set(x + (rnd(i) - .5) * CS * .9, TOP + h * HH * .4, z + CS / 2); g.add(st); } }
   for (let i = 0; i < SIZE * SIZE; i++) { const t = gOf(i); if (!t) continue; const gr = makeGround(t, i, t === "river" ? isRiv : isRoad); gr.position.y += hl(i) * HH; g.add(gr);
     if (t === "river") DIRS.forEach(d => { if (nbr(i, d) === -1) addRiverFall(g, i, d); }); }
