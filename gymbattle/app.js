@@ -1,0 +1,395 @@
+import db, { isDemo, enablePush, pushSupported, call, stravaClientId } from './db.js';
+import { EXERCISES, CATS, byId, figure } from './exercises.js';
+
+const TYPES = ['Kraft', 'Cardio', 'Laufen', 'Radfahren', 'Yoga', 'Spinning', 'Kurs', 'Schwimmen', 'Wandern'];
+const COLORS = ['#c6f25a', '#7cc4ff', '#ff9f7c', '#d9a6ff', '#ffd36b', '#6be0c6'];
+const QUICK = ['Du schaffst das 💪', 'Wer kommt heute mit?', 'Stark! 🔥', 'Keine Ausreden heute', 'Ich hol dich ein 👀'];
+const REACTS = ['💪', '🔥', '👏'];
+const WEEK = 6048e5, DAY = 864e5, MAX_SESSION = 3 * 36e5, REST_PER_WEEK = 2;
+const CHALS = [
+  { ic: '🔥', t: '3 Workouts', s: 'diese Woche', f: w => w.length >= 3 },
+  { ic: '👑', t: '5 Workouts', s: 'diese Woche', f: w => w.length >= 5 },
+  { ic: '⏱️', t: '150 Minuten', s: 'Trainingszeit', f: w => w.reduce((a, x) => a + x.min, 0) >= 150 },
+  { ic: '🎨', t: '3 Sportarten', s: 'verschiedene', f: w => new Set(w.map(x => x.type)).size >= 3 },
+  { ic: '🥵', t: '2× hart', s: 'hohe Intensität', f: w => w.filter(x => x.int >= 1.6).length >= 2 },
+  { ic: '🏆', t: 'Neuer Rekord', s: 'in einer Kraftübung', f: (w, lifts) => lifts.some(l => l.pr) }
+];
+
+const LK = 'gb2' + (isDemo ? db.uid : '');
+const L = JSON.parse(localStorage.getItem(LK) || '{}');
+const saveL = () => localStorage.setItem(LK, JSON.stringify(L));
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const toast = m => { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(t._); t._ = setTimeout(() => t.classList.remove('on'), 2800); };
+const weekStart = (d = Date.now()) => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return x.getTime(); };
+const dayKey = d => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+const pts = w => Math.round(10 + w.min / 3 * w.int);
+const e1rm = l => l.kg * (1 + l.reps / 30);
+const fmtKg = n => (Math.round(n * 2) / 2).toLocaleString('de-DE');
+const ago = t => { const m = Math.round((Date.now() - t) / 6e4); return m < 1 ? 'gerade eben' : m < 60 ? `vor ${m} min` : m < 1440 ? `vor ${Math.round(m / 60)} h` : `vor ${Math.round(m / 1440)} T`; };
+const dur = t => { const s = Math.max(0, Math.floor((Date.now() - t) / 1000)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
+// Eine Session zählt nur bis 3 Stunden als „live“ – danach gilt sie als vergessen.
+const live = s => s && Date.now() - s.start < MAX_SESSION ? s : null;
+
+let D = { members: {}, status: {}, workouts: {}, feed: {}, lifts: {}, dates: {}, rest: {}, strava: {} };
+let view = 'home', seenFeed = +localStorage.getItem('gb2-seen') || Date.now(), booted = false;
+const P = p => `crews/${L.crew}/${p}`;
+const me = () => db.uid;
+const mem = u => D.members[u] || { name: '?', color: '#555' };
+const av = (u, sm) => { const m = mem(u), s = D.status[u] || {}; return `<div class="av ${sm ? 'sm' : ''}" style="background:${m.color}">${esc(m.name[0]?.toUpperCase())}${sm ? '' : `<i class="${live(s.session) ? 'gym' : s.online ? 'on' : ''}"></i>`}</div>`; };
+const list = (o, u) => Object.entries(o).map(([k, x]) => ({ k, ...x })).filter(x => !u || x.uid === u);
+const wl = u => list(D.workouts, u);
+const ll = u => list(D.lifts, u);
+const week = ws => ws.filter(w => w.d >= weekStart()).sort((a, b) => a.d - b.d);
+const firstDone = (u, c) => { const t = week(wl(u)), lifts = week(ll(u)); const ev = [...t.map(x => x.d), ...lifts.map(x => x.d)].sort((a, b) => a - b);
+  for (const d of ev) if (c.f(t.filter(x => x.d <= d), lifts.filter(x => x.d <= d))) return d; return null; };
+const winner = c => { let best = null; for (const u in D.members) { const t = firstDone(u, c); if (t != null && (!best || t < best.t)) best = { u, t }; } return best; };
+const score = u => week(wl(u)).reduce((a, w) => a + pts(w), 0) + CHALS.filter(c => winner(c)?.u === u).length * 25;
+
+// Streak in Tagen: jeder Tag braucht ein Workout oder einen Ruhetag (max. 2 Ruhetage pro Woche).
+function streak(u) {
+  const wd = new Set(wl(u).map(w => dayKey(w.d))), rest = D.rest[u] || {};
+  let n = 0, d = new Date(); d.setHours(12, 0, 0, 0);
+  const ok = (t, used) => wd.has(dayKey(t)) || (rest[dayKey(t)] && used < REST_PER_WEEK);
+  const usedIn = {}; const wk = t => weekStart(t);
+  if (!wd.has(dayKey(d)) && !rest[dayKey(d)]) d = new Date(d - DAY); // heute darf noch offen sein
+  for (;;) {
+    const k = dayKey(d), w = wk(d), used = usedIn[w] || 0;
+    if (wd.has(k)) n++;
+    else if (rest[k] && used < REST_PER_WEEK) { usedIn[w] = used + 1; n++; }
+    else break;
+    d = new Date(d - DAY);
+  }
+  return n;
+}
+const restLeft = u => REST_PER_WEEK - Object.keys(D.rest[u] || {}).filter(k => weekStart(new Date(k + 'T12:00')) === weekStart()).length;
+
+// ---------- Navigation ----------
+function go(v) {
+  view = v;
+  document.querySelectorAll('.view').forEach(e => e.classList.toggle('on', e.id === 'v-' + v));
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  $('nav').hidden = v === 'start';
+  if (v === 'feed') { seenFeed = Date.now(); localStorage.setItem('gb2-seen', seenFeed); }
+  render(); scrollTo(0, 0);
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => go(b.dataset.v));
+
+// ---------- Rendering ----------
+let stopFigs = [];
+function render() {
+  if (view === 'start' || !L.crew) return;
+  const my = D.status[me()] || {};
+  const feedArr = list(D.feed).sort((a, b) => b.d - a.d);
+  $('n-dot').hidden = view === 'feed' || !feedArr.some(f => f.d > seenFeed && f.uid !== me());
+
+  if (view === 'home') {
+    $('h-date').textContent = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+    $('h-hi').textContent = 'Hallo ' + (L.name || '');
+    const s = live(my.session), today = dayKey(Date.now());
+    const restToday = D.rest[me()]?.[today], trainedToday = wl(me()).some(w => dayKey(w.d) === today);
+    $('h-session').className = 'card session' + (s ? ' active' : '');
+    $('h-session').innerHTML = s
+      ? `<div class="state"><span class="pill live">● Live</span>${esc(s.type)} · deine Crew sieht dich</div>
+         <div class="timer" data-start="${s.start}">${dur(s.start)}</div>
+         <button class="btn primary" id="h-stop">Workout beenden</button>`
+      : `<div class="state">${restToday ? 'Heute ist Ruhetag 😴 – deine Streak bleibt' : `Streak: ${streak(me())} ${streak(me()) === 1 ? 'Tag' : 'Tage'} 🔥`}</div>
+         <div class="timer">0:00</div>
+         <button class="btn primary" id="h-start">Workout starten</button>
+         ${!restToday && !trainedToday ? `<button class="restbtn" id="h-rest">Ruhetag nehmen · noch ${Math.max(0, restLeft(me()))} diese Woche</button>` : ''}`;
+    if (s) $('h-stop').onclick = stopSession; else { $('h-start').onclick = startSession; $('h-rest') && ($('h-rest').onclick = takeRest); }
+
+    const others = Object.keys(D.members).filter(u => u !== me());
+    const rankOf = u => { const st = D.status[u] || {}; return live(st.session) ? 2 : st.online ? 1 : 0; };
+    others.sort((a, b) => rankOf(b) - rankOf(a) || (D.status[b]?.seen || 0) - (D.status[a]?.seen || 0));
+    $('h-live').innerHTML = others.map(u => {
+      const st = D.status[u] || {}, ss = live(st.session);
+      const txt = ss ? `Im Gym · ${esc(ss.type)}` : D.rest[u]?.[today] ? 'Ruhetag 😴' : st.online ? 'Online' : st.seen ? 'Zuletzt aktiv ' + ago(st.seen) : 'Noch nicht aktiv';
+      const pill = ss ? `<span class="pill live" data-start="${ss.start}">${dur(ss.start).replace(/:\d\d$/, '')} min</span>` : `<span class="pill">${streak(u)} 🔥</span>`;
+      return `<div class="item">${av(u)}<div class="grow"><div class="t">${esc(mem(u).name)}</div><div class="s">${txt}</div></div>${pill}</div>`;
+    }).join('') || `<div class="empty">Noch niemand da. Lade deine Freundin über das Profil ein.</div>`;
+
+    const dates = list(D.dates).filter(x => x.when > Date.now() - 2 * 36e5).sort((a, b) => a.when - b.when);
+    $('h-dates').innerHTML = dates.map(x => {
+      const d = new Date(x.when), going = Object.keys(x.going || {}), mine = going.includes(me());
+      const day = dayKey(x.when) === today ? 'Heute' : dayKey(x.when) === dayKey(Date.now() + DAY) ? 'Morgen' : d.toLocaleDateString('de-DE', { weekday: 'short' });
+      return `<div class="card date"><div class="when"><span>${day}</span><b>${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</b></div>
+        <div class="grow" style="flex:1;min-width:0"><div class="t">${esc(x.place || 'Gym')}${x.note ? ` · <span class="muted">${esc(x.note)}</span>` : ''}</div>
+        <div class="avs">${going.map(u => av(u, 1)).join('')}</div></div>
+        <button class="pill ${mine ? 'btnon' : ''}" data-date="${x.k}">${mine ? 'Dabei ✓' : 'Bin dabei'}</button></div>`;
+    }).join('') || `<div class="empty" style="padding:6px 0 4px">Noch kein Gym-Date geplant.</div>`;
+    $('h-dates').querySelectorAll('[data-date]').forEach(b => b.onclick = () => toggleDate(b.dataset.date));
+
+    const days = 7 - (new Date().getDay() + 6) % 7;
+    $('h-days').textContent = `noch ${days} ${days > 1 ? 'Tage' : 'Tag'}`;
+    const rank = Object.keys(D.members).map(u => ({ u, p: score(u) })).sort((a, b) => b.p - a.p);
+    const max = Math.max(1, ...rank.map(r => r.p));
+    $('h-rank').innerHTML = rank.map((r, i) => `<div class="item"><span class="rank">${i + 1}</span>${av(r.u, 1)}<div class="grow"><div class="t">${esc(mem(r.u).name)}${r.u === me() ? ' <span class="muted">(du)</span>' : ''}</div><div class="barw"><b style="width:${r.p / max * 100}%"></b></div></div><span class="v">${r.p}</span></div>`).join('');
+  }
+
+  if (view === 'feed') {
+    $('f-quick').innerHTML = QUICK.map(q => `<button class="chip">${q}</button>`).join('');
+    $('f-quick').querySelectorAll('.chip').forEach(c => c.onclick = () => { $('f-msg').value = c.textContent; $('f-msg').focus(); });
+    $('f-list').innerHTML = feedArr.slice(0, 60).map(f => {
+      const n = `<b>${esc(mem(f.uid).name)}</b>`;
+      const head = { start: `${n} hat ein Workout gestartet`, workout: `${n} hat trainiert`, join: `${n} ist der Crew beigetreten`, pr: `${n} hat einen neuen Rekord 🏆`, date: `${n} schlägt ein Gym-Date vor`, rest: `${n} macht heute Ruhetag 😴` }[f.kind] || n;
+      let box = '';
+      if (f.w) box = `<div class="wk">${f.w.src === 'strava' ? '<span class="pill" style="background:#fc520022;color:#fc7a3c">Strava</span> ' : ''}${esc(f.w.type)} · ${f.w.min} min · <b>+${pts(f.w)} Punkte</b>${f.w.note ? `<br><span class="muted">${esc(f.w.note)}</span>` : ''}</div>`;
+      if (f.kind === 'pr') box = `<div class="wk">${esc(byId(f.ex)?.name)} · <b>${fmtKg(f.kg)} kg × ${f.reps}</b></div>`;
+      if (f.kind === 'date') box = `<div class="wk">${new Date(f.when).toLocaleString('de-DE', { weekday: 'long', hour: '2-digit', minute: '2-digit' })} · ${esc(f.place || 'Gym')}</div>`;
+      const r = f.r || {};
+      const reacts = f.kind === 'join' ? '' : `<div class="reacts">${REACTS.map(e => { const c = Object.values(r).filter(x => x === e).length; return `<button data-k="${f.k}" data-e="${e}" class="${r[me()] === e ? 'mine' : ''}">${e}${c ? ' ' + c : ''}</button>`; }).join('')}</div>`;
+      return `<div class="card post">${av(f.uid, 1)}<div class="body"><div class="meta">${head} · ${ago(f.d)}</div>${f.text ? `<p class="txt">${esc(f.text)}</p>` : ''}${box}${reacts}</div></div>`;
+    }).join('') || `<div class="empty">Noch keine Aktivität.</div>`;
+    $('f-list').querySelectorAll('.reacts button').forEach(b => b.onclick = () => {
+      const cur = D.feed[b.dataset.k]?.r?.[me()];
+      db.set(P(`feed/${b.dataset.k}/r/${me()}`), cur === b.dataset.e ? null : b.dataset.e);
+    });
+  }
+
+  if (view === 'lift') {
+    stopFigs.forEach(f => f()); stopFigs = [];
+    const card = x => { const b = best(me(), x.id); return `<button class="ex" data-ex="${x.id}"><svg class="fg"></svg><div class="t">${x.name}</div><div class="s">${x.muscle}</div><div class="pr">${b ? (x.time ? b.reps + ' s' : fmtKg(b.kg) + ' kg × ' + b.reps) : ''}</div></button>`; };
+    $('k-list').innerHTML = CATS.map(c => `<h2>${c}</h2><div class="grid">${EXERCISES.filter(x => x.cat === c).map(card).join('')}</div>`).join('');
+    $('k-list').querySelectorAll('.ex').forEach(b => { stopFigs.push(figure(b.querySelector('svg'), byId(b.dataset.ex))); b.onclick = () => liftSheet(b.dataset.ex); });
+  }
+
+  if (view === 'chal') {
+    $('c-list').innerHTML = CHALS.map(c => {
+      const win = winner(c), done = firstDone(me(), c) != null;
+      const st = win ? `<span class="pill ${win.u === me() ? 'acc' : ''}">${win.u === me() ? '+25 für dich' : esc(mem(win.u).name) + ' +25'}</span>` : `<span class="pill">offen</span>`;
+      return `<div class="card ch ${done ? 'done' : ''}"><div class="ic">${c.ic}</div><div class="grow" style="flex:1"><div class="t"><b>${c.t}</b></div><div class="s muted">${c.s}${done ? ' · geschafft ✓' : ''}</div></div>${st}</div>`;
+    }).join('');
+  }
+
+  if (view === 'me') {
+    $('p-code').textContent = L.crew;
+    const all = wl(me());
+    $('p-stats').innerHTML = `<div><b>${all.length}</b><span>Workouts</span></div><div><b>${Math.round(all.reduce((a, w) => a + w.min, 0) / 60)}</b><span>Stunden</span></div><div><b>${streak(me())}</b><span>Tage-Streak</span></div>`;
+    $('p-hist').innerHTML = all.sort((a, b) => b.d - a.d).slice(0, 30).map(w => `<div class="item"><div class="grow"><div class="t">${esc(w.type)} · ${w.min} min</div><div class="s">${new Date(w.d).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })}${w.note ? ' · ' + esc(w.note) : ''}</div></div><span class="v">+${pts(w)}</span><button class="pill" data-del="${w.k}">✕</button></div>`).join('') || `<div class="empty">Noch keine Workouts.</div>`;
+    $('p-hist').querySelectorAll('[data-del]').forEach(b => b.onclick = () => { if (confirm('Workout löschen?')) { db.remove(P('workouts/' + b.dataset.del)); db.remove(P('feed/' + b.dataset.del)); } });
+    $('p-push').textContent = L.push ? 'Aktiv ✓' : 'Aktivieren';
+    $('p-push').classList.toggle('btnon', !!L.push);
+    const sv = D.strava[me()];
+    $('p-strava').textContent = sv ? 'Sync' : 'Verbinden';
+    $('p-strava').classList.toggle('btnon', !!sv);
+    $('p-stravatxt').textContent = sv ? `Verbunden${sv.athlete ? ' als ' + sv.athlete : ''} · zuletzt ${ago(sv.last || sv.at)}` : 'Garmin → Strava → GymBattle, ganz automatisch';
+    if (!pushSupported) $('p-pushtxt').textContent = isDemo ? 'Erst nach der Firebase-Einrichtung verfügbar' : 'Auf dem iPhone: App erst zum Home-Bildschirm hinzufügen';
+  }
+}
+
+setInterval(() => document.querySelectorAll('[data-start]').forEach(e => { const t = dur(+e.dataset.start); e.textContent = e.classList.contains('pill') ? t.replace(/:\d\d$/, '') + ' min' : t; }), 1000);
+setInterval(() => { checkForgotten(); if (view !== 'lift') render(); }, 30000);
+
+// ---------- Sheet ----------
+let sheetStop = null;
+function openSheet(html, bind) {
+  $('sheet-card').innerHTML = html; $('sheet').hidden = false;
+  $('sheet-card').querySelectorAll('[data-close]').forEach(b => b.onclick = closeSheet);
+  bind?.($('sheet-card'));
+}
+function closeSheet() { $('sheet').hidden = true; sheetStop?.(); sheetStop = null; }
+$('sheet').onclick = e => e.target === $('sheet') && closeSheet();
+const typeChips = sel => `<div class="chips" id="s-types">${TYPES.map(t => `<button class="chip ${t === sel ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+const bindChips = c => c.querySelectorAll('#s-types .chip').forEach(b => b.onclick = () => { c.querySelectorAll('#s-types .chip').forEach(x => x.classList.remove('on')); b.classList.add('on'); });
+const chosen = c => c.querySelector('#s-types .chip.on')?.textContent || 'Kraft';
+
+function workoutSheet({ title, type = L.lastType || 'Kraft', min = 45, onSave }) {
+  openSheet(`<h3>${title}</h3><label>Art</label>${typeChips(type)}
+    <div class="row"><div><label>Minuten</label><input id="s-min" type="number" inputmode="numeric" value="${min}"></div>
+    <div><label>Intensität</label><select id="s-int"><option value="1">Locker</option><option value="1.3" selected>Normal</option><option value="1.6">Hart</option></select></div></div>
+    <label>Notiz</label><input id="s-note" placeholder="Wie lief's?">
+    <div class="row"><button class="btn" data-close>Abbrechen</button><button class="btn primary" id="s-ok">Speichern</button></div>`, c => {
+    bindChips(c);
+    c.querySelector('#s-ok').onclick = () => {
+      const w = { uid: me(), type: chosen(c), min: Math.min(300, Math.max(1, +c.querySelector('#s-min').value || 0)), int: +c.querySelector('#s-int').value, note: c.querySelector('#s-note').value.trim() };
+      closeSheet(); logWorkout(w, onSave);
+    };
+  });
+}
+function startSession() {
+  openSheet(`<h3>Workout starten</h3><label>Was trainierst du?</label>${typeChips(L.lastType || 'Kraft')}
+    <div class="row"><button class="btn" data-close>Abbrechen</button><button class="btn primary" id="s-ok">Los geht's</button></div>`, c => {
+    bindChips(c);
+    c.querySelector('#s-ok').onclick = () => {
+      const type = chosen(c), start = Date.now(); L.lastType = type; saveL(); closeSheet();
+      db.update(P('status/' + me()), { session: { type, start } });
+      db.set(P('feed/' + id()), { uid: me(), kind: 'start', d: start, text: '' });
+      toast('Du bist live – deine Crew sieht dich');
+    };
+  });
+}
+function stopSession() {
+  const s = D.status[me()]?.session; if (!s) return;
+  workoutSheet({ title: 'Workout beenden', type: s.type, min: Math.max(1, Math.round((Date.now() - s.start) / 6e4)), onSave: () => db.update(P('status/' + me()), { session: null }) });
+}
+// Nach 3 Stunden automatisch abmelden und nachfragen, wie lange es wirklich war.
+let askedForgot = false;
+function checkForgotten() {
+  const s = D.status[me()]?.session;
+  if (!s || live(s) || askedForgot) return;
+  askedForgot = true;
+  db.update(P('status/' + me()), { session: null });
+  workoutSheet({ title: 'Workout vergessen zu beenden?', type: s.type, min: 60, onSave: () => {} });
+  toast('Du wurdest nach 3 Stunden automatisch abgemeldet');
+}
+function logWorkout(w, after) {
+  w.d = Date.now();
+  const k = id(), before = score(me());
+  db.set(P('workouts/' + k), w);
+  db.set(P('feed/' + k), { uid: me(), kind: 'workout', d: w.d, w: { type: w.type, min: w.min, int: w.int, note: w.note } });
+  after?.();
+  setTimeout(() => toast(`+${score(me()) - before} Punkte`), 300);
+}
+function takeRest() {
+  if (restLeft(me()) <= 0) return toast('Diese Woche sind schon 2 Ruhetage genommen');
+  db.set(P(`rest/${me()}/${dayKey(Date.now())}`), true);
+  db.set(P('feed/' + id()), { uid: me(), kind: 'rest', d: Date.now() });
+  toast('Gönn dir die Pause 😴 Deine Streak bleibt.');
+}
+
+// ---------- Kraft ----------
+function best(u, ex, until = Infinity) { return ll(u).filter(l => l.ex === ex && l.d <= until).sort((a, b) => e1rm(b) - e1rm(a))[0]; }
+function liftSheet(exId) {
+  const x = byId(exId), mine = ll(me()).filter(l => l.ex === exId).sort((a, b) => b.d - a.d);
+  const cmp = Object.keys(D.members).map(u => {
+    const ls = ll(u).filter(l => l.ex === exId).sort((a, b) => a.d - b.d); if (!ls.length) return null;
+    const b = best(u, exId), first = ls[0], gain = Math.round((e1rm(b) / e1rm(first) - 1) * 100);
+    return { u, b, gain };
+  }).filter(Boolean).sort((a, b) => b.gain - a.gain);
+  const unit = x.time ? 'Sekunden' : 'Wdh.';
+  openSheet(`<h3>${x.name}</h3><svg class="fg" id="s-fig"></svg>
+    <ul class="tips">${x.tips.map(t => `<li>${t}</li>`).join('')}</ul>
+    <h2 style="margin-top:16px">Satz eintragen</h2>
+    <div class="row">${x.time ? '' : `<div><label>Gewicht (kg)</label><input id="s-kg" type="number" inputmode="decimal" step="0.5" value="${mine[0]?.kg ?? ''}"></div>`}
+    <div><label>${unit}</label><input id="s-reps" type="number" inputmode="numeric" value="${mine[0]?.reps ?? (x.time ? 45 : 8)}"></div></div>
+    <button class="btn primary" id="s-ok">Speichern</button>
+    ${cmp.length ? `<h2>Fortschritt in der Crew</h2><div class="card list">${cmp.map(r => `<div class="item">${av(r.u, 1)}<div class="grow"><div class="t">${esc(mem(r.u).name)}</div><div class="s">Bestwert ${x.time ? r.b.reps + ' s' : fmtKg(r.b.kg) + ' kg × ' + r.b.reps}</div></div><span class="pill ${r.gain > 0 ? 'acc' : ''}">+${r.gain} %</span></div>`).join('')}</div><p class="muted" style="font-size:12px">Verglichen wird die Steigerung seit dem ersten Eintrag – nicht wer mehr hebt.</p>` : ''}
+    ${mine.length ? `<h2>Dein Verlauf</h2><div class="card list">${mine.slice(0, 10).map(l => `<div class="item"><div class="grow"><div class="t">${x.time ? l.reps + ' s' : fmtKg(l.kg) + ' kg × ' + l.reps}</div><div class="s">${new Date(l.d).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}</div></div>${l.pr ? '<span class="pill acc">Rekord</span>' : ''}</div>`).join('')}</div>` : ''}
+    <button class="btn" data-close>Schließen</button>`, c => {
+    sheetStop = figure(c.querySelector('#s-fig'), x);
+    c.querySelector('#s-ok').onclick = () => {
+      const kg = x.time ? 0 : +c.querySelector('#s-kg').value, reps = +c.querySelector('#s-reps').value;
+      if ((!x.time && !(kg > 0)) || !(reps > 0)) return toast('Bitte Gewicht und Wiederholungen eintragen');
+      const prev = best(me(), exId), l = { uid: me(), ex: exId, kg, reps, d: Date.now() };
+      l.pr = !!prev && (x.time ? reps > prev.reps : e1rm(l) > e1rm(prev));
+      const k = id(); db.set(P('lifts/' + k), l);
+      if (l.pr) { db.set(P('feed/' + k), { uid: me(), kind: 'pr', ex: exId, kg, reps, d: l.d }); toast('Neuer Rekord! 🏆'); }
+      else toast(prev ? 'Gespeichert 💪' : 'Erster Eintrag – ab jetzt zählen Rekorde');
+      closeSheet(); render();
+    };
+  });
+}
+
+// ---------- Gym-Dates ----------
+$('h-newdate').onclick = () => {
+  const d = new Date(Date.now() + 2 * 36e5); d.setMinutes(0);
+  const val = `${dayKey(d)}T${String(d.getHours()).padStart(2, '0')}:00`;
+  openSheet(`<h3>Gym-Date vorschlagen</h3>
+    <label>Wann?</label><input id="s-when" type="datetime-local" value="${val}">
+    <label>Wo?</label><input id="s-place" value="${esc(L.lastPlace || '')}" placeholder="z. B. McFit Innenstadt">
+    <label>Was steht an? (optional)</label><input id="s-note" placeholder="z. B. Beine 🍑">
+    <div class="row"><button class="btn" data-close>Abbrechen</button><button class="btn primary" id="s-ok">Vorschlagen</button></div>`, c => {
+    c.querySelector('#s-ok').onclick = () => {
+      const when = new Date(c.querySelector('#s-when').value).getTime();
+      if (!when || when < Date.now() - 36e5) return toast('Bitte eine Zeit in der Zukunft wählen');
+      const place = c.querySelector('#s-place').value.trim(), note = c.querySelector('#s-note').value.trim(), k = id();
+      L.lastPlace = place; saveL();
+      db.set(P('dates/' + k), { uid: me(), when, place, note, going: { [me()]: true } });
+      db.set(P('feed/' + k), { uid: me(), kind: 'date', when, place, text: note, d: Date.now() });
+      closeSheet(); toast('Gym-Date verschickt');
+    };
+  });
+};
+function toggleDate(k) {
+  const on = D.dates[k]?.going?.[me()];
+  db.set(P(`dates/${k}/going/${me()}`), on ? null : true);
+  if (!on) db.set(P('feed/' + id()), { uid: me(), kind: 'msg', text: `Bin dabei beim Gym-Date ${new Date(D.dates[k].when).toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' })} 🙌`, d: Date.now() });
+}
+
+// ---------- Feed / Profil ----------
+$('f-send').onclick = () => { const t = $('f-msg').value.trim(); if (!t) return; db.set(P('feed/' + id()), { uid: me(), kind: 'msg', text: t, d: Date.now() }); $('f-msg').value = ''; };
+$('f-msg').onkeydown = e => e.key === 'Enter' && $('f-send').click();
+$('p-add').onclick = () => workoutSheet({ title: 'Workout nachtragen' });
+$('p-invite').onclick = () => {
+  const url = location.origin + location.pathname + '?crew=' + L.crew;
+  const text = `Battle mich im Gym! Tritt meiner Crew bei (Code ${L.crew}):`;
+  if (navigator.share) navigator.share({ title: 'GymBattle', text, url }).catch(() => {});
+  else navigator.clipboard.writeText(text + ' ' + url).then(() => toast('Einladungslink kopiert'));
+};
+$('p-push').onclick = async () => {
+  if (!pushSupported) return toast(isDemo ? 'Push braucht die Firebase-Einrichtung' : 'Auf dem iPhone erst „Zum Home-Bildschirm“ hinzufügen');
+  try { const token = await enablePush(); await db.set(P(`tokens/${me()}/${token.slice(-20).replace(/[.#$\[\]/]/g, '_')}`), token); L.push = 1; saveL(); render(); toast('Benachrichtigungen sind an'); }
+  catch (e) { toast('Benachrichtigungen wurden nicht erlaubt'); }
+};
+$('p-strava').onclick = async () => {
+  if (isDemo || !stravaClientId) return toast('Strava braucht erst die Firebase-Einrichtung');
+  if (D.strava[me()]) {
+    $('p-strava').textContent = '…';
+    try { const r = await call('stravaSync', { crew: L.crew }); toast(r.imported ? `${r.imported} Training(s) von Strava übernommen` : 'Alles aktuell ✓'); }
+    catch (e) { toast('Strava-Sync fehlgeschlagen'); }
+    return render();
+  }
+  const redirect = location.origin + location.pathname;
+  location.href = 'https://www.strava.com/oauth/mobile/authorize?' + new URLSearchParams({ client_id: stravaClientId, redirect_uri: redirect, response_type: 'code', approval_prompt: 'auto', scope: 'activity:read_all', state: 'gb-' + L.crew });
+};
+// Rückkehr von Strava mit ?code=…
+async function finishStrava() {
+  const q = new URLSearchParams(location.search), code = q.get('code');
+  if (!code || !(q.get('state') || '').startsWith('gb-')) return;
+  history.replaceState(null, '', location.pathname);
+  if (!(q.get('scope') || '').includes('activity:read')) return toast('Bitte erlaube Strava den Zugriff auf deine Aktivitäten');
+  toast('Verbinde mit Strava …');
+  try { const r = await call('stravaConnect', { code, crew: L.crew }); toast(`Strava verbunden 🎉 ${r.imported} Training(s) übernommen`); }
+  catch (e) { toast('Strava-Verbindung fehlgeschlagen'); }
+}
+$('p-leave').onclick = () => { if (confirm('Crew wirklich verlassen? Deine Workouts bleiben in der Crew gespeichert.')) { db.update(P('status/' + me()), { online: false, session: null }); db.remove(P('tokens/' + me())); delete L.crew; saveL(); location.replace(location.pathname); } };
+
+// ---------- Onboarding ----------
+async function join(code, creating) {
+  const name = $('o-name').value.trim(); if (!name) return toast('Wie heißt du?');
+  code = code.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (code.length !== 6) return toast('Der Code hat 6 Zeichen');
+  const members = await db.get(`crews/${code}/members`);
+  if (!members && !creating) return toast('Crew nicht gefunden');
+  L.name = name; L.crew = code; saveL();
+  const color = COLORS[Object.keys(members || {}).length % COLORS.length];
+  if (!members?.[me()]) {
+    await db.set(`crews/${code}/members/${me()}`, { name, color, joined: Date.now() });
+    await db.set(`crews/${code}/feed/${id()}`, { uid: me(), kind: 'join', d: Date.now() });
+  } else await db.update(`crews/${code}/members/${me()}`, { name });
+  history.replaceState(null, '', location.pathname);
+  connect();
+}
+$('o-create').onclick = () => join(Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.random() * 31 | 0]).join(''), true);
+$('o-codebtn').onclick = () => join($('o-codein').value);
+$('o-joinbtn').onclick = () => join($('o-code').textContent);
+
+// ---------- Live-Verbindung ----------
+function connect() {
+  db.presence(P('status/' + me()));
+  const on = (path, key, cb) => db.listen(P(path), v => { const prev = D[key]; D[key] = v || {}; if (booted) cb?.(prev); if (!$('sheet').hidden && key !== 'feed') return; render(); });
+  on('members', 'members', () => { if (!D.members[me()]) { delete L.crew; saveL(); location.reload(); } });
+  on('status', 'status', prev => { for (const u in D.status) if (u !== me() && live(D.status[u]?.session) && !live(prev[u]?.session)) toast(`${mem(u).name} ist jetzt im Gym 🔥`); checkForgotten(); });
+  on('workouts', 'workouts'); on('lifts', 'lifts'); on('dates', 'dates'); on('rest', 'rest'); on('strava', 'strava');
+  db.listenLast(P('feed'), 100, v => {
+    const prev = D.feed; D.feed = v || {};
+    if (booted) for (const k in D.feed) { const f = D.feed[k]; if (!prev[k] && f.uid !== me() && f.kind === 'msg') toast(`${mem(f.uid).name}: ${f.text}`); if (!prev[k] && f.uid !== me() && f.kind === 'date') toast(`${mem(f.uid).name} schlägt ein Gym-Date vor 📅`); }
+    if ($('sheet').hidden) render();
+  });
+  setTimeout(() => { booted = true; checkForgotten(); }, 1500);
+  go('home');
+  finishStrava();
+}
+
+if (isDemo) { $('demo').hidden = false; document.body.style.paddingTop = 'calc(30px + env(safe-area-inset-top))'; }
+const inv = new URLSearchParams(location.search).get('crew');
+if (L.name) $('o-name').value = L.name;
+if (L.crew && (!inv || inv === L.crew)) connect();
+else {
+  if (inv) { $('o-join').hidden = false; $('o-new').hidden = true; $('o-code').textContent = inv.toUpperCase(); }
+  go('start');
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && L.crew) db.update(P('status/' + me()), { online: true, seen: Date.now() }); });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');

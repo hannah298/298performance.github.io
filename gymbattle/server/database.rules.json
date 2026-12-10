@@ -1,0 +1,69 @@
+{
+ "rules": {
+  "crews": {
+   "$crew": {
+    ".read": "auth != null",
+    "members": {
+     "$uid": {
+      ".write": "auth.uid === $uid"
+     }
+    },
+    "status": {
+     "$uid": {
+      ".write": "auth.uid === $uid"
+     }
+    },
+    "tokens": {
+     ".read": false,
+     "$uid": {
+      ".write": "auth.uid === $uid"
+     }
+    },
+    "rest": {
+     "$uid": {
+      ".write": "auth.uid === $uid"
+     }
+    },
+    "workouts": {
+     "$id": {
+      ".write": "auth != null && (!data.exists() || data.child('uid').val() === auth.uid) && (!newData.exists() || newData.child('uid').val() === auth.uid)"
+     }
+    },
+    "lifts": {
+     "$id": {
+      ".write": "auth != null && (!data.exists() || data.child('uid').val() === auth.uid)"
+     }
+    },
+    "dates": {
+     "$id": {
+      ".write": "auth != null && (!data.exists() || data.child('uid').val() === auth.uid)",
+      "going": {
+       "$uid": {
+        ".write": "auth.uid === $uid"
+       }
+      }
+     }
+    },
+    "feed": {
+     "$id": {
+      ".write": "auth != null && (!data.exists() || data.child('uid').val() === auth.uid)",
+      "r": {
+       "$uid": {
+        ".write": "auth.uid === $uid"
+       }
+      }
+     }
+    },
+    "strava": {
+     "$uid": {
+      ".write": false
+     }
+    }
+   }
+  },
+  "private": {
+   ".read": false,
+   ".write": false
+  }
+ }
+}

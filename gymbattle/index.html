@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0e1014">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="GymBattle">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>GymBattle</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="toast"></div>
+<div id="demo" hidden>Demo-Modus · Daten nur auf diesem Gerät</div>
+
+<!-- ONBOARDING -->
+<section class="view" id="v-start">
+  <div class="hero">
+    <img src="icon.svg" alt="" width="64" height="64">
+    <h1>GymBattle</h1>
+    <p class="muted">Trainiert zusammen, seht live, wer gerade im Gym ist, und battelt euch jede Woche.</p>
+  </div>
+  <div class="card">
+    <label for="o-name">Dein Name</label>
+    <input id="o-name" autocomplete="given-name" placeholder="Vorname">
+    <div id="o-join" hidden>
+      <p class="note">Du wurdest in die Crew <b id="o-code"></b> eingeladen.</p>
+      <button class="btn primary" id="o-joinbtn">Crew beitreten</button>
+    </div>
+    <div id="o-new">
+      <button class="btn primary" id="o-create">Neue Crew erstellen</button>
+      <div class="divider"><span>oder</span></div>
+      <input id="o-codein" placeholder="Crew-Code eingeben" autocapitalize="characters" maxlength="6">
+      <button class="btn" id="o-codebtn">Beitreten</button>
+    </div>
+  </div>
+</section>
+
+<!-- HOME -->
+<section class="view" id="v-home">
+  <header class="top"><div><p class="eyebrow" id="h-date"></p><h1 id="h-hi"></h1></div></header>
+  <div class="card session" id="h-session"></div>
+  <h2>Live</h2>
+  <div class="card list" id="h-live"></div>
+  <h2>Gym-Dates <button class="link" id="h-newdate">+ Vorschlagen</button></h2>
+  <div id="h-dates"></div>
+  <h2>Wochen-Ranking <span class="sub" id="h-days"></span></h2>
+  <div class="card list" id="h-rank"></div>
+</section>
+
+<!-- FEED -->
+<section class="view" id="v-feed">
+  <header class="top"><h1>Aktivität</h1></header>
+  <div class="card compose">
+    <input id="f-msg" placeholder="Feuere deine Crew an …" maxlength="140">
+    <button class="btn primary icon" id="f-send" aria-label="Senden"><svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2-6z"/></svg></button>
+  </div>
+  <div class="chips" id="f-quick"></div>
+  <div id="f-list"></div>
+</section>
+
+<!-- KRAFT -->
+<section class="view" id="v-lift">
+  <header class="top"><h1>Kraft</h1></header>
+  <p class="muted pad">Tippe auf eine Übung für Anleitung und Rekorde. Die Figuren kannst du mit dem Finger drehen.</p>
+  <div id="k-list"></div>
+</section>
+
+<!-- CHALLENGES -->
+<section class="view" id="v-chal">
+  <header class="top"><h1>Challenges</h1></header>
+  <p class="muted pad">Wer eine Challenge diese Woche zuerst schafft, bekommt 25 Bonuspunkte.</p>
+  <div id="c-list"></div>
+</section>
+
+<!-- PROFIL -->
+<section class="view" id="v-me">
+  <header class="top"><h1>Profil</h1></header>
+  <div class="card">
+    <p class="eyebrow">Deine Crew</p>
+    <div class="code" id="p-code"></div>
+    <button class="btn primary" id="p-invite">Freundin einladen</button>
+  </div>
+  <div class="card stats" id="p-stats"></div>
+  <div class="card">
+    <div class="item" style="padding:0"><div class="grow"><div class="t">Push-Benachrichtigungen</div><div class="s" id="p-pushtxt">Wenn deine Crew trainiert oder dir schreibt</div></div><button class="pill" id="p-push">Aktivieren</button></div>
+  </div>
+  <div class="card">
+    <div class="item" style="padding:0"><div class="av sm" style="background:#fc5200;color:#fff">S</div><div class="grow"><div class="t">Strava · Garmin</div><div class="s" id="p-stravatxt">Trainings automatisch übernehmen</div></div><button class="pill" id="p-strava">Verbinden</button></div>
+  </div>
+  <h2>Verlauf</h2>
+  <div class="card list" id="p-hist"></div>
+  <button class="btn" id="p-add">Workout nachtragen</button>
+  <button class="btn ghost danger" id="p-leave">Crew verlassen</button>
+</section>
+
+<div class="sheet" id="sheet" hidden><div class="sheet-card" id="sheet-card"></div></div>
+
+<nav id="nav" hidden>
+  <button data-v="home"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
+  <button data-v="feed"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/></svg>Aktivität<i class="dot" id="n-dot" hidden></i></button>
+  <button data-v="lift"><svg viewBox="0 0 24 24"><path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/></svg>Kraft</button>
+  <button data-v="chal"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/></svg>Challenges</button>
+  <button data-v="me"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Profil</button>
+</nav>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

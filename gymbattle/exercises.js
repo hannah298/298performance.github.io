@@ -1,0 +1,219 @@
+// Übungen mit animierten 3D-Figuren (eigener Mini-Renderer, keine Bibliothek).
+// Posen werden in Seitenansicht angegeben: x nach vorn (100 = Mitte), y nach unten (200 = Boden).
+// Gelenke: h Kopf (wird berechnet), s Schulter, e Ellbogen, w Hand, p Hüfte, k Knie, f Fuß.
+// Ein Punkt gilt für beide Körperseiten; mit L/R-Suffix (z. B. kL) nur für links bzw. rechts.
+// Optional dritter Wert = seitlicher Abstand von der Körpermitte (z. B. Arme seitlich heben).
+const STAND = { s: [100, 55], p: [100, 110], k: [100, 155], f: [100, 200], e: [104, 82], w: [106, 108] };
+const P = o => ({ ...STAND, ...o });
+const PUSH = { s: [140, 150], e: [140, 175], w: [140, 198], p: [88, 168], k: [60, 183], f: [30, 195] };
+const QUAD = { s: [140, 160], e: [140, 180], w: [140, 198], p: [88, 160], k: [88, 198], f: [55, 198] };
+
+export const EXERCISES = [
+  // ---- Beine & Po ----
+  { id: 'squat', name: 'Kniebeuge', muscle: 'Beine · Po', cat: 'Beine & Po', load: 'barbell',
+    a: P({ e: [84, 70], w: [96, 56] }),
+    b: { s: [112, 105], e: [96, 120], w: [109, 106], p: [88, 155], k: [128, 168], f: [100, 200] },
+    tips: ['Füße schulterbreit, Zehen leicht nach außen', 'Hüfte nach hinten unten, Knie folgen den Zehen', 'Rücken gerade, Fersen bleiben am Boden'] },
+  { id: 'goblet', name: 'Goblet Squat', muscle: 'Beine · Po', cat: 'Beine & Po', load: 'goblet',
+    a: P({ e: [104, 84], w: [112, 64, 4] }),
+    b: { s: [110, 100], e: [118, 124], w: [126, 104, 4], p: [86, 155], k: [128, 168, 16], f: [100, 200, 16] },
+    tips: ['Kettlebell oder Kurzhantel vor der Brust', 'Ellbogen zwischen die Knie schieben', 'Tief gehen, Brust bleibt oben'] },
+  { id: 'deadlift', name: 'Kreuzheben', muscle: 'Rücken · Po · Beine', cat: 'Beine & Po', load: 'barbell',
+    a: P({}),
+    b: { s: [118, 110], e: [118, 148], w: [118, 180], p: [72, 145], k: [112, 160], f: [100, 200] },
+    tips: ['Stange nah am Schienbein starten', 'Rücken neutral, Brust raus', 'Aus den Beinen drücken, Hüfte nach vorn schieben'] },
+  { id: 'rdl', name: 'Rumänisches Kreuzheben', muscle: 'Beinbeuger · Po', cat: 'Beine & Po', load: 'barbell',
+    a: P({}),
+    b: { s: [125, 112], e: [125, 140], w: [125, 166], p: [80, 118], k: [104, 158], f: [100, 200] },
+    tips: ['Knie nur leicht gebeugt', 'Hüfte weit nach hinten schieben', 'Dehnung hinten im Oberschenkel spüren'] },
+  { id: 'lunge', name: 'Ausfallschritt', muscle: 'Beine · Po', cat: 'Beine & Po', load: 'dumbbell',
+    a: { s: [100, 55], e: [100, 82], w: [100, 108], p: [100, 110], kR: [112, 155], fR: [120, 200], kL: [90, 155], fL: [76, 200] },
+    b: { s: [100, 93], e: [100, 120], w: [100, 146], p: [100, 148], kR: [134, 152], fR: [134, 200], kL: [92, 190], fL: [60, 198] },
+    tips: ['Großer Schritt, Oberkörper aufrecht', 'Hinteres Knie fast bis zum Boden', 'Vorderes Knie über dem Fuß, nicht nach innen'] },
+  { id: 'split', name: 'Bulgarian Split Squat', muscle: 'Beine · Po', cat: 'Beine & Po', load: 'dumbbell', box: [[18, 52, 160, 200]],
+    a: { s: [100, 60], e: [102, 87], w: [104, 113], p: [100, 115], kR: [108, 158], fR: [115, 200], kL: [80, 148], fL: [48, 160] },
+    b: { s: [98, 92], e: [100, 118], w: [102, 144], p: [96, 146], kR: [128, 160], fR: [120, 200], kL: [80, 186], fL: [48, 160] },
+    tips: ['Hinterer Fuß auf der Bank', 'Senkrecht nach unten gehen', 'Gewicht auf der vorderen Ferse'] },
+  { id: 'hipthrust', name: 'Hip Thrust', muscle: 'Po · Beinbeuger', cat: 'Beine & Po', load: 'barbell', box: [[2, 46, 150, 200]],
+    a: { s: [42, 150], e: [62, 168], w: [84, 176], p: [86, 184], k: [126, 160], f: [140, 200] },
+    b: { s: [42, 150], e: [62, 142], w: [88, 144], p: [90, 150], k: [130, 150], f: [140, 200] },
+    tips: ['Schultern an der Bank, Kinn zur Brust', 'Aus den Fersen die Hüfte hochdrücken', 'Oben Po fest anspannen, kein Hohlkreuz'] },
+  { id: 'bridge', name: 'Glute Bridge', muscle: 'Po', cat: 'Beine & Po',
+    a: { s: [42, 193], e: [60, 197], w: [80, 197], p: [86, 194], k: [126, 170], f: [140, 200] },
+    b: { s: [42, 193], e: [60, 197], w: [80, 197], p: [90, 160], k: [128, 158], f: [140, 200] },
+    tips: ['Füße hüftbreit, nah am Po', 'Hüfte hochschieben bis zur Linie Knie–Schulter', 'Oben 2 Sekunden halten'] },
+  { id: 'kickback', name: 'Donkey Kick', muscle: 'Po', cat: 'Beine & Po',
+    a: { ...QUAD, kL: [88, 196], fL: [58, 196] },
+    b: { ...QUAD, kL: [70, 124], fL: [44, 98] },
+    tips: ['Vierfüßlerstand, Rücken gerade', 'Ferse Richtung Decke drücken', 'Hüfte bleibt gerade, kein Hohlkreuz'] },
+  { id: 'calf', name: 'Wadenheben', muscle: 'Waden', cat: 'Beine & Po', load: 'dumbbell',
+    a: P({}),
+    b: { s: [100, 43], e: [104, 70], w: [106, 96], p: [100, 98], k: [100, 143], f: [104, 192] },
+    tips: ['Ganz hoch auf die Fußballen', 'Oben kurz halten', 'Langsam ablassen'] },
+
+  // ---- Oberkörper ----
+  { id: 'bench', name: 'Bankdrücken', muscle: 'Brust · Trizeps', cat: 'Oberkörper', load: 'barbell', box: [[36, 154, 156, 165], [56, 64, 165, 200], [126, 134, 165, 200]],
+    a: { s: [125, 150], e: [125, 122], w: [125, 92], p: [70, 150], k: [32, 140], f: [26, 182] },
+    b: { s: [125, 150], e: [104, 164, 32], w: [124, 140, 26], p: [70, 150], k: [32, 140], f: [26, 182] },
+    tips: ['Schulterblätter zusammen und nach unten', 'Stange kontrolliert zur unteren Brust', 'Füße fest am Boden, Po bleibt auf der Bank'] },
+  { id: 'pushup', name: 'Liegestütz', muscle: 'Brust · Arme · Core', cat: 'Oberkörper',
+    a: { ...PUSH, w: [140, 198, 28], e: [140, 175, 26] },
+    b: { s: [140, 180], e: [124, 172, 40], w: [140, 198, 28], p: [86, 188], k: [58, 193], f: [30, 197] },
+    tips: ['Körper bildet eine Linie vom Kopf bis zu den Füßen', 'Hände etwas breiter als die Schultern', 'Leichter: auf den Knien'] },
+  { id: 'ohp', name: 'Schulterdrücken', muscle: 'Schultern · Trizeps', cat: 'Oberkörper', load: 'dumbbell',
+    a: P({ e: [96, 78, 32], w: [100, 52, 30] }),
+    b: P({ e: [100, 28, 26], w: [100, 0, 22] }),
+    tips: ['Bauch und Po anspannen, kein Hohlkreuz', 'Gewicht gerade über den Kopf drücken', 'Oben nicht ganz durchstrecken, langsam ablassen'] },
+  { id: 'lateral', name: 'Seitheben', muscle: 'Schultern', cat: 'Oberkörper', load: 'dumbbell',
+    a: P({ e: [102, 82, 24], w: [104, 108, 26] }),
+    b: P({ e: [102, 58, 44], w: [104, 60, 70] }),
+    tips: ['Arme leicht gebeugt', 'Nur bis Schulterhöhe heben', 'Schultern unten lassen, nicht hochziehen'] },
+  { id: 'row', name: 'Rudern', muscle: 'Rücken · Bizeps', cat: 'Oberkörper', load: 'dumbbell',
+    a: { s: [125, 105], e: [125, 132], w: [125, 162], p: [75, 140], k: [110, 160], f: [100, 200] },
+    b: { s: [125, 105], e: [100, 100, 26], w: [108, 128, 22], p: [75, 140], k: [110, 160], f: [100, 200] },
+    tips: ['Oberkörper vorgebeugt, Rücken gerade', 'Ellbogen nah am Körper nach hinten ziehen', 'Oben Schulterblätter zusammendrücken'] },
+  { id: 'pullup', name: 'Klimmzug', muscle: 'Rücken · Bizeps', cat: 'Oberkörper', load: 'pullbar',
+    a: { s: [100, 26], e: [100, 10, 28], w: [100, -6, 32], p: [100, 82], k: [104, 126], f: [100, 168] },
+    b: { s: [100, 8], e: [100, 22, 42], w: [100, -6, 32], p: [100, 64], k: [104, 108], f: [100, 150] },
+    tips: ['Hände etwas breiter als schulterbreit', 'Brust zur Stange ziehen', 'Leichter: mit Widerstandsband'] },
+  { id: 'dips', name: 'Trizeps-Dips', muscle: 'Trizeps · Brust', cat: 'Oberkörper', box: [[18, 54, 150, 200]],
+    a: { s: [56, 95], e: [54, 122], w: [50, 150], p: [64, 148], k: [108, 156], f: [150, 200] },
+    b: { s: [62, 122], e: [36, 128], w: [50, 150], p: [68, 175], k: [110, 168], f: [150, 200] },
+    tips: ['Hände schulterbreit an der Bankkante', 'Ellbogen zeigen nach hinten', 'Nur bis ca. 90° beugen'] },
+  { id: 'curl', name: 'Bizeps-Curl', muscle: 'Bizeps', cat: 'Oberkörper', load: 'dumbbell',
+    a: P({ e: [106, 82], w: [110, 110] }),
+    b: P({ e: [106, 82], w: [124, 58] }),
+    tips: ['Ellbogen bleiben seitlich am Körper', 'Nicht mit Schwung arbeiten', 'Langsam ablassen – 2 bis 3 Sekunden'] },
+
+  // ---- Core & Cardio ----
+  { id: 'plank', name: 'Unterarmstütz', muscle: 'Core', cat: 'Core & Cardio', time: true,
+    a: { s: [145, 162], e: [145, 195], w: [172, 195], p: [90, 176], k: [60, 186], f: [30, 196] },
+    b: { s: [145, 161], e: [145, 195], w: [172, 195], p: [90, 171], k: [60, 185], f: [30, 196] },
+    tips: ['Ellbogen unter den Schultern', 'Bauch und Po anspannen, Hüfte nicht hängen lassen', 'Ruhig weiteratmen'] },
+  { id: 'crunch', name: 'Crunch', muscle: 'Bauch', cat: 'Core & Cardio',
+    a: { s: [56, 192], e: [44, 178, 30], w: [36, 186, 10], p: [105, 194], k: [130, 165], f: [150, 198] },
+    b: { s: [70, 170], e: [72, 150, 30], w: [56, 158, 10], p: [105, 194], k: [130, 165], f: [150, 198] },
+    tips: ['Füße am Boden, Knie gebeugt', 'Schultern einrollen, nicht am Kopf ziehen', 'Unterer Rücken bleibt am Boden'] },
+  { id: 'climber', name: 'Mountain Climber', muscle: 'Core · Cardio', cat: 'Core & Cardio',
+    a: { ...PUSH, p: [88, 165], kL: [112, 180], fL: [96, 196], kR: [60, 182], fR: [30, 195] },
+    b: { ...PUSH, p: [88, 165], kR: [112, 180], fR: [96, 196], kL: [60, 182], fL: [30, 195] },
+    tips: ['Hohe Stützposition, Hände unter den Schultern', 'Knie abwechselnd zur Brust', 'Hüfte bleibt unten'] },
+  { id: 'jack', name: 'Hampelmann', muscle: 'Ganzkörper · Cardio', cat: 'Core & Cardio',
+    a: P({ e: [100, 82, 24], w: [100, 108, 26], k: [100, 155, 10], f: [100, 200, 11] }),
+    b: { s: [100, 49], e: [100, 34, 40], w: [100, 8, 44], p: [100, 104], k: [100, 150, 24], f: [100, 194, 38] },
+    tips: ['Locker auf den Fußballen springen', 'Arme über den Kopf, Beine auseinander', 'Gleichmäßiger Rhythmus'] }
+];
+export const CATS = [...new Set(EXERCISES.map(x => x.cat))];
+export const byId = id => EXERCISES.find(x => x.id === id);
+
+// ---------------- 3D-Renderer ----------------
+const Z = { s: 17, e: 20, w: 20, p: 10, k: 10, f: 11 };
+const JOINTS = ['s', 'e', 'w', 'p', 'k', 'f'];
+const ease = t => (1 - Math.cos(t * Math.PI)) / 2;
+const mix = (a, b, t) => a + (b - a) * t;
+const NEAR = [216, 255, 120], FAR = [92, 118, 40];
+const col = t => `rgb(${NEAR.map((n, i) => Math.round(mix(FAR[i], n, Math.max(0, Math.min(1, t))))).join(',')})`;
+
+// Liefert Gelenk in Weltkoordinaten (X vor, Y hoch, Z seitlich) für Seite sg (+1 links, -1 rechts)
+function joint(pose, j, sg) {
+  const v = pose[j + (sg > 0 ? 'L' : 'R')] || pose[j];
+  return [v[0] - 100, 200 - v[1], sg * (v[2] ?? Z[j])];
+}
+function poseAt(ex, t) {
+  const out = {};
+  for (const sg of [1, -1]) for (const j of JOINTS) {
+    const A = joint(ex.a, j, sg), B = joint(ex.b, j, sg);
+    out[j + sg] = A.map((x, i) => mix(x, B[i], t));
+  }
+  return out;
+}
+
+export function figure(svg, ex) {
+  svg.setAttribute('viewBox', '5 -25 190 230');
+  const st = { svg, ex, yaw: 0.65, drag: null, t0: performance.now(), visible: true, user: 0 };
+  svg.onpointerdown = e => { st.drag = { x: e.clientX, yaw: st.yaw }; svg.setPointerCapture?.(e.pointerId); e.stopPropagation(); };
+  svg.onpointermove = e => { if (st.drag) { st.yaw = st.drag.yaw + (e.clientX - st.drag.x) / 60; st.user = performance.now(); } };
+  svg.onpointerup = svg.onpointercancel = () => st.drag = null;
+  svg.onclick = e => { if (st.user && performance.now() - st.user < 300) e.stopPropagation(); };
+  svg.style.touchAction = 'pan-y';
+  FIGS.add(st); io.observe(svg); start();
+  return () => { FIGS.delete(st); io.unobserve(svg); };
+}
+
+const FIGS = new Set();
+const io = new IntersectionObserver(es => es.forEach(e => FIGS.forEach(f => { if (f.svg === e.target) f.visible = e.isIntersecting; })));
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let running = false;
+function start() { if (running) return; running = true; requestAnimationFrame(tick); }
+function tick(now) {
+  if (!FIGS.size) { running = false; return; }
+  FIGS.forEach(f => {
+    if (!f.svg.isConnected) return FIGS.delete(f);
+    if (!f.visible) return;
+    const ph = reduce ? 0.5 : ((now - f.t0) / 1300) % 2;
+    if (!f.drag && !reduce && now - f.user > 2500) f.yaw += 0.004;   // langsam drehen, wenn niemand zieht
+    draw(f, ease(ph < 1 ? ph : 2 - ph));
+  });
+  requestAnimationFrame(tick);
+}
+
+function draw(st, t) {
+  const { ex } = st, q = poseAt(ex, t);
+  const cy = Math.cos(st.yaw), sy = Math.sin(st.yaw), PT = 0.2, cp = Math.cos(PT), sp = Math.sin(PT), D = 650;
+  const proj = ([X, Y, Zw]) => {
+    const x = X * cy - Zw * sy, z = X * sy + Zw * cy;
+    const yc = Y * cp - z * sp, depth = z * cp + Y * sp, f = D / (D - depth);
+    return { x: 100 + x * f, y: 195 - yc * f, d: depth, f };
+  };
+  const items = [];
+  const line = (A, B, w, c, extra = 0) => { const a = proj(A), b = proj(B); items.push({ d: (a.d + b.d) / 2 + extra, s: `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="${c || col((a.d + b.d) / 2 / 40 + .5)}" stroke-width="${(w * (a.f + b.f) / 2).toFixed(1)}"/>` }); };
+  const ball = (C, r, c, extra = 0) => { const a = proj(C); items.push({ d: a.d + extra, s: `<circle cx="${a.x.toFixed(1)}" cy="${a.y.toFixed(1)}" r="${(r * a.f).toFixed(1)}" fill="${c || col(a.d / 40 + .5)}"/>` }); };
+  const quad = (pts, c) => { const ps = pts.map(proj);  items.push({ d: ps.reduce((s, p) => s + p.d, 0) / ps.length - 40, s: `<polygon points="${ps.map(p => p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' ')}" fill="${c}" stroke="none"/>` }); };
+
+  // Boden-Schatten
+  const sh = []; const cx = (q.f1[0] + q['f-1'][0] + q.p1[0]) / 3;
+  for (let i = 0; i < 20; i++) { const a = i / 20 * Math.PI * 2; const p = proj([cx + Math.cos(a) * 70, 0, Math.sin(a) * 45]); sh.push(p.x.toFixed(1) + ',' + p.y.toFixed(1)); }
+  let out = `<polygon points="${sh.join(' ')}" fill="rgba(255,255,255,.05)" stroke="none"/>`;
+
+  // Geräte: Kästen (Bank, Box)
+  (ex.box || []).forEach(([x0, x1, y0, y1]) => {
+    const X0 = x0 - 100, X1 = x1 - 100, Y0 = 200 - y1, Y1 = 200 - y0, Z0 = -26, Z1 = 26;
+    const c = [[X0, Y0, Z0], [X1, Y0, Z0], [X1, Y1, Z0], [X0, Y1, Z0], [X0, Y0, Z1], [X1, Y0, Z1], [X1, Y1, Z1], [X0, Y1, Z1]];
+    [[0, 1, 2, 3, '#2a2f3a'], [5, 4, 7, 6, '#2a2f3a'], [3, 2, 6, 7, '#3a4150'], [0, 1, 5, 4, '#1c2028'], [4, 0, 3, 7, '#232731'], [1, 5, 6, 2, '#232731']]
+      .forEach(([a, b, cc, d, color]) => quad([c[a], c[b], c[cc], c[d]], color));
+  });
+
+  // Körper
+  const mid = (a, b) => a.map((x, i) => (x + b[i]) / 2);
+  const sM = mid(q.s1, q['s-1']), pM = mid(q.p1, q['p-1']);
+  const up = sM.map((x, i) => x - pM[i]), n = Math.hypot(...up) || 1;
+  const neck = sM.map((x, i) => x + up[i] / n * 8), head = sM.map((x, i) => x + up[i] / n * 22);
+  for (const sg of [1, -1]) {
+    const j = k => q[k + sg];
+    line(j('p'), j('k'), 10); line(j('k'), j('f'), 9); line(j('s'), j('e'), 8); line(j('e'), j('w'), 7);
+    ball(j('w'), 4.5); ball(j('f'), 5);
+  }
+  line(q.s1, q['s-1'], 10); line(q.p1, q['p-1'], 11);
+  line(sM, pM, 22, null, -1);
+  line(sM, neck, 7);
+  const hp = proj(head);
+  items.push({ d: hp.d, s: `<circle cx="${hp.x.toFixed(1)}" cy="${hp.y.toFixed(1)}" r="${(12 * hp.f).toFixed(1)}" fill="url(#hg)"/>` });
+
+  // Gewichte
+  const W1 = q.w1, W2 = q['w-1'], gray = '#9aa3b2', dark = '#5b6372';
+  if (ex.load === 'barbell') {
+    const c = mid(W1, W2), L = [c[0], c[1], 58], R = [c[0], c[1], -58];
+    line(L, R, 3, gray);
+    for (const z of [46, -46]) { const p = proj([c[0], c[1], z]); const rx = Math.max(3, 17 * p.f * Math.abs(cy)), ry = 17 * p.f;
+      const px = Math.abs(sy) * 4; items.push({ d: p.d, s: `<ellipse cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" rx="${(rx + px).toFixed(1)}" ry="${ry.toFixed(1)}" fill="${dark}" stroke="${gray}" stroke-width="1.5"/>` }); }
+  } else if (ex.load === 'dumbbell' || ex.load === 'goblet') {
+    const hs = ex.load === 'goblet' ? [mid(W1, W2)] : [W1, W2];
+    hs.forEach(h => { line([h[0], h[1], h[2] + 7], [h[0], h[1], h[2] - 7], 3, gray, 1); ball([h[0], h[1], h[2] + 8], 5, dark, 1); ball([h[0], h[1], h[2] - 8], 5, dark, 1); });
+  } else if (ex.load === 'pullbar') {
+    line([0, 206, 70], [0, 206, -70], 3, gray, -2);
+  }
+
+  items.sort((a, b) => a.d - b.d);
+  st.svg.innerHTML = `<defs><radialGradient id="hg" cx=".35" cy=".35" r=".8"><stop offset="0" stop-color="#e6ff9a"/><stop offset="1" stop-color="#7f9d30"/></radialGradient></defs>`
+    + `<g stroke-linecap="round" stroke="none">${out}${items.map(i => i.s).join('')}</g>`;
+}
