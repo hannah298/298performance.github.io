@@ -13,7 +13,16 @@ const IC = {
   layers: '<path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/>',
   trophy: '<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8"/>',
   moon: '<path d="M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z"/>',
-  check: '<path d="M5 12l5 5 9-10"/>'
+  check: '<path d="M5 12l5 5 9-10"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+  medal: '<circle cx="12" cy="15" r="6"/><path d="M8 3l4 6 4-6M12 12v6M10 14l2-2"/>',
+  target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2 20c1-4 3.5-6 7-6s6 2 7 6M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2 .8 3.4 2.7 4 6"/>',
+  mountain: '<path d="M3 20l6-11 4 6 3-4 5 9z"/>',
+  dumbbell: '<path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/>',
+  sparkle: '<path d="M12 3v5M12 16v5M3 12h5M16 12h5M6 6l3 3M15 15l3 3M18 6l-3 3M9 15l-3 3"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'
 };
 const ic = (n, cls = '') => `<svg class="ico ${cls}" viewBox="0 0 24 24">${IC[n]}</svg>`;
 const REACTS = ['bolt', 'flame', 'heart'];
@@ -53,11 +62,12 @@ const av = (u, sm) => { const m = mem(u), s = D.status[u] || {}; return `<div cl
 const list = (o, u) => Object.entries(o).map(([k, x]) => ({ k, ...x })).filter(x => !u || x.uid === u);
 const wl = u => list(D.workouts, u);
 const ll = u => list(D.lifts, u);
-const week = ws => ws.filter(w => w.d >= weekStart()).sort((a, b) => a.d - b.d);
-const firstDone = (u, c) => { const t = week(wl(u)), lifts = week(ll(u)); const ev = [...t.map(x => x.d), ...lifts.map(x => x.d)].sort((a, b) => a - b);
+const week = (ws, w0 = weekStart()) => ws.filter(w => w.d >= w0 && w.d < w0 + WEEK).sort((a, b) => a.d - b.d);
+const firstDone = (u, c, w0) => { const t = week(wl(u), w0), lifts = week(ll(u), w0); const ev = [...t.map(x => x.d), ...lifts.map(x => x.d)].sort((a, b) => a - b);
   for (const d of ev) if (c.f(t.filter(x => x.d <= d), lifts.filter(x => x.d <= d))) return d; return null; };
-const winner = c => { let best = null; for (const u in D.members) { const t = firstDone(u, c); if (t != null && (!best || t < best.t)) best = { u, t }; } return best; };
-const score = u => week(wl(u)).reduce((a, w) => a + pts(w), 0) + CHALS.filter(c => winner(c)?.u === u).length * 25;
+const winner = (c, w0) => { let best = null; for (const u in D.members) { const t = firstDone(u, c, w0); if (t != null && (!best || t < best.t)) best = { u, t }; } return best; };
+const score = (u, w0) => week(wl(u), w0).reduce((a, w) => a + pts(w), 0) + CHALS.filter(c => winner(c, w0)?.u === u).length * 25;
+const weekWinner = w0 => { const r = Object.keys(D.members).map(u => ({ u, p: score(u, w0) })).sort((a, b) => b.p - a.p); return r[0]?.p > 0 && r[0].p > (r[1]?.p ?? -1) ? r[0].u : null; };
 
 // Streak in Tagen: jeder Tag braucht ein Workout oder einen Ruhetag (max. 2 Ruhetage pro Woche).
 function streak(u) {
@@ -146,9 +156,10 @@ function render() {
     $('f-quick').querySelectorAll('.chip').forEach(c => c.onclick = () => { $('f-msg').value = c.textContent; $('f-msg').focus(); });
     $('f-list').innerHTML = feedArr.slice(0, 60).map(f => {
       const n = `<b>${esc(mem(f.uid).name)}</b>`;
-      const head = { start: `${n} hat ein Workout gestartet`, workout: `${n} hat trainiert`, join: `${n} ist der Crew beigetreten`, pr: `${n} hat einen neuen Rekord`, date: `${n} schlägt ein Gym-Date vor`, rest: `${n} macht heute Ruhetag` }[f.kind] || n;
+      const head = { start: `${n} hat ein Workout gestartet`, workout: `${n} hat trainiert`, join: `${n} ist der Crew beigetreten`, pr: `${n} hat einen neuen Rekord`, date: `${n} schlägt ein Gym-Date vor`, rest: `${n} macht heute Ruhetag`, badge: `${n} hat ein Abzeichen freigeschaltet` }[f.kind] || n;
       let box = '';
       if (f.w) box = `<div class="wk">${f.w.src === 'strava' ? '<span class="pill" style="background:#fc520022;color:#fc7a3c">Strava</span> ' : ''}${esc(f.w.type)} · ${f.w.min} min · <b>+${pts(f.w)} Punkte</b>${f.w.at ? `<br><span class="muted">nachgetragen für ${new Date(f.w.at).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</span>` : ''}${f.w.note ? `<br><span class="muted">${esc(f.w.note)}</span>` : ''}</div>`;
+      if (f.kind === 'badge' && badgeById(f.b)) box = `<div class="wk badgebox">${badgeIcon(badgeById(f.b), 1)}<div><b>${badgeById(f.b).t}</b><br><span class="muted">${badgeById(f.b).s}</span></div></div>`;
       if (f.kind === 'pr') box = `<div class="wk">${esc(byId(f.ex)?.name)} · <b>${fmtKg(f.kg)} kg × ${f.reps}</b></div>`;
       if (f.kind === 'date') box = `<div class="wk">${new Date(f.when).toLocaleString('de-DE', { weekday: 'long', hour: '2-digit', minute: '2-digit' })} · ${esc(f.place || 'Gym')}</div>`;
       const r = f.r || {};
@@ -180,6 +191,10 @@ function render() {
     $('p-code').textContent = L.crew;
     const all = wl(me());
     $('p-stats').innerHTML = `<div><b>${all.length}</b><span>Workouts</span></div><div><b>${Math.round(all.reduce((a, w) => a + w.min, 0) / 60)}</b><span>Stunden</span></div><div><b>${streak(me())}</b><span>Tage-Streak</span></div>`;
+    const have = owned(me());
+    $('p-badges').innerHTML = BADGES.map(b => { const on = !!have[b.id], [c, t] = b.p(me()); return `<button class="badge ${on ? 'on' : ''}" data-b="${b.id}">${badgeIcon(b, on)}<div class="t">${b.t}</div><div class="s">${on ? new Date(have[b.id]).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' }) : t > 1 ? Math.min(c, t) + ' / ' + t : 'gesperrt'}</div></button>`; }).join('');
+    $('p-bcount').textContent = `${Object.keys(have).filter(badgeById).length} / ${BADGES.length}`;
+    $('p-badges').querySelectorAll('[data-b]').forEach(x => x.onclick = () => toast(badgeById(x.dataset.b).s));
     $('p-hist').innerHTML = all.sort((a, b) => b.d - a.d).slice(0, 30).map(w => `<button class="item hist" data-edit="${w.k}"><div class="grow"><div class="t">${esc(w.type)} · ${w.min} min</div><div class="s">${new Date(w.d).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })}${w.note ? ' · ' + esc(w.note) : ''}</div></div><span class="v">+${pts(w)}</span><svg class="ico chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>`).join('') || `<div class="empty">Noch keine Workouts.</div>`;
     $('p-hist').querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { const w = D.workouts[b.dataset.edit]; if (w) workoutSheet({ title: 'Workout bearbeiten', edit: { k: b.dataset.edit, ...w } }); });
     $('p-push').textContent = L.push ? 'Aktiv' : 'Aktivieren';
@@ -352,6 +367,7 @@ $('f-form').onsubmit = async e => {
   try { await db.set(P('feed/' + id()), { uid: me(), kind: 'msg', text: t, d: Date.now() }); }
   catch (err) { inp.value = t; toast('Senden fehlgeschlagen: ' + (err.code || err.message || 'unbekannt')); }
 };
+$('p-recap').onclick = () => showRecap(weekStart(weekStart() - 3 * DAY));
 $('p-add').onclick = () => workoutSheet({ title: 'Workout nachtragen', showDate: true, when: Date.now() - 36e5 });
 $('p-invite').onclick = () => {
   const url = location.origin + location.pathname + '?crew=' + L.crew;
@@ -387,6 +403,89 @@ async function finishStrava() {
 }
 $('p-leave').onclick = () => { if (confirm('Crew wirklich verlassen? Deine Workouts bleiben in der Crew gespeichert.')) { db.update(P('status/' + me()), { online: false, session: null }); db.remove(P('tokens/' + me())); delete L.crew; saveL(); location.replace(location.pathname); } };
 
+// ---------- Abzeichen ----------
+const startHour = w => new Date(w.d - w.min * 6e4).getHours();
+const pastWeeks = n => Array.from({ length: n }, (_, i) => weekStart(weekStart() - (i * 7 + 3) * DAY));
+const BADGES = [
+  { id: 'first', ic: 'sparkle', t: 'Erster Schritt', s: 'Erstes Workout eingetragen', p: u => [wl(u).length, 1] },
+  { id: 'w10', ic: 'dumbbell', t: 'Dranbleiberin', s: '10 Workouts', p: u => [wl(u).length, 10] },
+  { id: 'w50', ic: 'dumbbell', t: 'Gym-Stammgast', s: '50 Workouts', p: u => [wl(u).length, 50] },
+  { id: 'w100', ic: 'crown', t: 'Hundert', s: '100 Workouts', p: u => [wl(u).length, 100] },
+  { id: 'h10', ic: 'clock', t: '10 Stunden', s: '10 Stunden Training gesamt', p: u => [Math.floor(wl(u).reduce((a, w) => a + w.min, 0) / 60), 10] },
+  { id: 'h50', ic: 'clock', t: '50 Stunden', s: '50 Stunden Training gesamt', p: u => [Math.floor(wl(u).reduce((a, w) => a + w.min, 0) / 60), 50] },
+  { id: 'early', ic: 'sun', t: 'Frühaufsteherin', s: 'Workout vor 8 Uhr begonnen', p: u => [+wl(u).some(w => startHour(w) >= 4 && startHour(w) < 8), 1] },
+  { id: 'night', ic: 'moon', t: 'Nachteule', s: 'Workout nach 21 Uhr begonnen', p: u => [+wl(u).some(w => startHour(w) >= 21), 1] },
+  { id: 'streak7', ic: 'flame', t: '7-Tage-Streak', s: '7 Tage am Stück dabei', p: u => [streak(u), 7] },
+  { id: 'streak30', ic: 'flame', t: '30-Tage-Streak', s: '30 Tage am Stück dabei', p: u => [streak(u), 30] },
+  { id: 'marathon', ic: 'mountain', t: 'Ausdauer', s: 'Ein Workout über 2 Stunden', p: u => [+wl(u).some(w => w.min >= 120), 1] },
+  { id: 'allround', ic: 'layers', t: 'Allrounderin', s: '5 verschiedene Sportarten', p: u => [new Set(wl(u).map(w => w.type)).size, 5] },
+  { id: 'perfect', ic: 'star', t: 'Perfekte Woche', s: '5 Workouts in einer Woche', p: u => [Math.max(0, ...[weekStart(), ...pastWeeks(12)].map(w0 => week(wl(u), w0).length)), 5] },
+  { id: 'pr1', ic: 'trophy', t: 'Erster Rekord', s: 'Einen Kraft-Rekord aufgestellt', p: u => [ll(u).filter(l => l.pr).length, 1] },
+  { id: 'pr10', ic: 'trophy', t: 'Rekordjägerin', s: '10 Kraft-Rekorde', p: u => [ll(u).filter(l => l.pr).length, 10] },
+  { id: 'win1', ic: 'medal', t: 'Wochensiegerin', s: 'Eine Woche gewonnen', p: u => [pastWeeks(26).filter(w0 => weekWinner(w0) === u).length, 1] },
+  { id: 'win5', ic: 'crown', t: 'Seriensiegerin', s: '5 Wochen gewonnen', p: u => [pastWeeks(26).filter(w0 => weekWinner(w0) === u).length, 5] },
+  { id: 'team', ic: 'users', t: 'Teamplayerin', s: '3 Gym-Dates zugesagt', p: u => [list(D.dates).filter(x => x.going?.[u]).length, 3] }
+];
+const badgeById = id => BADGES.find(b => b.id === id);
+const owned = u => D.members[u]?.badges || {};
+const badgeIcon = (b, on) => `<div class="bi ${on ? 'on' : ''}">${ic(on ? b.ic : 'lock')}</div>`;
+// Neue Abzeichen erkennen, speichern und (außer beim allerersten Durchlauf) im Feed feiern
+let badgeTimer;
+function checkBadges() {
+  clearTimeout(badgeTimer);
+  badgeTimer = setTimeout(() => {
+    if (!D.members[me()]) return;
+    const have = owned(me()), fresh = BADGES.filter(b => !have[b.id]).filter(b => { const [c, t] = b.p(me()); return c >= t; });
+    if (!fresh.length) return;
+    const silent = !L.badgeInit;
+    const upd = {}; fresh.forEach(b => upd['badges/' + b.id] = Date.now());
+    db.update(P('members/' + me()), upd);
+    if (!silent) fresh.forEach(b => db.set(P('feed/' + id()), { uid: me(), kind: 'badge', b: b.id, d: Date.now() }));
+    if (!silent) toast(fresh.length === 1 ? `Neues Abzeichen: ${fresh[0].t}` : `${fresh.length} neue Abzeichen!`);
+    L.badgeInit = 1; saveL();
+  }, 800);
+}
+
+// ---------- Wochenrückblick ----------
+function showRecap(w0) {
+  const ms = Object.keys(D.members);
+  const rows = ms.map(u => { const ws = week(wl(u), w0); return { u, p: score(u, w0), n: ws.length, min: ws.reduce((a, w) => a + w.min, 0),
+    prs: week(ll(u), w0).filter(l => l.pr).length, fav: Object.entries(ws.reduce((m, w) => (m[w.type] = (m[w.type] || 0) + 1, m), {})).sort((a, b) => b[1] - a[1])[0]?.[0] || '–' }; })
+    .sort((a, b) => b.p - a.p);
+  const win = weekWinner(w0), tie = !win && rows[0]?.p > 0;
+  const longest = ms.flatMap(u => week(wl(u), w0)).sort((a, b) => b.min - a.min)[0];
+  const newB = ms.flatMap(u => Object.entries(owned(u)).filter(([, t]) => t >= w0 && t < w0 + WEEK).map(([b]) => ({ u, b: badgeById(b) }))).filter(x => x.b);
+  const end = new Date(w0 + WEEK - DAY), fmt = d => new Date(d).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
+  const total = rows.reduce((a, r) => a + r.n, 0);
+  const cell = (r, k) => `<td>${r[k]}</td>`;
+  openSheet(`<div class="recap">
+    <p class="eyebrow">Wochenrückblick · ${fmt(w0)} – ${fmt(end)}</p>
+    <div class="crown">${ic(win ? 'crown' : 'users')}</div>
+    <h3 class="rc-title">${win ? `${esc(mem(win).name)} gewinnt die Woche` : tie ? 'Unentschieden!' : 'Eine ruhige Woche'}</h3>
+    <p class="muted rc-sub">${win ? `mit ${rows[0].p} Punkten${win === me() ? ' – Glückwunsch!' : ''}` : tie ? 'Ihr wart gleich stark.' : 'Diese Woche holt ihr alles wieder rein.'}</p>
+    <div class="card list">${rows.map((r, i) => `<div class="item"><span class="rank">${i + 1}</span>${av(r.u, 1)}<div class="grow"><div class="t">${esc(mem(r.u).name)}</div></div><span class="v">${r.p}</span></div>`).join('')}</div>
+    <h2>Im Vergleich</h2>
+    <div class="card"><table class="cmp"><tr><th></th>${rows.map(r => `<th>${av(r.u, 1)}</th>`).join('')}</tr>
+      <tr><td>Workouts</td>${rows.map(r => cell(r, 'n')).join('')}</tr>
+      <tr><td>Minuten</td>${rows.map(r => cell(r, 'min')).join('')}</tr>
+      <tr><td>Rekorde</td>${rows.map(r => cell(r, 'prs')).join('')}</tr>
+      <tr><td>Lieblingssport</td>${rows.map(r => `<td class="sm">${esc(r.fav)}</td>`).join('')}</tr></table></div>
+    <h2>Highlights</h2>
+    <div class="card list">
+      <div class="item"><div class="bi on">${ic('users')}</div><div class="grow"><div class="t">${total} Workouts zusammen</div><div class="s">${rows.reduce((a, r) => a + r.min, 0)} Minuten als Crew</div></div></div>
+      ${longest ? `<div class="item"><div class="bi on">${ic('mountain')}</div><div class="grow"><div class="t">Längstes Workout</div><div class="s">${esc(mem(longest.uid).name)} · ${esc(longest.type)} · ${longest.min} min</div></div></div>` : ''}
+      ${newB.map(x => `<div class="item">${badgeIcon(x.b, 1)}<div class="grow"><div class="t">${esc(x.b.t)}</div><div class="s">Neues Abzeichen für ${esc(mem(x.u).name)}</div></div></div>`).join('')}
+    </div>
+    <button class="btn primary" data-close>Neue Woche, neues Glück</button></div>`);
+}
+function maybeRecap() {
+  const cur = weekStart();
+  if (L.recapSeen === cur) return;
+  const last = weekStart(cur - 3 * DAY);
+  L.recapSeen = cur; saveL();
+  if (Object.keys(D.members).some(u => week(wl(u), last).length) && $('sheet').hidden) showRecap(last);
+}
+
 // ---------- Onboarding ----------
 async function join(code, creating) {
   const name = $('o-name').value.trim(); if (!name) return toast('Wie heißt du?');
@@ -413,13 +512,13 @@ function connect() {
   const on = (path, key, cb) => db.listen(P(path), v => { const prev = D[key]; D[key] = v || {}; if (booted) cb?.(prev); if (!$('sheet').hidden && key !== 'feed') return; render(); });
   on('members', 'members', () => { if (!D.members[me()]) { delete L.crew; saveL(); location.reload(); } });
   on('status', 'status', prev => { for (const u in D.status) if (u !== me() && live(D.status[u]?.session) && !live(prev[u]?.session)) toast(`${mem(u).name} ist jetzt im Gym`); checkForgotten(); });
-  on('workouts', 'workouts'); on('lifts', 'lifts'); on('dates', 'dates'); on('rest', 'rest'); on('strava', 'strava');
+  on('workouts', 'workouts', checkBadges); on('lifts', 'lifts', checkBadges); on('dates', 'dates', checkBadges); on('rest', 'rest'); on('strava', 'strava');
   db.listenLast(P('feed'), 100, v => {
     const prev = D.feed; D.feed = v || {};
     if (booted) for (const k in D.feed) { const f = D.feed[k]; if (!prev[k] && f.uid !== me() && f.kind === 'msg') toast(`${mem(f.uid).name}: ${f.text}`); if (!prev[k] && f.uid !== me() && f.kind === 'date') toast(`${mem(f.uid).name} schlägt ein Gym-Date vor`); }
     if ($('sheet').hidden) render();
   });
-  setTimeout(() => { booted = true; checkForgotten(); }, 1500);
+  setTimeout(() => { booted = true; checkForgotten(); checkBadges(); maybeRecap(); }, 1500);
   go('home');
   finishStrava();
 }

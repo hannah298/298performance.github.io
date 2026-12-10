@@ -116,3 +116,23 @@ ul.tips{margin:6px 0 4px;padding-left:18px;color:var(--muted);line-height:1.5;fo
 .item.hist{width:100%;text-align:left}
 .ico.chev{color:var(--muted);flex:none}
 .restbtn+.restbtn{margin-top:0}
+/* Abzeichen & Rückblick */
+.badges{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 6px;padding:16px 8px}
+.badge{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px}
+.badge .t{font-size:12px;font-weight:600;line-height:1.2}.badge .s{font-size:11px;color:var(--muted)}
+.badge:not(.on) .t{color:var(--muted)}
+.bi{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:var(--card2);color:#5d6473;flex:none}
+.bi .ico{width:22px;height:22px}
+.bi.on{background:linear-gradient(135deg,#7c3aed,#d946ef);color:#fff;box-shadow:0 6px 18px -6px #a855f7aa}
+.badgebox{display:flex;gap:12px;align-items:center}
+.recap{text-align:left}
+.recap .crown{width:76px;height:76px;margin:10px auto 10px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#7c3aed,#d946ef);color:#fff;box-shadow:0 10px 30px -8px #a855f7}
+.recap .crown .ico{width:36px;height:36px}
+.rc-title{text-align:center;font-size:22px;margin:0}.rc-sub{text-align:center;margin:4px 0 16px}
+.recap .eyebrow{text-align:center}
+table.cmp{width:100%;border-collapse:collapse;font-size:14px}
+table.cmp td,table.cmp th{padding:8px 4px;text-align:center;border-bottom:1px solid var(--line)}
+table.cmp tr:last-child td{border:0}
+table.cmp td:first-child{text-align:left;color:var(--muted)}
+table.cmp th .av{margin:0 auto}
+table.cmp td{font-weight:700}table.cmp td.sm{font-weight:500;font-size:13px}
