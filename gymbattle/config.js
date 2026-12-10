@@ -7,5 +7,7 @@ export const firebaseConfig = {
   projectId: "",
   appId: "",
   // Für Push: Projekteinstellungen → Cloud Messaging → Web-Push-Zertifikate → Schlüsselpaar
-  vapidKey: ""
+  vapidKey: "",
+  // Strava (für Garmin): Client-ID von https://www.strava.com/settings/api
+  stravaClientId: ""
 };

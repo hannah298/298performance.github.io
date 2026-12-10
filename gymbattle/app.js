@@ -1,7 +1,7 @@
-import db, { isDemo, enablePush, pushSupported } from './db.js';
-import { EXERCISES, byId, figure } from './exercises.js';
+import db, { isDemo, enablePush, pushSupported, call, stravaClientId } from './db.js';
+import { EXERCISES, CATS, byId, figure } from './exercises.js';
 
-const TYPES = ['Kraft', 'Cardio', 'Yoga', 'Spinning', 'Kurs', 'Schwimmen', 'Laufen'];
+const TYPES = ['Kraft', 'Cardio', 'Laufen', 'Radfahren', 'Yoga', 'Spinning', 'Kurs', 'Schwimmen', 'Wandern'];
 const COLORS = ['#c6f25a', '#7cc4ff', '#ff9f7c', '#d9a6ff', '#ffd36b', '#6be0c6'];
 const QUICK = ['Du schaffst das 💪', 'Wer kommt heute mit?', 'Stark! 🔥', 'Keine Ausreden heute', 'Ich hol dich ein 👀'];
 const REACTS = ['💪', '🔥', '👏'];
@@ -32,7 +32,7 @@ const dur = t => { const s = Math.max(0, Math.floor((Date.now() - t) / 1000)); c
 // Eine Session zählt nur bis 3 Stunden als „live“ – danach gilt sie als vergessen.
 const live = s => s && Date.now() - s.start < MAX_SESSION ? s : null;
 
-let D = { members: {}, status: {}, workouts: {}, feed: {}, lifts: {}, dates: {}, rest: {} };
+let D = { members: {}, status: {}, workouts: {}, feed: {}, lifts: {}, dates: {}, rest: {}, strava: {} };
 let view = 'home', seenFeed = +localStorage.getItem('gb2-seen') || Date.now(), booted = false;
 const P = p => `crews/${L.crew}/${p}`;
 const me = () => db.uid;
@@ -135,7 +135,7 @@ function render() {
       const n = `<b>${esc(mem(f.uid).name)}</b>`;
       const head = { start: `${n} hat ein Workout gestartet`, workout: `${n} hat trainiert`, join: `${n} ist der Crew beigetreten`, pr: `${n} hat einen neuen Rekord 🏆`, date: `${n} schlägt ein Gym-Date vor`, rest: `${n} macht heute Ruhetag 😴` }[f.kind] || n;
       let box = '';
-      if (f.w) box = `<div class="wk">${esc(f.w.type)} · ${f.w.min} min · <b>+${pts(f.w)} Punkte</b>${f.w.note ? `<br><span class="muted">${esc(f.w.note)}</span>` : ''}</div>`;
+      if (f.w) box = `<div class="wk">${f.w.src === 'strava' ? '<span class="pill" style="background:#fc520022;color:#fc7a3c">Strava</span> ' : ''}${esc(f.w.type)} · ${f.w.min} min · <b>+${pts(f.w)} Punkte</b>${f.w.note ? `<br><span class="muted">${esc(f.w.note)}</span>` : ''}</div>`;
       if (f.kind === 'pr') box = `<div class="wk">${esc(byId(f.ex)?.name)} · <b>${fmtKg(f.kg)} kg × ${f.reps}</b></div>`;
       if (f.kind === 'date') box = `<div class="wk">${new Date(f.when).toLocaleString('de-DE', { weekday: 'long', hour: '2-digit', minute: '2-digit' })} · ${esc(f.place || 'Gym')}</div>`;
       const r = f.r || {};
@@ -150,7 +150,8 @@ function render() {
 
   if (view === 'lift') {
     stopFigs.forEach(f => f()); stopFigs = [];
-    $('k-list').innerHTML = EXERCISES.map(x => { const b = best(me(), x.id); return `<button class="ex" data-ex="${x.id}"><svg class="fg"></svg><div class="t">${x.name}</div><div class="s">${x.muscle}</div><div class="pr">${b ? (x.time ? b.reps + ' s' : fmtKg(b.kg) + ' kg × ' + b.reps) : ''}</div></button>`; }).join('');
+    const card = x => { const b = best(me(), x.id); return `<button class="ex" data-ex="${x.id}"><svg class="fg"></svg><div class="t">${x.name}</div><div class="s">${x.muscle}</div><div class="pr">${b ? (x.time ? b.reps + ' s' : fmtKg(b.kg) + ' kg × ' + b.reps) : ''}</div></button>`; };
+    $('k-list').innerHTML = CATS.map(c => `<h2>${c}</h2><div class="grid">${EXERCISES.filter(x => x.cat === c).map(card).join('')}</div>`).join('');
     $('k-list').querySelectorAll('.ex').forEach(b => { stopFigs.push(figure(b.querySelector('svg'), byId(b.dataset.ex))); b.onclick = () => liftSheet(b.dataset.ex); });
   }
 
@@ -170,6 +171,10 @@ function render() {
     $('p-hist').querySelectorAll('[data-del]').forEach(b => b.onclick = () => { if (confirm('Workout löschen?')) { db.remove(P('workouts/' + b.dataset.del)); db.remove(P('feed/' + b.dataset.del)); } });
     $('p-push').textContent = L.push ? 'Aktiv ✓' : 'Aktivieren';
     $('p-push').classList.toggle('btnon', !!L.push);
+    const sv = D.strava[me()];
+    $('p-strava').textContent = sv ? 'Sync' : 'Verbinden';
+    $('p-strava').classList.toggle('btnon', !!sv);
+    $('p-stravatxt').textContent = sv ? `Verbunden${sv.athlete ? ' als ' + sv.athlete : ''} · zuletzt ${ago(sv.last || sv.at)}` : 'Garmin → Strava → GymBattle, ganz automatisch';
     if (!pushSupported) $('p-pushtxt').textContent = isDemo ? 'Erst nach der Firebase-Einrichtung verfügbar' : 'Auf dem iPhone: App erst zum Home-Bildschirm hinzufügen';
   }
 }
@@ -318,6 +323,27 @@ $('p-push').onclick = async () => {
   try { const token = await enablePush(); await db.set(P(`tokens/${me()}/${token.slice(-20).replace(/[.#$\[\]/]/g, '_')}`), token); L.push = 1; saveL(); render(); toast('Benachrichtigungen sind an'); }
   catch (e) { toast('Benachrichtigungen wurden nicht erlaubt'); }
 };
+$('p-strava').onclick = async () => {
+  if (isDemo || !stravaClientId) return toast('Strava braucht erst die Firebase-Einrichtung');
+  if (D.strava[me()]) {
+    $('p-strava').textContent = '…';
+    try { const r = await call('stravaSync', { crew: L.crew }); toast(r.imported ? `${r.imported} Training(s) von Strava übernommen` : 'Alles aktuell ✓'); }
+    catch (e) { toast('Strava-Sync fehlgeschlagen'); }
+    return render();
+  }
+  const redirect = location.origin + location.pathname;
+  location.href = 'https://www.strava.com/oauth/mobile/authorize?' + new URLSearchParams({ client_id: stravaClientId, redirect_uri: redirect, response_type: 'code', approval_prompt: 'auto', scope: 'activity:read_all', state: 'gb-' + L.crew });
+};
+// Rückkehr von Strava mit ?code=…
+async function finishStrava() {
+  const q = new URLSearchParams(location.search), code = q.get('code');
+  if (!code || !(q.get('state') || '').startsWith('gb-')) return;
+  history.replaceState(null, '', location.pathname);
+  if (!(q.get('scope') || '').includes('activity:read')) return toast('Bitte erlaube Strava den Zugriff auf deine Aktivitäten');
+  toast('Verbinde mit Strava …');
+  try { const r = await call('stravaConnect', { code, crew: L.crew }); toast(`Strava verbunden 🎉 ${r.imported} Training(s) übernommen`); }
+  catch (e) { toast('Strava-Verbindung fehlgeschlagen'); }
+}
 $('p-leave').onclick = () => { if (confirm('Crew wirklich verlassen? Deine Workouts bleiben in der Crew gespeichert.')) { db.update(P('status/' + me()), { online: false, session: null }); db.remove(P('tokens/' + me())); delete L.crew; saveL(); location.replace(location.pathname); } };
 
 // ---------- Onboarding ----------
@@ -346,7 +372,7 @@ function connect() {
   const on = (path, key, cb) => db.listen(P(path), v => { const prev = D[key]; D[key] = v || {}; if (booted) cb?.(prev); if (!$('sheet').hidden && key !== 'feed') return; render(); });
   on('members', 'members', () => { if (!D.members[me()]) { delete L.crew; saveL(); location.reload(); } });
   on('status', 'status', prev => { for (const u in D.status) if (u !== me() && live(D.status[u]?.session) && !live(prev[u]?.session)) toast(`${mem(u).name} ist jetzt im Gym 🔥`); checkForgotten(); });
-  on('workouts', 'workouts'); on('lifts', 'lifts'); on('dates', 'dates'); on('rest', 'rest');
+  on('workouts', 'workouts'); on('lifts', 'lifts'); on('dates', 'dates'); on('rest', 'rest'); on('strava', 'strava');
   db.listenLast(P('feed'), 100, v => {
     const prev = D.feed; D.feed = v || {};
     if (booted) for (const k in D.feed) { const f = D.feed[k]; if (!prev[k] && f.uid !== me() && f.kind === 'msg') toast(`${mem(f.uid).name}: ${f.text}`); if (!prev[k] && f.uid !== me() && f.kind === 'date') toast(`${mem(f.uid).name} schlägt ein Gym-Date vor 📅`); }
@@ -354,6 +380,7 @@ function connect() {
   });
   setTimeout(() => { booted = true; checkForgotten(); }, 1500);
   go('home');
+  finishStrava();
 }
 
 if (isDemo) { $('demo').hidden = false; document.body.style.paddingTop = 'calc(30px + env(safe-area-inset-top))'; }

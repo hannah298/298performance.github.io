@@ -6,6 +6,8 @@ export const isDemo = !firebaseConfig.databaseURL;
 
 let api;
 export let pushSupported = false;
+export let call = async () => { throw new Error('demo'); };
+export const stravaClientId = firebaseConfig.stravaClientId;
 export let enablePush = async () => { throw new Error('push'); };
 
 if (!isDemo) {
@@ -21,6 +23,10 @@ if (!isDemo) {
     if (await Notification.requestPermission() !== 'granted') throw new Error('denied');
     const m = await import(FB + 'firebase-messaging.js');
     return m.getToken(m.getMessaging(app), { vapidKey: firebaseConfig.vapidKey, serviceWorkerRegistration: await navigator.serviceWorker.ready });
+  };
+  call = async (name, data) => {
+    const f = await import(FB + 'firebase-functions.js');
+    return (await f.httpsCallable(f.getFunctions(app, 'europe-west1'), name)(data)).data;
   };
   api = {
     uid: cred.user.uid,

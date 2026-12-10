@@ -27,3 +27,28 @@ Damit Nachrichten auch bei geschlossener App ankommen, braucht es eine kleine Se
    ```
 4. In der App unter **Profil → Push-Benachrichtigungen → Aktivieren** tippen.
    Auf dem iPhone geht das nur, wenn die App vorher über „Teilen → Zum Home-Bildschirm“ hinzugefügt wurde (ab iOS 16.4).
+
+## Strava / Garmin verbinden (optional, ca. 10 Minuten)
+
+Garmin schickt Trainings automatisch an Strava, GymBattle holt sie von dort ab. Braucht die Server-Funktionen (Blaze-Tarif, siehe oben).
+
+1. In der **Garmin Connect App → Einstellungen → Verbundene Apps → Strava** verbinden.
+2. Auf https://www.strava.com/settings/api eine App anlegen:
+   - *Website*: eure GitHub-Pages-Adresse
+   - *Authorization Callback Domain*: nur der Domain-Name, z. B. `hannah298.github.io`
+3. Die **Client-ID** als `stravaClientId` in `config.js` eintragen.
+4. Im Ordner `gymbattle/server`:
+   ```bash
+   firebase functions:secrets:set STRAVA_CLIENT_SECRET     # Client-Secret von Strava einfügen
+   firebase deploy --only functions,database                # fragt nach STRAVA_CLIENT_ID → Client-ID eingeben
+   ```
+5. Einmalig den Strava-Webhook anmelden, damit neue Trainings sofort ankommen
+   (die URL der Funktion `stravaWebhook` zeigt `firebase deploy` an):
+   ```bash
+   curl -X POST https://www.strava.com/api/v3/push_subscriptions \
+     -F client_id=DEINE_CLIENT_ID -F client_secret=DEIN_CLIENT_SECRET \
+     -F callback_url=https://europe-west1-PROJEKT.cloudfunctions.net/stravaWebhook \
+     -F verify_token=gymbattle
+   ```
+6. In der App: **Profil → Strava · Garmin → Verbinden**. Die Trainings der letzten 7 Tage werden sofort übernommen,
+   danach kommt jedes neue Garmin-Training automatisch – mit Push an die Crew.
