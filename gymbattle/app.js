@@ -37,14 +37,41 @@ const IC = {
 const ic = (n, cls = '') => `<svg class="ico ${cls}" viewBox="0 0 24 24">${IC[n]}</svg>`;
 const REACTS = ['bolt', 'flame', 'heart'];
 const WEEK = 6048e5, DAY = 864e5, FEED_TTL = 7 * 864e5, MAX_SESSION = 3 * 36e5, REST_PER_WEEK = 2;
-const CHALS = [
-  { ic: 'flame', t: '3 Workouts', s: 'diese Woche', f: w => w.length >= 3 },
-  { ic: 'crown', t: '5 Workouts', s: 'diese Woche', f: w => w.length >= 5 },
-  { ic: 'clock', t: '150 Minuten', s: 'Trainingszeit', f: w => w.reduce((a, x) => a + x.min, 0) >= 150 },
-  { ic: 'layers', t: '3 Sportarten', s: 'verschiedene', f: w => new Set(w.map(x => x.type)).size >= 3 },
-  { ic: 'bolt', t: '2× hart', s: 'hohe Intensität', f: w => w.filter(x => x.int >= 1.6).length >= 2 },
-  { ic: 'trophy', t: 'Neuer Rekord', s: 'in einer Kraftübung', f: (w, lifts) => lifts.some(l => l.pr) }
+// Challenge-Pool: jede Woche werden 6 davon ausgelost (für alle in der Gruppe gleich)
+const mins = w => w.reduce((a, x) => a + x.min, 0);
+const hourOf = x => new Date(x.d - x.min * 6e4).getHours();
+const dayKeys = w => new Set(w.map(x => new Date(x.d).toDateString()));
+const isCardio = x => ['Cardio', 'Laufen', 'Radfahren', 'Spinning', 'Schwimmen', 'Rudern', 'HIIT', 'Seilspringen', 'Stepper', 'Crosstrainer', 'Boxen', 'Crossfit'].includes(x.type);
+const CHAL_POOL = [
+  { id: 'w3', ic: 'flame', t: '3 Workouts', s: 'diese Woche', f: w => w.length >= 3 },
+  { id: 'w5', ic: 'crown', t: '5 Workouts', s: 'diese Woche', f: w => w.length >= 5 },
+  { id: 'm150', ic: 'clock', t: '150 Minuten', s: 'Trainingszeit', f: w => mins(w) >= 150 },
+  { id: 'm300', ic: 'clock', t: '300 Minuten', s: 'Trainingszeit – für Profis', f: w => mins(w) >= 300 },
+  { id: 'var3', ic: 'layers', t: '3 Sportarten', s: 'verschiedene', f: w => new Set(w.map(x => x.type)).size >= 3 },
+  { id: 'hard2', ic: 'bolt', t: '2× hart', s: 'hohe Intensität', f: w => w.filter(x => x.int >= 1.6).length >= 2 },
+  { id: 'pr', ic: 'trophy', t: 'Neuer Rekord', s: 'in einer Kraftübung', f: (w, lifts) => lifts.some(l => l.pr) },
+  { id: 'lift5', ic: 'dumbbell', t: '5 Sätze eintragen', s: 'im Kraft-Bereich', f: (w, lifts) => lifts.length >= 5 },
+  { id: 'lift3x', ic: 'dumbbell', t: '3 Übungen', s: 'verschiedene Kraftübungen', f: (w, lifts) => new Set(lifts.map(l => l.ex)).size >= 3 },
+  { id: 'cardio2', ic: 'heart', t: '2× Cardio', s: 'Laufen, Rad, HIIT & Co.', f: w => w.filter(isCardio).length >= 2 },
+  { id: 'cardio90', ic: 'heart', t: '90 Minuten Cardio', s: 'zusammengerechnet', f: w => mins(w.filter(isCardio)) >= 90 },
+  { id: 'kraft3', ic: 'dumbbell', t: '3× Kraft', s: 'Krafttraining diese Woche', f: w => w.filter(x => x.type === 'Kraft').length >= 3 },
+  { id: 'long', ic: 'mountain', t: 'Langer Atem', s: 'ein Workout über 75 Minuten', f: w => w.some(x => x.min >= 75) },
+  { id: 'early', ic: 'sun', t: 'Frühsport', s: 'ein Workout vor 8 Uhr', f: w => w.some(x => hourOf(x) < 8) },
+  { id: 'late', ic: 'moon', t: 'Nachtschicht', s: 'ein Workout nach 20 Uhr', f: w => w.some(x => hourOf(x) >= 20) },
+  { id: 'wknd', ic: 'star', t: 'Wochenend-Warrior', s: 'Samstag und Sonntag trainieren', f: w => { const d = new Set(w.map(x => new Date(x.d).getDay())); return d.has(6) && d.has(0); } },
+  { id: 'days4', ic: 'target', t: '4 Tage aktiv', s: 'an 4 verschiedenen Tagen', f: w => dayKeys(w).size >= 4 },
+  { id: 'row3', ic: 'flame', t: '3 Tage am Stück', s: 'ohne Pause trainieren', f: w => { const ds = [...new Set(w.map(x => Math.floor((x.d - new Date(x.d).getTimezoneOffset() * 6e4) / DAY)))].sort((a, b) => a - b); return ds.some((d, i) => ds[i + 2] === d + 2); } },
+  { id: 'mon', ic: 'check', t: 'Starker Start', s: 'am Montag trainieren', f: w => w.some(x => new Date(x.d).getDay() === 1) },
+  { id: 'calm', ic: 'sparkle', t: 'Achtsam', s: 'Yoga, Pilates oder Dehnen', f: w => w.some(x => ['Yoga', 'Pilates', 'Dehnen'].includes(x.type)) },
+  { id: 'new', ic: 'medal', t: 'Mal was Neues', s: 'eine Sportart, die du diesen Monat noch nicht hattest', f: (w, l, u) => w.some(x => !wl(u).some(y => y.type === x.type && y.d < x.d && x.d - y.d < 30 * DAY)) },
+  { id: 'team', ic: 'users', t: 'Gym-Date', s: 'ein Workout am Tag eines Gym-Dates', f: w => w.some(x => Object.values(D.dates).some(dt => new Date(dt.when).toDateString() === new Date(x.d).toDateString() && Object.keys(dt.going || {}).length)) }
 ];
+const CHALS_PER_WEEK = 6;
+const chalsFor = (w0 = weekStart()) => {
+  let h = 2166136261; for (const ch of (L.crew || '') + w0) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+  const rnd = () => (h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0, h / 4294967296);
+  return CHAL_POOL.map(c => ({ c, r: rnd() })).sort((a, b) => a.r - b.r).slice(0, CHALS_PER_WEEK).map(x => x.c);
+};
 
 const LK = 'gb3' + (isDemo ? db.uid : '');
 const L = JSON.parse(localStorage.getItem(LK) || '{}');
@@ -74,9 +101,9 @@ const wl = u => list(D.workouts, u);
 const ll = u => list(D.lifts, u);
 const week = (ws, w0 = weekStart()) => ws.filter(w => w.d >= w0 && w.d < w0 + WEEK).sort((a, b) => a.d - b.d);
 const firstDone = (u, c, w0) => { const t = week(wl(u), w0), lifts = week(ll(u), w0); const ev = [...t.map(x => x.d), ...lifts.map(x => x.d)].sort((a, b) => a - b);
-  for (const d of ev) if (c.f(t.filter(x => x.d <= d), lifts.filter(x => x.d <= d))) return d; return null; };
+  for (const d of ev) if (c.f(t.filter(x => x.d <= d), lifts.filter(x => x.d <= d), u)) return d; return null; };
 const winner = (c, w0) => { let best = null; for (const u in D.members) { const t = firstDone(u, c, w0); if (t != null && (!best || t < best.t)) best = { u, t }; } return best; };
-const score = (u, w0) => week(wl(u), w0).reduce((a, w) => a + pts(w), 0) + CHALS.filter(c => winner(c, w0)?.u === u).length * 25;
+const score = (u, w0) => week(wl(u), w0).reduce((a, w) => a + pts(w), 0) + chalsFor(w0).filter(c => winner(c, w0)?.u === u).length * 25;
 // ---------- Saisons: 6 Wochen, danach geht es bei 0 los ----------
 const SEASON_WEEKS = 6;
 const REWARDS = ['Die anderen spendieren dir einen Kaffee', 'Ein Protein-Shake geht auf die anderen', 'Du darfst ein Workout für alle aussuchen',
@@ -221,7 +248,8 @@ function render() {
   }
 
   if (view === 'chal') {
-    $('c-list').innerHTML = CHALS.map(c => {
+    const left = 7 - (new Date().getDay() + 6) % 7;
+    $('c-list').innerHTML = `<p class="muted" style="margin:0 0 12px;font-size:13px">Jede Woche ${CHALS_PER_WEEK} neue Challenges aus ${CHAL_POOL.length} · neue Auswahl in ${left} ${left > 1 ? 'Tagen' : 'Tag'}. Wer zuerst fertig ist, bekommt 25 Bonuspunkte.</p>` + chalsFor().map(c => {
       const win = winner(c), done = firstDone(me(), c) != null;
       const st = win ? `<span class="pill ${win.u === me() ? 'acc' : ''}">${win.u === me() ? '+25 für dich' : esc(mem(win.u).name) + ' +25'}</span>` : `<span class="pill">offen</span>`;
       return `<div class="card ch ${done ? 'done' : ''}"><div class="ic">${ic(c.ic)}</div><div class="grow" style="flex:1"><div class="t"><b>${c.t}</b></div><div class="s muted">${c.s}${done ? ' · geschafft' : ''}</div></div>${st}</div>`;
