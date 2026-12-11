@@ -136,3 +136,5 @@ table.cmp tr:last-child td{border:0}
 table.cmp td:first-child{text-align:left;color:var(--muted)}
 table.cmp th .av{margin:0 auto}
 table.cmp td{font-weight:700}table.cmp td.sm{font-weight:500;font-size:13px}
+.bi.warn{background:#f59e0b22;color:#f5b84b}
+.pill.danger{color:var(--warn);background:#ff6b6b1a}

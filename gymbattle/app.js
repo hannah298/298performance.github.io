@@ -53,7 +53,7 @@ const dur = t => { const s = Math.max(0, Math.floor((Date.now() - t) / 1000)); c
 // Eine Session zählt nur bis 3 Stunden als „live“ – danach gilt sie als vergessen.
 const live = s => s && Date.now() - s.start < MAX_SESSION ? s : null;
 
-let D = { members: {}, status: {}, workouts: {}, feed: {}, lifts: {}, dates: {}, rest: {}, strava: {} };
+let D = { members: {}, status: {}, workouts: {}, feed: {}, lifts: {}, dates: {}, rest: {}, strava: {}, admin: null };
 let view = 'home', seenFeed = +localStorage.getItem('gb2-seen') || Date.now(), booted = false;
 const P = p => `crews/${L.crew}/${p}`;
 const me = () => db.uid;
@@ -103,7 +103,7 @@ let stopFigs = [];
 function render() {
   if (view === 'start' || !L.crew) return;
   const my = D.status[me()] || {};
-  const feedArr = list(D.feed).sort((a, b) => b.d - a.d);
+  const feedArr = list(D.feed).filter(f => D.members[f.uid]).sort((a, b) => b.d - a.d);
   $('n-dot').hidden = view === 'feed' || !feedArr.some(f => f.d > seenFeed && f.uid !== me());
 
   if (view === 'home') {
@@ -135,7 +135,7 @@ function render() {
 
     const dates = list(D.dates).filter(x => x.when > Date.now() - 2 * 36e5).sort((a, b) => a.when - b.when);
     $('h-dates').innerHTML = dates.map(x => {
-      const d = new Date(x.when), going = Object.keys(x.going || {}), mine = going.includes(me());
+      const d = new Date(x.when), going = Object.keys(x.going || {}).filter(u => D.members[u]), mine = going.includes(me());
       const day = dayKey(x.when) === today ? 'Heute' : dayKey(x.when) === dayKey(Date.now() + DAY) ? 'Morgen' : d.toLocaleDateString('de-DE', { weekday: 'short' });
       return `<div class="card date"><div class="when"><span>${day}</span><b>${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</b></div>
         <div class="grow" style="flex:1;min-width:0"><div class="t">${esc(x.place || 'Gym')}${x.note ? ` · <span class="muted">${esc(x.note)}</span>` : ''}</div>
@@ -191,6 +191,17 @@ function render() {
     $('p-code').textContent = L.crew;
     const all = wl(me());
     $('p-stats').innerHTML = `<div><b>${all.length}</b><span>Workouts</span></div><div><b>${Math.round(all.reduce((a, w) => a + w.min, 0) / 60)}</b><span>Stunden</span></div><div><b>${streak(me())}</b><span>Tage-Streak</span></div>`;
+    const email = db.account.email(), isAdmin = D.admin === me();
+    $('p-account').innerHTML = email
+      ? `<div class="item" style="padding:0"><div class="bi on">${ic('check')}</div><div class="grow"><div class="t">Konto gesichert</div><div class="s">${esc(email)}</div></div><button class="pill" id="p-logout">Abmelden</button></div>`
+      : `<div class="item" style="padding:0"><div class="bi warn">${ic('lock')}</div><div class="grow"><div class="t">Konto nicht gesichert</div><div class="s">Ohne Sicherung gehen deine Daten verloren, wenn du ausgeloggt wirst</div></div></div><button class="btn primary" id="p-secure">Mit E-Mail sichern</button>`;
+    $('p-secure') && ($('p-secure').onclick = secureSheet);
+    $('p-logout') && ($('p-logout').onclick = () => { if (confirm('Abmelden? Mit E-Mail und Passwort kommst du jederzeit wieder rein.')) db.account.logout().then(() => { localStorage.removeItem(LK); location.replace(location.pathname); }); });
+    const mlist = Object.keys(D.members).sort((a, b) => (D.members[a].joined || 0) - (D.members[b].joined || 0));
+    $('p-members').innerHTML = mlist.map(u => `<div class="item">${av(u, 1)}<div class="grow"><div class="t">${esc(mem(u).name)}${u === me() ? ' <span class="muted">(du)</span>' : ''}</div><div class="s">${u === D.admin ? 'Admin · ' : ''}dabei seit ${new Date(D.members[u].joined || Date.now()).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}</div></div>${isAdmin && u !== me() ? `<button class="pill danger" data-kick="${u}">Entfernen</button>` : ''}</div>`).join('')
+      + (!D.admin ? `<button class="btn" id="p-claim">Ich bin Admin dieser Crew</button>` : '');
+    $('p-members').querySelectorAll('[data-kick]').forEach(b => b.onclick = () => kick(b.dataset.kick));
+    $('p-claim') && ($('p-claim').onclick = () => db.set(P('admin'), me()).then(() => toast('Du bist jetzt Admin')).catch(() => toast('Das hat nicht geklappt – sind die neuen Regeln in Firebase eingetragen?')));
     const have = owned(me());
     $('p-badges').innerHTML = BADGES.map(b => { const on = !!have[b.id], [c, t] = b.p(me()); return `<button class="badge ${on ? 'on' : ''}" data-b="${b.id}">${badgeIcon(b, on)}<div class="t">${b.t}</div><div class="s">${on ? new Date(have[b.id]).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' }) : t > 1 ? Math.min(c, t) + ' / ' + t : 'gesperrt'}</div></button>`; }).join('');
     $('p-bcount').textContent = `${Object.keys(have).filter(badgeById).length} / ${BADGES.length}`;
@@ -486,20 +497,67 @@ function maybeRecap() {
   if (Object.keys(D.members).some(u => week(wl(u), last).length) && $('sheet').hidden) showRecap(last);
 }
 
+// ---------- Konto & Admin ----------
+const remember = () => db.set(`users/${me()}`, { crew: L.crew, name: L.name }).catch(() => {});
+function secureSheet() {
+  openSheet(`<h3>Konto sichern</h3><p class="muted" style="margin-top:-6px">Damit kommst du auf jedem Handy wieder in dein Konto – mit allen Workouts, Rekorden und Abzeichen.</p>
+    <label>E-Mail</label><input id="s-mail" type="email" autocomplete="email" inputmode="email">
+    <label>Passwort (mind. 6 Zeichen)</label><input id="s-pw" type="password" autocomplete="new-password">
+    <div class="row"><button class="btn" data-close>Abbrechen</button><button class="btn primary" id="s-ok">Sichern</button></div>`, c => {
+    c.querySelector('#s-ok').onclick = async () => {
+      const em = c.querySelector('#s-mail').value.trim(), pw = c.querySelector('#s-pw').value;
+      try { await db.account.secure(em, pw); await remember(); closeSheet(); toast('Konto gesichert'); }
+      catch (e) { toast(e.message); }
+    };
+  });
+}
+function loginSheet() {
+  openSheet(`<h3>Wieder anmelden</h3><p class="muted" style="margin-top:-6px">Mit der E-Mail, mit der du dein Konto gesichert hast.</p>
+    <label>E-Mail</label><input id="s-mail" type="email" autocomplete="email" inputmode="email">
+    <label>Passwort</label><input id="s-pw" type="password" autocomplete="current-password">
+    <div class="row"><button class="btn" data-close>Abbrechen</button><button class="btn primary" id="s-ok">Anmelden</button></div>
+    <button class="btn ghost" id="s-forgot">Passwort vergessen?</button>`, c => {
+    const mail = () => c.querySelector('#s-mail').value.trim();
+    c.querySelector('#s-ok').onclick = async () => {
+      try {
+        const uid = await db.account.login(mail(), c.querySelector('#s-pw').value);
+        const u = await db.get(`users/${uid}`).catch(() => null);
+        if (!u?.crew) { toast('Angemeldet – aber keine Crew gefunden. Tritt mit dem Code bei.'); closeSheet(); return setTimeout(() => location.reload(), 1200); }
+        localStorage.setItem('gb2' + (isDemo ? uid : ''), JSON.stringify({ name: u.name, crew: u.crew, badgeInit: 1, recapSeen: weekStart() }));
+        location.replace(location.pathname);
+      } catch (e) { toast(e.message); }
+    };
+    c.querySelector('#s-forgot').onclick = async () => {
+      if (!mail()) return toast('Gib zuerst deine E-Mail ein');
+      try { await db.account.reset(mail()); toast('E-Mail zum Zurücksetzen ist unterwegs'); } catch (e) { toast(e.message); }
+    };
+  });
+}
+$('o-login').onclick = loginSheet;
+async function kick(u) {
+  if (!confirm(`${mem(u).name} wirklich aus der Crew entfernen? Sie kann dann nicht mehr beitreten.`)) return;
+  try { await db.update(P(''), { ['members/' + u]: null, ['status/' + u]: null, ['banned/' + u]: true }); toast(`${mem(u).name} wurde entfernt`); }
+  catch (e) { toast('Entfernen fehlgeschlagen – sind die neuen Regeln in Firebase eingetragen?'); }
+}
+
 // ---------- Onboarding ----------
 async function join(code, creating) {
   const name = $('o-name').value.trim(); if (!name) return toast('Wie heißt du?');
   code = code.toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (code.length !== 6) return toast('Der Code hat 6 Zeichen');
-  const members = await db.get(`crews/${code}/members`);
+  let members;
+  try { members = await db.get(`crews/${code}/members`); } catch (e) { return toast('Du kannst dieser Crew nicht beitreten'); }
   if (!members && !creating) return toast('Crew nicht gefunden');
   L.name = name; L.crew = code; saveL();
   const color = COLORS[Object.keys(members || {}).length % COLORS.length];
   if (!members?.[me()]) {
-    await db.set(`crews/${code}/members/${me()}`, { name, color, joined: Date.now() });
+    try { await db.set(`crews/${code}/members/${me()}`, { name, color, joined: Date.now() }); }
+    catch (e) { delete L.crew; saveL(); return toast('Du kannst dieser Crew nicht beitreten'); }
+    if (creating) await db.set(`crews/${code}/admin`, me()).catch(() => {});
     await db.set(`crews/${code}/feed/${id()}`, { uid: me(), kind: 'join', d: Date.now() });
   } else await db.update(`crews/${code}/members/${me()}`, { name });
   history.replaceState(null, '', location.pathname);
+  remember();
   connect();
 }
 $('o-create').onclick = () => join(Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.random() * 31 | 0]).join(''), true);
@@ -510,8 +568,10 @@ $('o-joinbtn').onclick = () => join($('o-code').textContent);
 function connect() {
   db.presence(P('status/' + me()));
   const on = (path, key, cb) => db.listen(P(path), v => { const prev = D[key]; D[key] = v || {}; if (booted) cb?.(prev); if (!$('sheet').hidden && key !== 'feed') return; render(); });
-  on('members', 'members', () => { if (!D.members[me()]) { delete L.crew; saveL(); location.reload(); } });
+  on('members', 'members', () => { if (!D.members[me()]) { delete L.crew; saveL(); alert('Du bist nicht mehr Mitglied dieser Crew.'); location.reload(); } });
   on('status', 'status', prev => { for (const u in D.status) if (u !== me() && live(D.status[u]?.session) && !live(prev[u]?.session)) toast(`${mem(u).name} ist jetzt im Gym`); checkForgotten(); });
+  db.listen(P('admin'), v => { D.admin = v; render(); });
+  remember();
   on('workouts', 'workouts', checkBadges); on('lifts', 'lifts', checkBadges); on('dates', 'dates', checkBadges); on('rest', 'rest'); on('strava', 'strava');
   db.listenLast(P('feed'), 100, v => {
     const prev = D.feed; D.feed = v || {};
