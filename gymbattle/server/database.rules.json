@@ -59,6 +59,11 @@
               "$pid": {
                 ".write": "root.child('claims/'+$crew+'/'+$pid+'/'+auth.uid).exists()"
               }
+            },
+            "c": {
+              "$cid": {
+                ".write": "auth != null && (!data.exists() || root.child('claims/'+$crew+'/'+data.child('uid').val()+'/'+auth.uid).exists()) && (!newData.exists() || (root.child('claims/'+$crew+'/'+newData.child('uid').val()+'/'+auth.uid).exists() && newData.child('text').isString() && newData.child('text').val().length <= 300))"
+              }
             }
           }
         },
