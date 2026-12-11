@@ -16,6 +16,7 @@ const QUICK = ['Du schaffst das', 'Wer kommt heute mit?', 'Stark!', 'Keine Ausre
 const IC = {
   flame: '<path d="M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5.5 2 1.5 3 2.5 3C11 9 11 6 12 3z"/>',
   bolt: '<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>',
+  chat: '<path d="M4 5h16v11H9l-5 4z"/>',
   heart: '<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',
   crown: '<path d="M4 8l4 4 4-7 4 7 4-4-2 11H6z"/>',
   clock: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>',
@@ -35,7 +36,7 @@ const IC = {
 };
 const ic = (n, cls = '') => `<svg class="ico ${cls}" viewBox="0 0 24 24">${IC[n]}</svg>`;
 const REACTS = ['bolt', 'flame', 'heart'];
-const WEEK = 6048e5, DAY = 864e5, MAX_SESSION = 3 * 36e5, REST_PER_WEEK = 2;
+const WEEK = 6048e5, DAY = 864e5, FEED_TTL = 7 * 864e5, MAX_SESSION = 3 * 36e5, REST_PER_WEEK = 2;
 const CHALS = [
   { ic: 'flame', t: '3 Workouts', s: 'diese Woche', f: w => w.length >= 3 },
   { ic: 'crown', t: '5 Workouts', s: 'diese Woche', f: w => w.length >= 5 },
@@ -137,7 +138,7 @@ let stopFigs = [];
 function render() {
   if (view === 'start' || !L.crew) return;
   const my = D.status[me()] || {};
-  const feedArr = list(D.feed).filter(f => D.members[f.uid]).sort((a, b) => b.d - a.d);
+  const feedArr = list(D.feed).filter(f => D.members[f.uid] && Date.now() - f.d < FEED_TTL).sort((a, b) => b.d - a.d);
   $('n-dot').hidden = view === 'feed' || !feedArr.some(f => f.d > seenFeed && f.uid !== me());
 
   if (view === 'home') {
@@ -190,7 +191,7 @@ function render() {
   if (view === 'feed') {
     $('f-quick').innerHTML = QUICK.map(q => `<button class="chip">${q}</button>`).join('');
     $('f-quick').querySelectorAll('.chip').forEach(c => c.onclick = () => { $('f-msg').value = c.textContent; $('f-msg').focus(); });
-    $('f-list').innerHTML = feedArr.slice(0, 60).map(f => {
+    $('f-list').innerHTML = (feedArr.slice(0, 60).map(f => {
       const n = `<b>${esc(mem(f.uid).name)}</b>`;
       const head = { start: `${n} hat ein Workout gestartet`, workout: `${n} hat trainiert`, join: `${n} ist der Gruppe beigetreten`, pr: `${n} hat einen neuen Rekord`, date: `${n} schlägt ein Gym-Date vor`, rest: `${n} macht heute Ruhetag`, badge: `${n} hat ein Abzeichen freigeschaltet` }[f.kind] || n;
       let box = '';
@@ -200,8 +201,12 @@ function render() {
       if (f.kind === 'date') box = `<div class="wk">${new Date(f.when).toLocaleString('de-DE', { weekday: 'long', hour: '2-digit', minute: '2-digit' })} · ${esc(f.place || 'Gym')}</div>`;
       const r = f.r || {};
       const reacts = f.kind === 'join' ? '' : `<div class="reacts">${REACTS.map(e => { const c = Object.values(r).filter(x => x === e).length; return `<button data-k="${f.k}" data-e="${e}" class="${r[me()] === e ? 'mine' : ''}">${ic(e)}${c ? ' ' + c : ''}</button>`; }).join('')}</div>`;
-      return `<div class="card post">${av(f.uid, 1)}<div class="body"><div class="meta">${head} · ${ago(f.d)}</div>${f.text ? `<p class="txt">${esc(f.text)}</p>` : ''}${box}${reacts}</div></div>`;
-    }).join('') || `<div class="empty">Noch keine Aktivität.</div>`;
+      const cs = comments(f), shown = cs.slice(-2);
+      const cbtn = f.kind === 'join' ? '' : `<button class="cbtn" data-c="${f.k}">${ic('chat')}${cs.length ? ' ' + cs.length : ''}</button>`;
+      const clist = shown.length ? `<div class="cmts" data-c="${f.k}">${cs.length > 2 ? `<div class="more">Alle ${cs.length} Kommentare ansehen</div>` : ''}${shown.map(cmtHTML).join('')}</div>` : '';
+      return `<div class="card post">${av(f.uid, 1)}<div class="body"><div class="meta">${head} · ${ago(f.d)}</div>${f.text ? `<p class="txt">${esc(f.text)}</p>` : ''}${box}<div class="actions">${reacts}${cbtn}</div>${clist}</div></div>`;
+    }).join('') || `<div class="empty">Noch keine Aktivität.</div>`) + '<p class="muted" style="text-align:center;font-size:12px;margin:14px 0">Beiträge verschwinden nach 7 Tagen.</p>';
+    $('f-list').querySelectorAll('[data-c]').forEach(b => b.onclick = () => commentSheet(b.dataset.c));
     $('f-list').querySelectorAll('.reacts button').forEach(b => b.onclick = () => {
       const cur = D.feed[b.dataset.k]?.r?.[me()];
       db.set(P(`feed/${b.dataset.k}/r/${me()}`), cur === b.dataset.e ? null : b.dataset.e);
@@ -541,6 +546,40 @@ function showSeason(i) {
     sheetStop = () => stops.forEach(f => f());
   });
 }
+// ---------- Kommentare ----------
+const comments = f => Object.entries(f?.c || {}).map(([id, c]) => ({ id, ...c })).sort((a, b) => a.d - b.d);
+const cmtHTML = c => `<div class="cmt"><b>${esc(mem(c.uid).name)}</b> ${esc(c.text)} <span class="muted">· ${ago(c.d)}</span></div>`;
+function commentSheet(k) {
+  const f = D.feed[k]; if (!f) return;
+  const list = () => comments(D.feed[k]).map(c => `<div class="item cm">${av(c.uid, 1)}<div class="grow"><div class="t">${esc(mem(c.uid).name)} <span class="muted">· ${ago(c.d)}</span></div><div>${esc(c.text)}</div></div>${c.uid === me() ? `<button class="x" data-del="${c.id}">Löschen</button>` : ''}</div>`).join('') || '<div class="empty">Noch keine Kommentare. Schreib den ersten!</div>';
+  openSheet(`<h3>Kommentare</h3><p class="muted" style="margin-top:-6px">zu ${esc(mem(f.uid).name)}s Beitrag${f.w ? ` · ${esc(f.w.type)}, ${f.w.min} min` : f.text ? ` · „${esc(f.text.slice(0, 40))}“` : ''}</p>
+    <div class="list cmlist" id="s-cm"></div>
+    <div id="s-cf"><input id="s-ct" maxlength="300" placeholder="Kommentar schreiben…" autocomplete="off" enterkeyhint="send"><button type="button" class="btn primary" id="s-cs">Senden</button></div>
+    <button class="btn" data-close>Schließen</button>`, c => {
+    const box = c.querySelector('#s-cm');
+    const draw = () => { box.innerHTML = list(); box.querySelectorAll('[data-del]').forEach(b => b.onclick = () => db.set(P(`feed/${k}/c/${b.dataset.del}`), null).then(draw)); box.scrollTop = box.scrollHeight; };
+    draw(); cmtRedraw = draw;
+    let busy = false;
+    const send = async () => {
+      if (busy) return; const inp = c.querySelector('#s-ct'), text = inp.value.trim(); if (!text) return;
+      busy = true;
+      try { await db.push(P(`feed/${k}/c`), { uid: me(), text, d: Date.now() }); inp.value = ''; draw(); }
+      catch (err) { toast('Senden fehlgeschlagen: ' + (err.code || err.message)); }
+      busy = false;
+    };
+    c.querySelector('#s-cs').onclick = send;
+    c.querySelector('#s-ct').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); send(); } };
+    sheetStop = () => { cmtRedraw = null; };
+  });
+}
+let cmtRedraw = null;
+// Feed räumt sich selbst auf: Beiträge älter als 7 Tage werden gelöscht (eigene; Admin alle)
+async function cleanFeed() {
+  try {
+    const all = await db.get(P('feed')) || {}, old = Date.now() - FEED_TTL, isAdmin = D.admin === me();
+    for (const [k, f] of Object.entries(all)) if (f.d < old && (f.uid === me() || isAdmin)) await db.set(P('feed/' + k), null);
+  } catch (e) { console.warn('cleanFeed', e); }
+}
 function maybeRecap() {
   const si = seasonIdx();
   if (L.seasonSeen == null) { L.seasonSeen = si; saveL(); }
@@ -652,9 +691,12 @@ function connect() {
   on('workouts', 'workouts', checkBadges); on('lifts', 'lifts', checkBadges); on('dates', 'dates', checkBadges); on('rest', 'rest'); on('strava', 'strava');
   db.listenLast(P('feed'), 100, v => {
     const prev = D.feed; D.feed = v || {};
-    if (booted) for (const k in D.feed) { const f = D.feed[k]; if (!prev[k] && f.uid !== me() && f.kind === 'msg') toast(`${mem(f.uid).name}: ${f.text}`); if (!prev[k] && f.uid !== me() && f.kind === 'date') toast(`${mem(f.uid).name} schlägt ein Gym-Date vor`); }
-    if ($('sheet').hidden) render();
+    if (booted) for (const k in D.feed) { const f = D.feed[k];
+      const before = new Set(Object.keys(prev[k]?.c || {}));
+      if (prev[k]) for (const [id, cm] of Object.entries(f.c || {})) if (!before.has(id) && cm.uid !== me() && (f.uid === me() || comments(prev[k]).some(x => x.uid === me()))) toast(`${mem(cm.uid).name}${f.uid === me() ? ' kommentiert' : ' antwortet'}: ${cm.text}`); if (!prev[k] && f.uid !== me() && f.kind === 'msg') toast(`${mem(f.uid).name}: ${f.text}`); if (!prev[k] && f.uid !== me() && f.kind === 'date') toast(`${mem(f.uid).name} schlägt ein Gym-Date vor`); }
+    if ($('sheet').hidden) render(); else cmtRedraw?.();
   });
+  setTimeout(cleanFeed, 4000);
   setTimeout(() => { booted = true; stillMember(); checkForgotten(); checkBadges(); maybeRecap(); }, 1500);
   go('home');
   finishStrava();
