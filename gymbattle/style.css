@@ -139,3 +139,5 @@ table.cmp td{font-weight:700}table.cmp td.sm{font-weight:500;font-size:13px}
 .bi.warn{background:#f59e0b22;color:#f5b84b}
 .pill.danger{color:var(--warn);background:#ff6b6b1a}
 .groupname{font-size:26px;font-weight:700;letter-spacing:-.02em;margin:2px 0 6px}
+input.pin{-webkit-text-security:disc;text-security:disc;letter-spacing:.3em;font-size:18px}
+input.pin::placeholder{letter-spacing:0;font-size:15px}

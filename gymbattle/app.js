@@ -542,7 +542,9 @@ async function login() {
   finally { btn.disabled = false; btn.textContent = 'Los geht’s'; }
 }
 $('o-go').onclick = login;
-$('o-pin').onkeydown = e => e.key === 'Enter' && login();
+$('o-pin').onkeydown = e => { if (e.key === 'Enter') login(); };
+// PIN-Felder: nur Ziffern, keine Passwort-Manager
+document.addEventListener('input', e => { if (e.target.classList?.contains('pin')) { const v = e.target.value.replace(/\D/g, '').slice(0, 8); if (v !== e.target.value) e.target.value = v; } });
 function logout() {
   db.update(P('status/' + me()), { online: false, session: null }).catch(() => {});
   db.remove(`claims/${L.crew}/${me()}/${db.uid}`).catch(() => {});
@@ -551,8 +553,8 @@ function logout() {
 }
 function changePinSheet() {
   openSheet(`<h3>PIN ändern</h3>
-    <label>Neue PIN (4–8 Ziffern)</label><input id="s-pin" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="new-password" maxlength="8">
-    <label>Nochmal</label><input id="s-pin2" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="new-password" maxlength="8">
+    <label>Neue PIN (4–8 Ziffern)</label><input id="s-pin" type="text" class="pin" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-1p-ignore data-lpignore="true" maxlength="8">
+    <label>Nochmal</label><input id="s-pin2" type="text" class="pin" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-1p-ignore data-lpignore="true" maxlength="8">
     <div class="row"><button class="btn" data-close>Abbrechen</button><button class="btn primary" id="s-ok">Speichern</button></div>`, c => {
     c.querySelector('#s-ok').onclick = async () => {
       const p1 = c.querySelector('#s-pin').value, p2 = c.querySelector('#s-pin2').value;
