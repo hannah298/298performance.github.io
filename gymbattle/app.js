@@ -1,7 +1,16 @@
 import db, { isDemo, enablePush, pushSupported, call, stravaClientId } from './db.js';
-import { EXERCISES, CATS, byId, figure } from './exercises.js';
+import { EXERCISES, CATS, byId, figure, avatar } from './exercises.js';
 
-const TYPES = ['Kraft', 'Cardio', 'Laufen', 'Radfahren', 'Yoga', 'Spinning', 'Kurs', 'Schwimmen', 'Wandern'];
+// Aktivitäten mit Punkte-Faktor: Ausdauer/Cardio ist anstrengender und zählt mehr
+const ACTS = {
+  'Kraft': 1, 'Cardio': 1.3, 'Laufen': 1.3, 'Radfahren': 1.25, 'Spinning': 1.3, 'Schwimmen': 1.3, 'Rudern': 1.3, 'HIIT': 1.4,
+  'Crossfit': 1.35, 'Boxen': 1.35, 'Kampfsport': 1.3, 'Seilspringen': 1.35, 'Stepper': 1.3, 'Crosstrainer': 1.25,
+  'Tanzen': 1.2, 'Zumba': 1.2, 'Kurs': 1.1, 'Klettern': 1.15, 'Bouldern': 1.15, 'Fußball': 1.25, 'Basketball': 1.25,
+  'Volleyball': 1.15, 'Tennis': 1.2, 'Badminton': 1.2, 'Squash': 1.3, 'Inlineskaten': 1.15, 'Skifahren': 1.15,
+  'Wandern': 1, 'Reiten': 0.9, 'Pilates': 0.9, 'Yoga': 0.8, 'Dehnen': 0.7, 'Spaziergang': 0.7
+};
+const TYPES = Object.keys(ACTS);
+const factor = t => ACTS[t] ?? 1;
 const COLORS = ['#a78bfa', '#f0abfc', '#93c5fd', '#fda4af', '#c4b5fd', '#99f6e4'];
 const QUICK = ['Du schaffst das', 'Wer kommt heute mit?', 'Stark!', 'Keine Ausreden heute', 'Ich hol dich ein'];
 const IC = {
@@ -45,7 +54,7 @@ const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6
 const toast = m => { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(t._); t._ = setTimeout(() => t.classList.remove('on'), 2800); };
 const weekStart = (d = Date.now()) => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return x.getTime(); };
 const dayKey = d => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
-const pts = w => Math.round(10 + w.min / 3 * w.int);
+const pts = w => Math.round(10 + w.min / 3 * w.int * factor(w.type));
 const e1rm = l => l.kg * (1 + l.reps / 30);
 const fmtKg = n => (Math.round(n * 2) / 2).toLocaleString('de-DE');
 const ago = t => { const m = Math.round((Date.now() - t) / 6e4); return m < 1 ? 'gerade eben' : m < 60 ? `vor ${m} min` : m < 1440 ? `vor ${Math.round(m / 60)} h` : `vor ${Math.round(m / 1440)} T`; };
@@ -67,6 +76,31 @@ const firstDone = (u, c, w0) => { const t = week(wl(u), w0), lifts = week(ll(u),
   for (const d of ev) if (c.f(t.filter(x => x.d <= d), lifts.filter(x => x.d <= d))) return d; return null; };
 const winner = (c, w0) => { let best = null; for (const u in D.members) { const t = firstDone(u, c, w0); if (t != null && (!best || t < best.t)) best = { u, t }; } return best; };
 const score = (u, w0) => week(wl(u), w0).reduce((a, w) => a + pts(w), 0) + CHALS.filter(c => winner(c, w0)?.u === u).length * 25;
+// ---------- Saisons: 6 Wochen, danach geht es bei 0 los ----------
+const SEASON_WEEKS = 6;
+const REWARDS = ['Die anderen spendieren dir einen Kaffee', 'Ein Protein-Shake geht auf die anderen', 'Du darfst ein Workout für alle aussuchen',
+  'Die Letzte macht 50 Burpees – mit Beweisvideo', 'Jede schickt dir ihren besten Gym-Song', 'Ein Snack deiner Wahl geht auf die anderen',
+  'Die anderen schreiben dir eine Lobeshymne in den Feed', 'Du bestimmst das Motto für die nächste Saison', 'Die Letzte macht 3 Minuten Plank für dich',
+  'Ein Smoothie geht auf die anderen'];
+const seasonAnchor = () => weekStart(D.meta.created || Math.min(Date.now(), ...Object.values(D.members).map(m => m.joined || Date.now())));
+const seasonIdx = (t = Date.now()) => Math.max(0, Math.floor((weekStart(t) - seasonAnchor() + 12 * 36e5) / (SEASON_WEEKS * WEEK)));
+const seasonWeeks = i => Array.from({ length: SEASON_WEEKS }, (_, k) => weekStart(seasonAnchor() + (i * SEASON_WEEKS + k) * WEEK + 3 * DAY));
+const seasonEnd = i => weekStart(seasonAnchor() + ((i + 1) * SEASON_WEEKS) * WEEK + 3 * DAY);
+const seasonScore = (u, i) => seasonWeeks(i).filter(w0 => w0 <= weekStart()).reduce((a, w0) => a + score(u, w0), 0);
+const seasonRank = i => Object.keys(D.members).map(u => ({ u, p: seasonScore(u, i) })).sort((a, b) => b.p - a.p || (D.members[a.u].joined || 0) - (D.members[b.u].joined || 0));
+const seasonWinner = i => { const r = seasonRank(i); return r[0]?.p > 0 && r[0].p > (r[1]?.p ?? -1) ? r[0].u : null; };
+const reward = i => { let h = 7; for (const ch of (L.crew || '') + i) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return REWARDS[h % REWARDS.length]; };
+const crown = u => { const i = seasonIdx(); return i > 0 && seasonWinner(i - 1) === u ? ` <span class="crownmark" title="Siegerin der letzten Saison">${ic('crown')}</span>` : ''; };
+let podiumKey = '', podiumStops = [];
+function renderPodium(el, rows) {
+  const top = rows.slice(0, 3), key = top.map(r => r.u + mem(r.u).color).join('|');
+  if (key !== podiumKey || !el.querySelector('svg')) {
+    podiumStops.forEach(f => f()); podiumStops = []; podiumKey = key;
+    el.innerHTML = [1, 0, 2].map(i => top[i] ? `<div class="pd p${i + 1}"><svg class="av3d" data-u="${top[i].u}"></svg><div class="pn">${esc(mem(top[i].u).name)}</div><div class="pp" data-pp="${top[i].u}"></div></div>` : `<div class="pd"></div>`).join('');
+    el.querySelectorAll('svg.av3d').forEach(sv => { const i = top.findIndex(r => r.u === sv.dataset.u); podiumStops.push(avatar(sv, mem(sv.dataset.u).color, i + 1)); });
+  }
+  top.forEach(r => { const x = el.querySelector(`[data-pp="${r.u}"]`); if (x) x.textContent = r.p + ' P'; });
+}
 const weekWinner = w0 => { const r = Object.keys(D.members).map(u => ({ u, p: score(u, w0) })).sort((a, b) => b.p - a.p); return r[0]?.p > 0 && r[0].p > (r[1]?.p ?? -1) ? r[0].u : null; };
 
 // Streak in Tagen: jeder Tag braucht ein Workout oder einen Ruhetag (max. 2 Ruhetage pro Woche).
@@ -144,11 +178,13 @@ function render() {
     }).join('') || `<div class="empty" style="padding:6px 0 4px">Noch kein Gym-Date geplant.</div>`;
     $('h-dates').querySelectorAll('[data-date]').forEach(b => b.onclick = () => toggleDate(b.dataset.date));
 
-    const days = 7 - (new Date().getDay() + 6) % 7;
-    $('h-days').textContent = `noch ${days} ${days > 1 ? 'Tage' : 'Tag'}`;
-    const rank = Object.keys(D.members).map(u => ({ u, p: score(u) })).sort((a, b) => b.p - a.p);
-    const max = Math.max(1, ...rank.map(r => r.p));
-    $('h-rank').innerHTML = rank.map((r, i) => `<div class="item"><span class="rank">${i + 1}</span>${av(r.u, 1)}<div class="grow"><div class="t">${esc(mem(r.u).name)}${r.u === me() ? ' <span class="muted">(du)</span>' : ''}</div><div class="barw"><b style="width:${r.p / max * 100}%"></b></div></div><span class="v">${r.p}</span></div>`).join('');
+    const si = seasonIdx(), left = Math.max(1, Math.ceil((seasonEnd(si) - Date.now()) / DAY));
+    $('h-season').textContent = si + 1;
+    $('h-days').textContent = `noch ${left} ${left > 1 ? 'Tage' : 'Tag'}`;
+    $('h-reward').innerHTML = `${ic('trophy')}<div><div class="s">Preis für die Siegerin</div><div class="t">${esc(reward(si))}</div></div>`;
+    const rank = seasonRank(si), max = Math.max(1, ...rank.map(r => r.p));
+    renderPodium($('h-podium'), rank);
+    $('h-rank').innerHTML = rank.map((r, i) => `<div class="item"><span class="rank">${i + 1}</span>${av(r.u, 1)}<div class="grow"><div class="t">${esc(mem(r.u).name)}${crown(r.u)}${r.u === me() ? ' <span class="muted">(du)</span>' : ''}</div><div class="barw"><b style="width:${r.p / max * 100}%"></b></div></div><div class="vv"><span class="v">${r.p}</span><span class="s">+${score(r.u)} diese Woche</span></div></div>`).join('');
   }
 
   if (view === 'feed') {
@@ -226,8 +262,8 @@ function openSheet(html, bind) {
 }
 function closeSheet() { $("sheet").hidden = true; sheetStop?.(); sheetStop = null; setTimeout(render, 0); }
 $('sheet').onclick = e => e.target === $('sheet') && closeSheet();
-const typeChips = sel => `<div class="chips" id="s-types">${TYPES.map(t => `<button class="chip ${t === sel ? 'on' : ''}">${t}</button>`).join('')}</div>`;
-const bindChips = c => c.querySelectorAll('#s-types .chip').forEach(b => b.onclick = () => { c.querySelectorAll('#s-types .chip').forEach(x => x.classList.remove('on')); b.classList.add('on'); });
+const typeChips = sel => `<div class="chips scrollchips" id="s-types">${TYPES.map(t => `<button class="chip ${t === sel ? 'on' : ''}">${t}${factor(t) > 1 ? '<i class="plus"></i>' : ''}</button>`).join('')}</div><div class="factor" id="s-factor"></div>`;
+const bindChips = c => { const hint = () => { const h = c.querySelector('#s-factor'); if (h) { const f = factor(chosen(c)); h.textContent = f > 1 ? `${chosen(c)} zählt ×${String(f).replace('.', ',')} Punkte` : f < 1 ? `${chosen(c)} zählt ×${String(f).replace('.', ',')} Punkte` : ''; } }; c.querySelectorAll('#s-types .chip').forEach(b => b.onclick = () => { c.querySelectorAll('#s-types .chip').forEach(x => x.classList.remove('on')); b.classList.add('on'); hint(); }); hint(); };
 const chosen = c => c.querySelector('#s-types .chip.on')?.textContent || 'Kraft';
 
 // Workout-Dialog: neu, nachtragen (mit Datum) oder bearbeiten (edit = vorhandenes Workout mit .k)
@@ -375,6 +411,7 @@ $('f-form').onsubmit = async e => {
   catch (err) { inp.value = t; toast('Senden fehlgeschlagen: ' + (err.code || err.message || 'unbekannt')); }
 };
 $('p-recap').onclick = () => showRecap(weekStart(weekStart() - 3 * DAY));
+$('p-season').onclick = () => seasonIdx() > 0 ? showSeason(seasonIdx() - 1) : toast('Die erste Saison läuft noch');
 $('p-add').onclick = () => workoutSheet({ title: 'Workout nachtragen', showDate: true, when: Date.now() - 36e5 });
 $('p-invite').onclick = () => {
   const url = location.origin + location.pathname + '?g=' + encodeURIComponent(D.meta.name || L.group);
@@ -431,6 +468,7 @@ const BADGES = [
   { id: 'pr10', ic: 'trophy', t: 'Rekordjägerin', s: '10 Kraft-Rekorde', p: u => [ll(u).filter(l => l.pr).length, 10] },
   { id: 'win1', ic: 'medal', t: 'Wochensiegerin', s: 'Eine Woche gewonnen', p: u => [pastWeeks(26).filter(w0 => weekWinner(w0) === u).length, 1] },
   { id: 'win5', ic: 'crown', t: 'Seriensiegerin', s: '5 Wochen gewonnen', p: u => [pastWeeks(26).filter(w0 => weekWinner(w0) === u).length, 5] },
+  { id: 'season', ic: 'crown', t: 'Saisonsiegerin', s: 'Eine Saison gewonnen', p: u => [Array.from({ length: seasonIdx() }, (_, i) => i).filter(i => seasonWinner(i) === u).length, 1] },
   { id: 'team', ic: 'users', t: 'Teamplayerin', s: '3 Gym-Dates zugesagt', p: u => [list(D.dates).filter(x => x.going?.[u]).length, 3] }
 ];
 const badgeById = id => BADGES.find(b => b.id === id);
@@ -485,7 +523,28 @@ function showRecap(w0) {
     </div>
     <button class="btn primary" data-close>Neue Woche, neues Glück</button></div>`);
 }
+function showSeason(i) {
+  const rows = seasonRank(i), win = seasonWinner(i);
+  const fmt = d => new Date(d).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
+  openSheet(`<div class="recap">
+    <p class="eyebrow">Saison ${i + 1} ist vorbei · ${fmt(seasonWeeks(i)[0])} – ${fmt(seasonEnd(i) - DAY)}</p>
+    <div class="podium big" id="s-podium"></div>
+    <h3 class="rc-title">${win ? `${esc(mem(win).name)} gewinnt die Saison!` : 'Unentschieden!'}</h3>
+    <p class="muted rc-sub">${win ? `mit ${rows[0].p} Punkten` : 'Diesmal gibt es keine alleinige Siegerin.'}</p>
+    ${win ? `<div class="card reward">${ic('trophy')}<div><div class="s">Ihr Preis</div><div class="t">${esc(reward(i))}</div></div></div>` : ''}
+    <div class="card list">${rows.map((r, k) => `<div class="item"><span class="rank">${k + 1}</span>${av(r.u, 1)}<div class="grow"><div class="t">${esc(mem(r.u).name)}</div></div><span class="v">${r.p}</span></div>`).join('')}</div>
+    <p class="muted" style="text-align:center;font-size:13px">Alle Punkte stehen wieder auf 0 – Saison ${i + 2} läuft. Neuer Preis: ${esc(reward(i + 1))}</p>
+    <button class="btn primary" data-close>Auf in die nächste Saison</button></div>`, c => {
+    const el = c.querySelector('#s-podium'), top = rows.slice(0, 3), stops = [];
+    el.innerHTML = [1, 0, 2].map(k => top[k] ? `<div class="pd p${k + 1}"><svg class="av3d" data-u="${top[k].u}"></svg><div class="pn">${esc(mem(top[k].u).name)}</div><div class="pp">${top[k].p} P</div></div>` : '<div class="pd"></div>').join('');
+    el.querySelectorAll('svg.av3d').forEach(sv => stops.push(avatar(sv, mem(sv.dataset.u).color, top.findIndex(r => r.u === sv.dataset.u) + 1)));
+    sheetStop = () => stops.forEach(f => f());
+  });
+}
 function maybeRecap() {
+  const si = seasonIdx();
+  if (L.seasonSeen == null) { L.seasonSeen = si; saveL(); }
+  if (L.seasonSeen < si) { L.seasonSeen = si; L.recapSeen = weekStart(); saveL(); if ($('sheet').hidden) return showSeason(si - 1); }
   const cur = weekStart();
   if (L.recapSeen === cur) return;
   const last = weekStart(cur - 3 * DAY);

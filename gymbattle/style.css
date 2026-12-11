@@ -141,3 +141,22 @@ table.cmp td{font-weight:700}table.cmp td.sm{font-weight:500;font-size:13px}
 .groupname{font-size:26px;font-weight:700;letter-spacing:-.02em;margin:2px 0 6px}
 input.pin{-webkit-text-security:disc;text-security:disc;letter-spacing:.3em;font-size:18px}
 input.pin::placeholder{letter-spacing:0;font-size:15px}
+/* Saison & Podest */
+.season{padding:14px 16px 4px}
+.reward{display:flex;gap:12px;align-items:center;background:linear-gradient(135deg,#7c3aed26,#d946ef1f);border:1px solid #a78bfa33;border-radius:14px;padding:10px 12px}
+.reward>.ico{width:24px;height:24px;color:var(--acc);flex:none}
+.reward .s{font-size:12px;color:var(--muted)}.reward .t{font-weight:600;font-size:14px}
+.card.reward{margin:0 0 12px}
+.podium{display:grid;grid-template-columns:1fr 1.12fr 1fr;align-items:end;gap:2px;margin:6px -6px 4px}
+.pd{text-align:center;min-width:0}
+svg.av3d{width:100%;height:auto;aspect-ratio:140/267;display:block;cursor:grab}
+.pd .pn{font-weight:700;font-size:14px;margin-top:-4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pd .pp{font-size:12px;color:var(--muted)}
+.pd.p1 .pn{color:var(--acc)}
+.podium.big{margin:0 -10px}
+.vv{text-align:right}.vv .v{display:block}.vv .s{font-size:11px;color:var(--muted);white-space:nowrap}
+.crownmark .ico{width:14px;height:14px;color:#fbbf24;vertical-align:-2px}
+.scrollchips{max-height:180px;overflow-y:auto;padding-bottom:2px}
+.chip .plus{display:inline-block;width:6px;height:6px;border-radius:50%;background:#f0abfc;margin-left:6px;vertical-align:2px}
+.chip.on .plus{background:var(--acc-ink)}
+.factor{font-size:12px;color:#f0abfc;min-height:16px;margin:-6px 0 6px}
