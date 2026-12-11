@@ -2,80 +2,94 @@
   "rules": {
     "crews": {
       "$crew": {
-        ".read": "auth != null && !root.child('crews/'+$crew+'/banned/'+auth.uid).exists()",
+        ".read": "auth != null",
+        "meta": {
+          ".write": "auth != null && (!data.exists() || root.child('claims/'+$crew+'/'+root.child('crews/'+$crew+'/admin').val()+'/'+auth.uid).exists())"
+        },
+        "admin": {
+          ".write": "(!data.exists() && root.child('claims/'+$crew+'/'+newData.val()+'/'+auth.uid).exists()) || root.child('claims/'+$crew+'/'+root.child('crews/'+$crew+'/admin').val()+'/'+auth.uid).exists()"
+        },
+        "banned": {
+          ".write": "root.child('claims/'+$crew+'/'+root.child('crews/'+$crew+'/admin').val()+'/'+auth.uid).exists()"
+        },
         "members": {
-          "$uid": {
-            ".write": "(auth.uid === $uid && !root.child('crews/'+$crew+'/banned/'+auth.uid).exists()) || root.child('crews/'+$crew+'/admin').val() === auth.uid"
+          "$pid": {
+            ".write": "(root.child('claims/'+$crew+'/'+$pid+'/'+auth.uid).exists() && !root.child('crews/'+$crew+'/banned/'+$pid).exists()) || root.child('claims/'+$crew+'/'+root.child('crews/'+$crew+'/admin').val()+'/'+auth.uid).exists()"
           }
         },
         "status": {
-          "$uid": {
-            ".write": "(auth.uid === $uid && !root.child('crews/'+$crew+'/banned/'+auth.uid).exists()) || root.child('crews/'+$crew+'/admin').val() === auth.uid"
-          }
-        },
-        "tokens": {
-          ".read": false,
-          "$uid": {
-            ".write": "auth.uid === $uid"
+          "$pid": {
+            ".write": "root.child('claims/'+$crew+'/'+$pid+'/'+auth.uid).exists() || root.child('claims/'+$crew+'/'+root.child('crews/'+$crew+'/admin').val()+'/'+auth.uid).exists()"
           }
         },
         "rest": {
-          "$uid": {
-            ".write": "auth.uid === $uid"
+          "$pid": {
+            ".write": "root.child('claims/'+$crew+'/'+$pid+'/'+auth.uid).exists()"
+          }
+        },
+        "tokens": {
+          "$pid": {
+            ".write": "root.child('claims/'+$crew+'/'+$pid+'/'+auth.uid).exists()"
           }
         },
         "workouts": {
           "$id": {
-            ".write": "auth != null && (!data.exists() || data.child('uid').val() === auth.uid) && (!newData.exists() || newData.child('uid').val() === auth.uid)"
+            ".write": "auth != null && (!data.exists() || root.child('claims/'+$crew+'/'+data.child('uid').val()+'/'+auth.uid).exists()) && (!newData.exists() || root.child('claims/'+$crew+'/'+newData.child('uid').val()+'/'+auth.uid).exists())"
           }
         },
         "lifts": {
           "$id": {
-            ".write": "auth != null && (!data.exists() || data.child('uid').val() === auth.uid)"
+            ".write": "auth != null && (!data.exists() || root.child('claims/'+$crew+'/'+data.child('uid').val()+'/'+auth.uid).exists()) && (!newData.exists() || root.child('claims/'+$crew+'/'+newData.child('uid').val()+'/'+auth.uid).exists())"
           }
         },
         "dates": {
           "$id": {
-            ".write": "auth != null && (!data.exists() || data.child('uid').val() === auth.uid)",
+            ".write": "auth != null && (!data.exists() || root.child('claims/'+$crew+'/'+data.child('uid').val()+'/'+auth.uid).exists()) && (!newData.exists() || root.child('claims/'+$crew+'/'+newData.child('uid').val()+'/'+auth.uid).exists())",
             "going": {
-              "$uid": {
-                ".write": "auth.uid === $uid"
+              "$pid": {
+                ".write": "root.child('claims/'+$crew+'/'+$pid+'/'+auth.uid).exists()"
               }
             }
           }
         },
         "feed": {
           "$id": {
-            ".write": "auth != null && (!data.exists() || data.child('uid').val() === auth.uid)",
+            ".write": "auth != null && (!data.exists() || root.child('claims/'+$crew+'/'+data.child('uid').val()+'/'+auth.uid).exists()) && (!newData.exists() || root.child('claims/'+$crew+'/'+newData.child('uid').val()+'/'+auth.uid).exists())",
             "r": {
-              "$uid": {
-                ".write": "auth.uid === $uid"
+              "$pid": {
+                ".write": "root.child('claims/'+$crew+'/'+$pid+'/'+auth.uid).exists()"
               }
             }
           }
         },
         "strava": {
-          "$uid": {
+          "$pid": {
             ".write": false
           }
-        },
-        "admin": {
-          ".write": "auth != null && (data.exists() ? data.val() === auth.uid : newData.val() === auth.uid)"
-        },
-        "banned": {
-          ".write": "root.child('crews/'+$crew+'/admin').val() === auth.uid"
+        }
+      }
+    },
+    "secrets": {
+      "$crew": {
+        "$pid": {
+          ".read": false,
+          ".write": "auth != null && (!data.exists() || root.child('claims/'+$crew+'/'+$pid+'/'+auth.uid).exists() || root.child('claims/'+$crew+'/'+root.child('crews/'+$crew+'/admin').val()+'/'+auth.uid).exists())"
+        }
+      }
+    },
+    "claims": {
+      "$crew": {
+        "$pid": {
+          "$uid": {
+            ".read": "auth.uid === $uid",
+            ".write": "auth.uid === $uid && (!newData.exists() || newData.val() === root.child('secrets/'+$crew+'/'+$pid).val())"
+          }
         }
       }
     },
     "private": {
       ".read": false,
       ".write": false
-    },
-    "users": {
-      "$uid": {
-        ".read": "auth.uid === $uid",
-        ".write": "auth.uid === $uid"
-      }
     }
   }
 }

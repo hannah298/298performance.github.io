@@ -36,7 +36,7 @@ const CHALS = [
   { ic: 'trophy', t: 'Neuer Rekord', s: 'in einer Kraftübung', f: (w, lifts) => lifts.some(l => l.pr) }
 ];
 
-const LK = 'gb2' + (isDemo ? db.uid : '');
+const LK = 'gb3' + (isDemo ? db.uid : '');
 const L = JSON.parse(localStorage.getItem(LK) || '{}');
 const saveL = () => localStorage.setItem(LK, JSON.stringify(L));
 const $ = id => document.getElementById(id);
@@ -53,10 +53,10 @@ const dur = t => { const s = Math.max(0, Math.floor((Date.now() - t) / 1000)); c
 // Eine Session zählt nur bis 3 Stunden als „live“ – danach gilt sie als vergessen.
 const live = s => s && Date.now() - s.start < MAX_SESSION ? s : null;
 
-let D = { members: {}, status: {}, workouts: {}, feed: {}, lifts: {}, dates: {}, rest: {}, strava: {}, admin: null };
+let D = { members: {}, status: {}, workouts: {}, feed: {}, lifts: {}, dates: {}, rest: {}, strava: {}, admin: null, meta: {} };
 let view = 'home', seenFeed = +localStorage.getItem('gb2-seen') || Date.now(), booted = false;
 const P = p => `crews/${L.crew}/${p}`;
-const me = () => db.uid;
+const me = () => L.pid;
 const mem = u => D.members[u] || { name: '?', color: '#555' };
 const av = (u, sm) => { const m = mem(u), s = D.status[u] || {}; return `<div class="av ${sm ? 'sm' : ''}" style="background:${m.color}">${esc(m.name[0]?.toUpperCase())}${sm ? '' : `<i class="${live(s.session) ? 'gym' : s.online ? 'on' : ''}"></i>`}</div>`; };
 const list = (o, u) => Object.entries(o).map(([k, x]) => ({ k, ...x })).filter(x => !u || x.uid === u);
@@ -113,7 +113,7 @@ function render() {
     const restToday = D.rest[me()]?.[today], trainedToday = wl(me()).some(w => dayKey(w.d) === today);
     $('h-session').className = 'card session' + (s ? ' active' : '');
     $('h-session').innerHTML = s
-      ? `<div class="state"><span class="pill live">● Live</span>${esc(s.type)} · deine Crew sieht dich</div>
+      ? `<div class="state"><span class="pill live">● Live</span>${esc(s.type)} · deine Gruppe sieht dich</div>
          <div class="timer" data-start="${s.start}">${dur(s.start)}</div>
          <button class="btn primary" id="h-stop">Workout beenden</button>`
       : `<div class="state">${restToday ? 'Heute ist Ruhetag – deine Streak bleibt' : `Streak: ${streak(me())} ${streak(me()) === 1 ? 'Tag' : 'Tage'}`}</div>
@@ -131,7 +131,7 @@ function render() {
       const txt = ss ? `Im Gym · ${esc(ss.type)}` : D.rest[u]?.[today] ? 'Ruhetag' : st.online ? 'Online' : st.seen ? 'Zuletzt aktiv ' + ago(st.seen) : 'Noch nicht aktiv';
       const pill = ss ? `<span class="pill live" data-start="${ss.start}">${dur(ss.start).replace(/:\d\d$/, '')} min</span>` : `<span class="pill">${ic('flame')}${streak(u)}</span>`;
       return `<div class="item">${av(u)}<div class="grow"><div class="t">${esc(mem(u).name)}</div><div class="s">${txt}</div></div>${pill}</div>`;
-    }).join('') || `<div class="empty">Noch niemand da. Lade deine Freundin über das Profil ein.</div>`;
+    }).join('') || `<div class="empty">Noch niemand da. Lade deine Freundinnen über das Profil ein.</div>`;
 
     const dates = list(D.dates).filter(x => x.when > Date.now() - 2 * 36e5).sort((a, b) => a.when - b.when);
     $('h-dates').innerHTML = dates.map(x => {
@@ -156,7 +156,7 @@ function render() {
     $('f-quick').querySelectorAll('.chip').forEach(c => c.onclick = () => { $('f-msg').value = c.textContent; $('f-msg').focus(); });
     $('f-list').innerHTML = feedArr.slice(0, 60).map(f => {
       const n = `<b>${esc(mem(f.uid).name)}</b>`;
-      const head = { start: `${n} hat ein Workout gestartet`, workout: `${n} hat trainiert`, join: `${n} ist der Crew beigetreten`, pr: `${n} hat einen neuen Rekord`, date: `${n} schlägt ein Gym-Date vor`, rest: `${n} macht heute Ruhetag`, badge: `${n} hat ein Abzeichen freigeschaltet` }[f.kind] || n;
+      const head = { start: `${n} hat ein Workout gestartet`, workout: `${n} hat trainiert`, join: `${n} ist der Gruppe beigetreten`, pr: `${n} hat einen neuen Rekord`, date: `${n} schlägt ein Gym-Date vor`, rest: `${n} macht heute Ruhetag`, badge: `${n} hat ein Abzeichen freigeschaltet` }[f.kind] || n;
       let box = '';
       if (f.w) box = `<div class="wk">${f.w.src === 'strava' ? '<span class="pill" style="background:#fc520022;color:#fc7a3c">Strava</span> ' : ''}${esc(f.w.type)} · ${f.w.min} min · <b>+${pts(f.w)} Punkte</b>${f.w.at ? `<br><span class="muted">nachgetragen für ${new Date(f.w.at).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</span>` : ''}${f.w.note ? `<br><span class="muted">${esc(f.w.note)}</span>` : ''}</div>`;
       if (f.kind === 'badge' && badgeById(f.b)) box = `<div class="wk badgebox">${badgeIcon(badgeById(f.b), 1)}<div><b>${badgeById(f.b).t}</b><br><span class="muted">${badgeById(f.b).s}</span></div></div>`;
@@ -188,20 +188,16 @@ function render() {
   }
 
   if (view === 'me') {
-    $('p-code').textContent = L.crew;
+    $('p-code').textContent = D.meta.name || L.group || L.crew;
     const all = wl(me());
     $('p-stats').innerHTML = `<div><b>${all.length}</b><span>Workouts</span></div><div><b>${Math.round(all.reduce((a, w) => a + w.min, 0) / 60)}</b><span>Stunden</span></div><div><b>${streak(me())}</b><span>Tage-Streak</span></div>`;
-    const email = db.account.email(), isAdmin = D.admin === me();
-    $('p-account').innerHTML = email
-      ? `<div class="item" style="padding:0"><div class="bi on">${ic('check')}</div><div class="grow"><div class="t">Konto gesichert</div><div class="s">${esc(email)}</div></div><button class="pill" id="p-logout">Abmelden</button></div>`
-      : `<div class="item" style="padding:0"><div class="bi warn">${ic('lock')}</div><div class="grow"><div class="t">Konto nicht gesichert</div><div class="s">Ohne Sicherung gehen deine Daten verloren, wenn du ausgeloggt wirst</div></div></div><button class="btn primary" id="p-secure">Mit E-Mail sichern</button>`;
-    $('p-secure') && ($('p-secure').onclick = secureSheet);
-    $('p-logout') && ($('p-logout').onclick = () => { if (confirm('Abmelden? Mit E-Mail und Passwort kommst du jederzeit wieder rein.')) db.account.logout().then(() => { localStorage.removeItem(LK); location.replace(location.pathname); }); });
+    const isAdmin = D.admin === me();
+    $('p-account').innerHTML = `<div class="item" style="padding:0">${av(me(), 1)}<div class="grow"><div class="t">${esc(L.name)}</div><div class="s">angemeldet in ${esc(D.meta.name || L.group || '')}</div></div><button class="pill" id="p-pin">PIN ändern</button></div>`;
+    $('p-pin').onclick = changePinSheet;
     const mlist = Object.keys(D.members).sort((a, b) => (D.members[a].joined || 0) - (D.members[b].joined || 0));
-    $('p-members').innerHTML = mlist.map(u => `<div class="item">${av(u, 1)}<div class="grow"><div class="t">${esc(mem(u).name)}${u === me() ? ' <span class="muted">(du)</span>' : ''}</div><div class="s">${u === D.admin ? 'Admin · ' : ''}dabei seit ${new Date(D.members[u].joined || Date.now()).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}</div></div>${isAdmin && u !== me() ? `<button class="pill danger" data-kick="${u}">Entfernen</button>` : ''}</div>`).join('')
-      + (!D.admin ? `<button class="btn" id="p-claim">Ich bin Admin dieser Crew</button>` : '');
+    $('p-members').innerHTML = mlist.map(u => `<div class="item">${av(u, 1)}<div class="grow"><div class="t">${esc(mem(u).name)}${u === me() ? ' <span class="muted">(du)</span>' : ''}</div><div class="s">${u === D.admin ? 'Admin · ' : ''}dabei seit ${new Date(D.members[u].joined || Date.now()).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}</div></div>${isAdmin && u !== me() ? `<button class="pill" data-reset="${u}">PIN</button> <button class="pill danger" data-kick="${u}">Entfernen</button>` : ''}</div>`).join('');
     $('p-members').querySelectorAll('[data-kick]').forEach(b => b.onclick = () => kick(b.dataset.kick));
-    $('p-claim') && ($('p-claim').onclick = () => db.set(P('admin'), me()).then(() => toast('Du bist jetzt Admin')).catch(() => toast('Das hat nicht geklappt – sind die neuen Regeln in Firebase eingetragen?')));
+    $('p-members').querySelectorAll('[data-reset]').forEach(b => b.onclick = () => resetPin(b.dataset.reset));
     const have = owned(me());
     $('p-badges').innerHTML = BADGES.map(b => { const on = !!have[b.id], [c, t] = b.p(me()); return `<button class="badge ${on ? 'on' : ''}" data-b="${b.id}">${badgeIcon(b, on)}<div class="t">${b.t}</div><div class="s">${on ? new Date(have[b.id]).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' }) : t > 1 ? Math.min(c, t) + ' / ' + t : 'gesperrt'}</div></button>`; }).join('');
     $('p-bcount').textContent = `${Object.keys(have).filter(badgeById).length} / ${BADGES.length}`;
@@ -272,7 +268,7 @@ function startSession() {
       const type = chosen(c), start = Date.now(); L.lastType = type; saveL(); closeSheet();
       db.update(P('status/' + me()), { session: { type, start } });
       db.set(P('feed/' + id()), { uid: me(), kind: 'start', d: start, text: '' });
-      toast('Du bist live – deine Crew sieht dich');
+      toast('Du bist live – deine Gruppe sieht dich');
     };
   });
 }
@@ -326,7 +322,7 @@ function liftSheet(exId) {
     <div class="row">${x.time ? '' : `<div><label>Gewicht (kg)</label><input id="s-kg" type="number" inputmode="decimal" step="0.5" value="${mine[0]?.kg ?? ''}"></div>`}
     <div><label>${unit}</label><input id="s-reps" type="number" inputmode="numeric" value="${mine[0]?.reps ?? (x.time ? 45 : 8)}"></div></div>
     <button class="btn primary" id="s-ok">Speichern</button>
-    ${cmp.length ? `<h2>Fortschritt in der Crew</h2><div class="card list">${cmp.map(r => `<div class="item">${av(r.u, 1)}<div class="grow"><div class="t">${esc(mem(r.u).name)}</div><div class="s">Bestwert ${x.time ? r.b.reps + ' s' : fmtKg(r.b.kg) + ' kg × ' + r.b.reps}</div></div><span class="pill ${r.gain > 0 ? 'acc' : ''}">+${r.gain} %</span></div>`).join('')}</div><p class="muted" style="font-size:12px">Verglichen wird die Steigerung seit dem ersten Eintrag – nicht wer mehr hebt.</p>` : ''}
+    ${cmp.length ? `<h2>Fortschritt in der Gruppe</h2><div class="card list">${cmp.map(r => `<div class="item">${av(r.u, 1)}<div class="grow"><div class="t">${esc(mem(r.u).name)}</div><div class="s">Bestwert ${x.time ? r.b.reps + ' s' : fmtKg(r.b.kg) + ' kg × ' + r.b.reps}</div></div><span class="pill ${r.gain > 0 ? 'acc' : ''}">+${r.gain} %</span></div>`).join('')}</div><p class="muted" style="font-size:12px">Verglichen wird die Steigerung seit dem ersten Eintrag – nicht wer mehr hebt.</p>` : ''}
     ${mine.length ? `<h2>Dein Verlauf</h2><div class="card list">${mine.slice(0, 10).map(l => `<div class="item"><div class="grow"><div class="t">${x.time ? l.reps + ' s' : fmtKg(l.kg) + ' kg × ' + l.reps}</div><div class="s">${new Date(l.d).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}</div></div>${l.pr ? '<span class="pill acc">Rekord</span>' : ''}</div>`).join('')}</div>` : ''}
     <button class="btn" data-close>Schließen</button>`, c => {
     sheetStop = figure(c.querySelector('#s-fig'), x);
@@ -381,8 +377,8 @@ $('f-form').onsubmit = async e => {
 $('p-recap').onclick = () => showRecap(weekStart(weekStart() - 3 * DAY));
 $('p-add').onclick = () => workoutSheet({ title: 'Workout nachtragen', showDate: true, when: Date.now() - 36e5 });
 $('p-invite').onclick = () => {
-  const url = location.origin + location.pathname + '?crew=' + L.crew;
-  const text = `Battle mich im Gym! Tritt meiner Crew bei (Code ${L.crew}):`;
+  const url = location.origin + location.pathname + '?g=' + encodeURIComponent(D.meta.name || L.group);
+  const text = `Battle mich im Gym! Melde dich bei GymBattle in der Gruppe „${D.meta.name || L.group}“ an – mit deinem Namen und einer PIN deiner Wahl:`;
   if (navigator.share) navigator.share({ title: 'GymBattle', text, url }).catch(() => {});
   else navigator.clipboard.writeText(text + ' ' + url).then(() => toast('Einladungslink kopiert'));
 };
@@ -412,7 +408,7 @@ async function finishStrava() {
   try { const r = await call('stravaConnect', { code, crew: L.crew }); toast(`Strava verbunden – ${r.imported} Training(s) übernommen`); }
   catch (e) { toast('Strava-Verbindung fehlgeschlagen'); }
 }
-$('p-leave').onclick = () => { if (confirm('Crew wirklich verlassen? Deine Workouts bleiben in der Crew gespeichert.')) { db.update(P('status/' + me()), { online: false, session: null }); db.remove(P('tokens/' + me())); delete L.crew; saveL(); location.replace(location.pathname); } };
+$('p-leave').onclick = () => { if (confirm('Abmelden? Mit Gruppe, Name und PIN kommst du jederzeit wieder rein.')) logout(); };
 
 // ---------- Abzeichen ----------
 const startHour = w => new Date(w.d - w.min * 6e4).getHours();
@@ -483,7 +479,7 @@ function showRecap(w0) {
       <tr><td>Lieblingssport</td>${rows.map(r => `<td class="sm">${esc(r.fav)}</td>`).join('')}</tr></table></div>
     <h2>Highlights</h2>
     <div class="card list">
-      <div class="item"><div class="bi on">${ic('users')}</div><div class="grow"><div class="t">${total} Workouts zusammen</div><div class="s">${rows.reduce((a, r) => a + r.min, 0)} Minuten als Crew</div></div></div>
+      <div class="item"><div class="bi on">${ic('users')}</div><div class="grow"><div class="t">${total} Workouts zusammen</div><div class="s">${rows.reduce((a, r) => a + r.min, 0)} Minuten als Gruppe</div></div></div>
       ${longest ? `<div class="item"><div class="bi on">${ic('mountain')}</div><div class="grow"><div class="t">Längstes Workout</div><div class="s">${esc(mem(longest.uid).name)} · ${esc(longest.type)} · ${longest.min} min</div></div></div>` : ''}
       ${newB.map(x => `<div class="item">${badgeIcon(x.b, 1)}<div class="grow"><div class="t">${esc(x.b.t)}</div><div class="s">Neues Abzeichen für ${esc(mem(x.u).name)}</div></div></div>`).join('')}
     </div>
@@ -497,99 +493,113 @@ function maybeRecap() {
   if (Object.keys(D.members).some(u => week(wl(u), last).length) && $('sheet').hidden) showRecap(last);
 }
 
-// ---------- Konto & Admin ----------
-const remember = () => db.set(`users/${me()}`, { crew: L.crew, name: L.name }).catch(() => {});
-function secureSheet() {
-  openSheet(`<h3>Konto sichern</h3><p class="muted" style="margin-top:-6px">Damit kommst du auf jedem Handy wieder in dein Konto – mit allen Workouts, Rekorden und Abzeichen.</p>
-    <label>E-Mail</label><input id="s-mail" type="email" autocomplete="email" inputmode="email">
-    <label>Passwort (mind. 6 Zeichen)</label><input id="s-pw" type="password" autocomplete="new-password">
-    <div class="row"><button class="btn" data-close>Abbrechen</button><button class="btn primary" id="s-ok">Sichern</button></div>`, c => {
+// ---------- Anmeldung: Gruppe + Name + PIN ----------
+// Gruppe und Name werden zu IDs; die PIN wird nur als SHA-256-Hash gespeichert (secrets/…, für niemanden lesbar).
+// Ein Gerät „beansprucht“ ein Profil, indem es den Hash unter claims/… ablegt – die Datenbank-Regeln
+// erlauben das nur, wenn er zum gespeicherten Hash passt. Alle Schreibrechte hängen an diesem Anspruch.
+const slug = t => t.trim().toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
+async function pinHash(gid, pid, pin) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`gymbattle:${gid}:${pid}:${pin}`));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+async function claim(gid, pid, hash) {
+  if (isDemo && (await db.get(`secrets/${gid}/${pid}`)) !== hash) throw new Error('pin');
+  await db.set(`claims/${gid}/${pid}/${db.uid}`, hash);
+}
+async function login() {
+  const group = $('o-group').value.trim(), name = $('o-name').value.trim(), pin = $('o-pin').value.trim();
+  const gid = slug(group), pid = slug(name);
+  if (!gid) return toast('Wie heißt eure Gruppe?');
+  if (!pid) return toast('Wie heißt du?');
+  if (!/^\d{4,8}$/.test(pin)) return toast('Die PIN braucht 4 bis 8 Ziffern');
+  const btn = $('o-go'); btn.disabled = true; btn.textContent = 'Einen Moment …';
+  try {
+    const hash = await pinHash(gid, pid, pin), base = `crews/${gid}`;
+    const meta = await db.get(`${base}/meta`);
+    if (!meta && !confirm(`Die Gruppe „${group}“ gibt es noch nicht. Neu erstellen? Du wirst dann Admin.`)) return;
+    const member = meta ? await db.get(`${base}/members/${pid}`) : null;
+    if (meta && !member && (await db.get(`${base}/banned/${pid}`))) return toast('Du kannst dieser Gruppe nicht beitreten');
+    if (member) {
+      // Bestehendes Profil: PIN prüfen (hat die Admin die PIN zurückgesetzt, wird die neue PIN gespeichert)
+      try { await claim(gid, pid, hash); }
+      catch (e) {
+        try { if (isDemo && await db.get(`secrets/${gid}/${pid}`)) throw e; await db.set(`secrets/${gid}/${pid}`, hash); await claim(gid, pid, hash); toast('Neue PIN gespeichert'); }
+        catch (e2) { return toast('Falsche PIN für ' + member.name); }
+      }
+    } else {
+      try { if (isDemo && await db.get(`secrets/${gid}/${pid}`)) throw 0; await db.set(`secrets/${gid}/${pid}`, hash); await claim(gid, pid, hash); }
+      catch (e) { return toast('Dieser Name ist schon vergeben – nimm einen anderen'); }
+      if (!meta) await db.set(`${base}/meta`, { name: group, created: Date.now() });
+      const count = Object.keys((await db.get(`${base}/members`)) || {}).length;
+      await db.set(`${base}/members/${pid}`, { name, color: COLORS[count % COLORS.length], joined: Date.now() });
+      if (!meta) await db.set(`${base}/admin`, pid);
+      await db.set(`${base}/feed/${id()}`, { uid: pid, kind: 'join', d: Date.now() });
+    }
+    Object.assign(L, { crew: gid, pid, name: member?.name || name, group: meta?.name || group }); saveL();
+    history.replaceState(null, '', location.pathname);
+    connect();
+  } catch (e) { console.error(e); toast('Anmeldung fehlgeschlagen – sind die neuen Regeln in Firebase eingetragen?'); }
+  finally { btn.disabled = false; btn.textContent = 'Los geht’s'; }
+}
+$('o-go').onclick = login;
+$('o-pin').onkeydown = e => e.key === 'Enter' && login();
+function logout() {
+  db.update(P('status/' + me()), { online: false, session: null }).catch(() => {});
+  db.remove(`claims/${L.crew}/${me()}/${db.uid}`).catch(() => {});
+  localStorage.removeItem(LK);
+  location.replace(location.pathname + '?g=' + encodeURIComponent(L.group || ''));
+}
+function changePinSheet() {
+  openSheet(`<h3>PIN ändern</h3>
+    <label>Neue PIN (4–8 Ziffern)</label><input id="s-pin" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="new-password" maxlength="8">
+    <label>Nochmal</label><input id="s-pin2" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="new-password" maxlength="8">
+    <div class="row"><button class="btn" data-close>Abbrechen</button><button class="btn primary" id="s-ok">Speichern</button></div>`, c => {
     c.querySelector('#s-ok').onclick = async () => {
-      const em = c.querySelector('#s-mail').value.trim(), pw = c.querySelector('#s-pw').value;
-      try { await db.account.secure(em, pw); await remember(); closeSheet(); toast('Konto gesichert'); }
-      catch (e) { toast(e.message); }
+      const p1 = c.querySelector('#s-pin').value, p2 = c.querySelector('#s-pin2').value;
+      if (!/^\d{4,8}$/.test(p1)) return toast('Die PIN braucht 4 bis 8 Ziffern');
+      if (p1 !== p2) return toast('Die PINs stimmen nicht überein');
+      try { const h = await pinHash(L.crew, me(), p1); await db.set(`secrets/${L.crew}/${me()}`, h); await claim(L.crew, me(), h); closeSheet(); toast('PIN geändert'); }
+      catch (e) { toast('PIN ändern fehlgeschlagen'); }
     };
   });
 }
-function loginSheet() {
-  openSheet(`<h3>Wieder anmelden</h3><p class="muted" style="margin-top:-6px">Mit der E-Mail, mit der du dein Konto gesichert hast.</p>
-    <label>E-Mail</label><input id="s-mail" type="email" autocomplete="email" inputmode="email">
-    <label>Passwort</label><input id="s-pw" type="password" autocomplete="current-password">
-    <div class="row"><button class="btn" data-close>Abbrechen</button><button class="btn primary" id="s-ok">Anmelden</button></div>
-    <button class="btn ghost" id="s-forgot">Passwort vergessen?</button>`, c => {
-    const mail = () => c.querySelector('#s-mail').value.trim();
-    c.querySelector('#s-ok').onclick = async () => {
-      try {
-        const uid = await db.account.login(mail(), c.querySelector('#s-pw').value);
-        const u = await db.get(`users/${uid}`).catch(() => null);
-        if (!u?.crew) { toast('Angemeldet – aber keine Crew gefunden. Tritt mit dem Code bei.'); closeSheet(); return setTimeout(() => location.reload(), 1200); }
-        localStorage.setItem('gb2' + (isDemo ? uid : ''), JSON.stringify({ name: u.name, crew: u.crew, badgeInit: 1, recapSeen: weekStart() }));
-        location.replace(location.pathname);
-      } catch (e) { toast(e.message); }
-    };
-    c.querySelector('#s-forgot').onclick = async () => {
-      if (!mail()) return toast('Gib zuerst deine E-Mail ein');
-      try { await db.account.reset(mail()); toast('E-Mail zum Zurücksetzen ist unterwegs'); } catch (e) { toast(e.message); }
-    };
-  });
+async function resetPin(u) {
+  if (!confirm(`PIN von ${mem(u).name} zurücksetzen? Sie meldet sich danach mit einer neuen PIN ihrer Wahl an.`)) return;
+  try { await db.remove(`secrets/${L.crew}/${u}`); toast(`${mem(u).name} kann jetzt eine neue PIN festlegen`); }
+  catch (e) { toast('Zurücksetzen fehlgeschlagen'); }
 }
-$('o-login').onclick = loginSheet;
 async function kick(u) {
-  if (!confirm(`${mem(u).name} wirklich aus der Crew entfernen? Sie kann dann nicht mehr beitreten.`)) return;
-  try { await db.update(P(''), { ['members/' + u]: null, ['status/' + u]: null, ['banned/' + u]: true }); toast(`${mem(u).name} wurde entfernt`); }
-  catch (e) { toast('Entfernen fehlgeschlagen – sind die neuen Regeln in Firebase eingetragen?'); }
+  if (!confirm(`${mem(u).name} wirklich aus der Gruppe entfernen? Sie kann dann nicht mehr beitreten.`)) return;
+  try { await db.update(P(''), { ['members/' + u]: null, ['status/' + u]: null, ['banned/' + u]: true }); await db.remove(`secrets/${L.crew}/${u}`).catch(() => {}); toast(`${mem(u).name} wurde entfernt`); }
+  catch (e) { toast('Entfernen fehlgeschlagen'); }
 }
-
-// ---------- Onboarding ----------
-async function join(code, creating) {
-  const name = $('o-name').value.trim(); if (!name) return toast('Wie heißt du?');
-  code = code.toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (code.length !== 6) return toast('Der Code hat 6 Zeichen');
-  let members;
-  try { members = await db.get(`crews/${code}/members`); } catch (e) { return toast('Du kannst dieser Crew nicht beitreten'); }
-  if (!members && !creating) return toast('Crew nicht gefunden');
-  L.name = name; L.crew = code; saveL();
-  const color = COLORS[Object.keys(members || {}).length % COLORS.length];
-  if (!members?.[me()]) {
-    try { await db.set(`crews/${code}/members/${me()}`, { name, color, joined: Date.now() }); }
-    catch (e) { delete L.crew; saveL(); return toast('Du kannst dieser Crew nicht beitreten'); }
-    if (creating) await db.set(`crews/${code}/admin`, me()).catch(() => {});
-    await db.set(`crews/${code}/feed/${id()}`, { uid: me(), kind: 'join', d: Date.now() });
-  } else await db.update(`crews/${code}/members/${me()}`, { name });
-  history.replaceState(null, '', location.pathname);
-  remember();
-  connect();
-}
-$('o-create').onclick = () => join(Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.random() * 31 | 0]).join(''), true);
-$('o-codebtn').onclick = () => join($('o-codein').value);
-$('o-joinbtn').onclick = () => join($('o-code').textContent);
 
 // ---------- Live-Verbindung ----------
 function connect() {
   db.presence(P('status/' + me()));
   const on = (path, key, cb) => db.listen(P(path), v => { const prev = D[key]; D[key] = v || {}; if (booted) cb?.(prev); if (!$('sheet').hidden && key !== 'feed') return; render(); });
-  on('members', 'members', () => { if (!D.members[me()]) { delete L.crew; saveL(); alert('Du bist nicht mehr Mitglied dieser Crew.'); location.reload(); } });
+  const stillMember = () => { if (!D.members[me()]) { localStorage.removeItem(LK); alert('Du bist nicht mehr Mitglied dieser Gruppe.'); location.replace(location.pathname); } };
+  on('members', 'members', stillMember);
   on('status', 'status', prev => { for (const u in D.status) if (u !== me() && live(D.status[u]?.session) && !live(prev[u]?.session)) toast(`${mem(u).name} ist jetzt im Gym`); checkForgotten(); });
   db.listen(P('admin'), v => { D.admin = v; render(); });
-  remember();
+  db.listen(P('meta'), v => { D.meta = v || {}; render(); });
   on('workouts', 'workouts', checkBadges); on('lifts', 'lifts', checkBadges); on('dates', 'dates', checkBadges); on('rest', 'rest'); on('strava', 'strava');
   db.listenLast(P('feed'), 100, v => {
     const prev = D.feed; D.feed = v || {};
     if (booted) for (const k in D.feed) { const f = D.feed[k]; if (!prev[k] && f.uid !== me() && f.kind === 'msg') toast(`${mem(f.uid).name}: ${f.text}`); if (!prev[k] && f.uid !== me() && f.kind === 'date') toast(`${mem(f.uid).name} schlägt ein Gym-Date vor`); }
     if ($('sheet').hidden) render();
   });
-  setTimeout(() => { booted = true; checkForgotten(); checkBadges(); maybeRecap(); }, 1500);
+  setTimeout(() => { booted = true; stillMember(); checkForgotten(); checkBadges(); maybeRecap(); }, 1500);
   go('home');
   finishStrava();
 }
 
 if (isDemo) { $('demo').hidden = false; document.body.style.paddingTop = 'calc(30px + env(safe-area-inset-top))'; }
-const inv = new URLSearchParams(location.search).get('crew');
-if (L.name) $('o-name').value = L.name;
-if (L.crew && (!inv || inv === L.crew)) connect();
-else {
-  if (inv) { $('o-join').hidden = false; $('o-new').hidden = true; $('o-code').textContent = inv.toUpperCase(); }
-  go('start');
-}
+const inv = new URLSearchParams(location.search).get('g');
+if (inv) $('o-group').value = inv;
+if (L.crew && L.pid) {
+  // Prüfen, ob dieses Gerät das Profil noch beanspruchen darf (z. B. nach PIN-Reset oder Entfernen)
+  db.get(`claims/${L.crew}/${L.pid}/${db.uid}`).then(v => { if (v) connect(); else { localStorage.removeItem(LK); go('start'); } }).catch(() => { go('start'); });
+} else go('start');
 document.addEventListener('visibilitychange', () => { if (!document.hidden && L.crew) db.update(P('status/' + me()), { online: true, seen: Date.now() }); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');

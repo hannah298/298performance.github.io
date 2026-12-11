@@ -25,19 +25,14 @@
     <p class="muted">Trainiert zusammen, seht live, wer gerade im Gym ist, und battelt euch jede Woche.</p>
   </div>
   <div class="card">
+    <label for="o-group">Gruppe</label>
+    <input id="o-group" placeholder="z. B. Gym Girls" autocomplete="organization" maxlength="40">
     <label for="o-name">Dein Name</label>
-    <input id="o-name" autocomplete="given-name" placeholder="Vorname">
-    <div id="o-join" hidden>
-      <p class="note">Du wurdest in die Crew <b id="o-code"></b> eingeladen.</p>
-      <button class="btn primary" id="o-joinbtn">Crew beitreten</button>
-    </div>
-    <div id="o-new">
-      <button class="btn primary" id="o-create">Neue Crew erstellen</button>
-      <div class="divider"><span>oder</span></div>
-      <input id="o-codein" placeholder="Crew-Code eingeben" autocapitalize="characters" maxlength="6">
-      <button class="btn" id="o-codebtn">Beitreten</button>
-    </div>
-    <button class="btn ghost" id="o-login">Ich hatte schon ein Konto – anmelden</button>
+    <input id="o-name" autocomplete="given-name" placeholder="Vorname" maxlength="30">
+    <label for="o-pin">PIN</label>
+    <input id="o-pin" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="current-password" placeholder="4–8 Ziffern" maxlength="8">
+    <button class="btn primary" id="o-go">Los geht’s</button>
+    <p class="note muted" style="font-size:13px">Neu hier? Wähle einfach eine PIN – damit meldest du dich später auf jedem Handy wieder an. Gibt es die Gruppe noch nicht, wird sie erstellt.</p>
   </div>
 </section>
 
@@ -57,7 +52,7 @@
 <section class="view" id="v-feed">
   <header class="top"><h1>Aktivität</h1></header>
   <form class="card compose" id="f-form" autocomplete="off">
-    <input id="f-msg" type="text" name="msg" placeholder="Feuere deine Crew an …" maxlength="140" enterkeyhint="send" autocomplete="off">
+    <input id="f-msg" type="text" name="msg" placeholder="Feuere deine Gruppe an …" maxlength="140" enterkeyhint="send" autocomplete="off">
     <button type="submit" class="btn primary icon" id="f-send" aria-label="Senden"><svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2-6z"/></svg></button>
   </form>
   <div class="chips" id="f-quick"></div>
@@ -82,13 +77,13 @@
 <section class="view" id="v-me">
   <header class="top"><h1>Profil</h1></header>
   <div class="card">
-    <p class="eyebrow">Deine Crew</p>
-    <div class="code" id="p-code"></div>
+    <p class="eyebrow">Deine Gruppe</p>
+    <div class="groupname" id="p-code"></div>
     <button class="btn primary" id="p-invite">Freundin einladen</button>
   </div>
   <div class="card stats" id="p-stats"></div>
   <div class="card">
-    <div class="item" style="padding:0"><div class="grow"><div class="t">Push-Benachrichtigungen</div><div class="s" id="p-pushtxt">Wenn deine Crew trainiert oder dir schreibt</div></div><button class="pill" id="p-push">Aktivieren</button></div>
+    <div class="item" style="padding:0"><div class="grow"><div class="t">Push-Benachrichtigungen</div><div class="s" id="p-pushtxt">Wenn deine Gruppe trainiert oder dir schreibt</div></div><button class="pill" id="p-push">Aktivieren</button></div>
   </div>
   <div class="card">
     <div class="item" style="padding:0"><div class="av sm" style="background:#fc5200;color:#fff">S</div><div class="grow"><div class="t">Strava · Garmin</div><div class="s" id="p-stravatxt">Trainings automatisch übernehmen</div></div><button class="pill" id="p-strava">Verbinden</button></div>
@@ -103,7 +98,7 @@
   <h2>Verlauf</h2>
   <div class="card list" id="p-hist"></div>
   <button class="btn" id="p-add">Workout nachtragen</button>
-  <button class="btn ghost danger" id="p-leave">Crew verlassen</button>
+  <button class="btn ghost danger" id="p-leave">Abmelden</button>
 </section>
 
 <div class="sheet" id="sheet" hidden><div class="sheet-card" id="sheet-card"></div></div>
