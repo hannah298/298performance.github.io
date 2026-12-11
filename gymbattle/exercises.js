@@ -128,9 +128,18 @@ function poseAt(ex, t) {
   return out;
 }
 
-export function figure(svg, ex) {
-  svg.setAttribute('viewBox', '5 -25 190 230');
-  const st = { svg, ex, yaw: 0.65, drag: null, t0: performance.now(), visible: true, user: 0 };
+let figId = 0;
+const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+// Farbverlauf (fern → nah) aus einer Grundfarbe
+function palette(hex) {
+  const c = hexRgb(hex), near = c.map(x => Math.round(mix(x, 255, .3))), far = c.map(x => Math.round(x * .45));
+  return { C: t => `rgb(${near.map((n, i) => Math.round(mix(far[i], n, Math.max(0, Math.min(1, t))))).join(',')})`,
+    hi: `rgb(${c.map(x => Math.round(mix(x, 255, .55))).join(',')})`, lo: `rgb(${c.map(x => Math.round(x * .6)).join(',')})` };
+}
+export function figure(svg, ex, opt = {}) {
+  svg.setAttribute('viewBox', opt.viewBox || '5 -25 190 230');
+  const pal = ex.color ? palette(ex.color) : { C: col, hi: '#e4dcff', lo: '#6d4bc4' };
+  const st = { svg, ex, yaw: opt.yaw ?? 0.65, drag: null, t0: performance.now() - (opt.phase || 0), visible: true, user: 0, pal, gid: 'hg' + (++figId), spin: opt.spin ?? 0.004 };
   svg.onpointerdown = e => { st.drag = { x: e.clientX, yaw: st.yaw }; svg.setPointerCapture?.(e.pointerId); e.stopPropagation(); };
   svg.onpointermove = e => { if (st.drag) { st.yaw = st.drag.yaw + (e.clientX - st.drag.x) / 60; st.user = performance.now(); } };
   svg.onpointerup = svg.onpointercancel = () => st.drag = null;
@@ -151,14 +160,14 @@ function tick(now) {
     if (!f.svg.isConnected) return FIGS.delete(f);
     if (!f.visible) return;
     const ph = reduce ? 0.5 : ((now - f.t0) / 1300) % 2;
-    if (!f.drag && !reduce && now - f.user > 2500) f.yaw += 0.004;   // langsam drehen, wenn niemand zieht
+    if (!f.drag && !reduce && now - f.user > 2500) f.yaw += f.spin;   // langsam drehen, wenn niemand zieht
     draw(f, ease(ph < 1 ? ph : 2 - ph));
   });
   requestAnimationFrame(tick);
 }
 
 function draw(st, t) {
-  const { ex } = st, q = poseAt(ex, t);
+  const { ex } = st, q = poseAt(ex, t), col = st.pal.C;
   const cy = Math.cos(st.yaw), sy = Math.sin(st.yaw), PT = 0.2, cp = Math.cos(PT), sp = Math.sin(PT), D = 650;
   const proj = ([X, Y, Zw]) => {
     const x = X * cy - Zw * sy, z = X * sy + Zw * cy;
@@ -179,7 +188,8 @@ function draw(st, t) {
   (ex.box || []).forEach(([x0, x1, y0, y1]) => {
     const X0 = x0 - 100, X1 = x1 - 100, Y0 = 200 - y1, Y1 = 200 - y0, Z0 = -26, Z1 = 26;
     const c = [[X0, Y0, Z0], [X1, Y0, Z0], [X1, Y1, Z0], [X0, Y1, Z0], [X0, Y0, Z1], [X1, Y0, Z1], [X1, Y1, Z1], [X0, Y1, Z1]];
-    [[0, 1, 2, 3, '#2a2f3a'], [5, 4, 7, 6, '#2a2f3a'], [3, 2, 6, 7, '#3a4150'], [0, 1, 5, 4, '#1c2028'], [4, 0, 3, 7, '#232731'], [1, 5, 6, 2, '#232731']]
+    const bc = ex.boxColors || ['#2a2f3a', '#3a4150', '#1c2028', '#232731'];
+    [[0, 1, 2, 3, bc[0]], [5, 4, 7, 6, bc[0]], [3, 2, 6, 7, bc[1]], [0, 1, 5, 4, bc[2]], [4, 0, 3, 7, bc[3]], [1, 5, 6, 2, bc[3]]]
       .forEach(([a, b, cc, d, color]) => quad([c[a], c[b], c[cc], c[d]], color));
   });
 
@@ -197,7 +207,7 @@ function draw(st, t) {
   line(sM, pM, 22, null, -1);
   line(sM, neck, 7);
   const hp = proj(head);
-  items.push({ d: hp.d, s: `<circle cx="${hp.x.toFixed(1)}" cy="${hp.y.toFixed(1)}" r="${(12 * hp.f).toFixed(1)}" fill="url(#hg)"/>` });
+  items.push({ d: hp.d, s: `<circle cx="${hp.x.toFixed(1)}" cy="${hp.y.toFixed(1)}" r="${(12 * hp.f).toFixed(1)}" fill="url(#${st.gid})"/>` });
 
   // Gewichte
   const W1 = q.w1, W2 = q['w-1'], gray = '#9aa3b2', dark = '#5b6372';
@@ -214,6 +224,21 @@ function draw(st, t) {
   }
 
   items.sort((a, b) => a.d - b.d);
-  st.svg.innerHTML = `<defs><radialGradient id="hg" cx=".35" cy=".35" r=".8"><stop offset="0" stop-color="#e4dcff"/><stop offset="1" stop-color="#6d4bc4"/></radialGradient></defs>`
+  st.svg.innerHTML = `<defs><radialGradient id="${st.gid}" cx=".35" cy=".35" r=".8"><stop offset="0" stop-color="${st.pal.hi}"/><stop offset="1" stop-color="${st.pal.lo}"/></radialGradient></defs>`
     + `<g stroke-linecap="round" stroke="none">${out}${items.map(i => i.s).join('')}</g>`;
+}
+
+// ---------------- Podest-Figuren ----------------
+// Platz 1 jubelt, Platz 2 winkt, Platz 3 stemmt die Hände in die Hüften.
+const up = (pose, h) => Object.fromEntries(Object.entries(pose).map(([k, v]) => [k, [v[0], v[1] - h, ...(v.length > 2 ? [v[2]] : [])]]));
+const POSES = {
+  1: { a: P({ e: [100, 30, 30], w: [100, 4, 40] }), b: { s: [100, 49], p: [100, 104], k: [100, 150], f: [100, 196], e: [100, 24, 32], w: [100, -2, 44] } },
+  2: { a: P({ eL: [104, 82], wL: [106, 108], eR: [100, 34, 30], wR: [110, 10, 32] }), b: P({ eL: [104, 82], wL: [106, 108], eR: [100, 34, 30], wR: [90, 12, 34] }) },
+  3: { a: P({ e: [86, 80, 32], w: [98, 104, 20] }), b: { s: [100, 56], p: [100, 110], k: [100, 155], f: [100, 200], e: [86, 81, 33], w: [98, 105, 20] } }
+};
+export const PODIUM_H = { 1: 46, 2: 30, 3: 18 };
+export function avatar(svg, color, place) {
+  const h = PODIUM_H[place], ps = POSES[place];
+  const ex = { color, a: up(ps.a, h), b: up(ps.b, h), box: [[66, 134, 200 - h, 200]], boxColors: ['#2b2540', '#3d3360', '#1d1930', '#241f38'] };
+  return figure(svg, ex, { viewBox: '30 -62 140 267', yaw: 0.45 + place * 0.1, spin: 0.003, phase: place * 400 });
 }
