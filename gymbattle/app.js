@@ -527,8 +527,13 @@ async function login() {
         catch (e2) { return toast('Falsche PIN für ' + member.name); }
       }
     } else {
-      try { if (isDemo && await db.get(`secrets/${gid}/${pid}`)) throw 0; await db.set(`secrets/${gid}/${pid}`, hash); await claim(gid, pid, hash); }
-      catch (e) { return toast('Dieser Name ist schon vergeben – nimm einen anderen'); }
+      // Neues Profil. Ein früherer, abgebrochener Versuch kann eine PIN ohne Profil hinterlassen haben:
+      // erst mit dieser PIN versuchen, sonst die verwaiste PIN überschreiben (erlauben die Regeln nur ohne Profil).
+      try { await claim(gid, pid, hash); }
+      catch (e) {
+        try { await db.set(`secrets/${gid}/${pid}`, hash); await claim(gid, pid, hash); }
+        catch (e2) { console.error(e2); return toast('Profil konnte nicht angelegt werden (' + (e2.code || e2.message || 'Fehler') + ') – sind die aktuellen Regeln in Firebase eingetragen?'); }
+      }
       if (!meta) await db.set(`${base}/meta`, { name: group, created: Date.now() });
       const count = Object.keys((await db.get(`${base}/members`)) || {}).length;
       await db.set(`${base}/members/${pid}`, { name, color: COLORS[count % COLORS.length], joined: Date.now() });

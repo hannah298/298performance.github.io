@@ -73,7 +73,7 @@
       "$crew": {
         "$pid": {
           ".read": false,
-          ".write": "auth != null && (!data.exists() || root.child('claims/'+$crew+'/'+$pid+'/'+auth.uid).exists() || root.child('claims/'+$crew+'/'+root.child('crews/'+$crew+'/admin').val()+'/'+auth.uid).exists())"
+          ".write": "auth != null && (!data.exists() || root.child('claims/'+$crew+'/'+$pid+'/'+auth.uid).exists() || root.child('claims/'+$crew+'/'+root.child('crews/'+$crew+'/admin').val()+'/'+auth.uid).exists() || !root.child('crews/'+$crew+'/members/'+$pid).exists())"
         }
       }
     },
