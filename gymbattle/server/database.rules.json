@@ -54,7 +54,7 @@
         },
         "feed": {
           "$id": {
-            ".write": "auth != null && (!data.exists() || root.child('claims/'+$crew+'/'+data.child('uid').val()+'/'+auth.uid).exists()) && (!newData.exists() || root.child('claims/'+$crew+'/'+newData.child('uid').val()+'/'+auth.uid).exists())",
+            ".write": "(auth != null && (!data.exists() || root.child('claims/'+$crew+'/'+data.child('uid').val()+'/'+auth.uid).exists()) && (!newData.exists() || root.child('claims/'+$crew+'/'+newData.child('uid').val()+'/'+auth.uid).exists())) || (!newData.exists() && root.child('claims/'+$crew+'/'+root.child('crews/'+$crew+'/admin').val()+'/'+auth.uid).exists())",
             "r": {
               "$pid": {
                 ".write": "root.child('claims/'+$crew+'/'+$pid+'/'+auth.uid).exists()"

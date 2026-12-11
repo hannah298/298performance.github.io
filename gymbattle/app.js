@@ -36,7 +36,7 @@ const IC = {
 };
 const ic = (n, cls = '') => `<svg class="ico ${cls}" viewBox="0 0 24 24">${IC[n]}</svg>`;
 const REACTS = ['bolt', 'flame', 'heart'];
-const WEEK = 6048e5, DAY = 864e5, MAX_SESSION = 3 * 36e5, REST_PER_WEEK = 2;
+const WEEK = 6048e5, DAY = 864e5, FEED_TTL = 7 * 864e5, MAX_SESSION = 3 * 36e5, REST_PER_WEEK = 2;
 const CHALS = [
   { ic: 'flame', t: '3 Workouts', s: 'diese Woche', f: w => w.length >= 3 },
   { ic: 'crown', t: '5 Workouts', s: 'diese Woche', f: w => w.length >= 5 },
@@ -138,7 +138,7 @@ let stopFigs = [];
 function render() {
   if (view === 'start' || !L.crew) return;
   const my = D.status[me()] || {};
-  const feedArr = list(D.feed).filter(f => D.members[f.uid]).sort((a, b) => b.d - a.d);
+  const feedArr = list(D.feed).filter(f => D.members[f.uid] && Date.now() - f.d < FEED_TTL).sort((a, b) => b.d - a.d);
   $('n-dot').hidden = view === 'feed' || !feedArr.some(f => f.d > seenFeed && f.uid !== me());
 
   if (view === 'home') {
@@ -191,7 +191,7 @@ function render() {
   if (view === 'feed') {
     $('f-quick').innerHTML = QUICK.map(q => `<button class="chip">${q}</button>`).join('');
     $('f-quick').querySelectorAll('.chip').forEach(c => c.onclick = () => { $('f-msg').value = c.textContent; $('f-msg').focus(); });
-    $('f-list').innerHTML = feedArr.slice(0, 60).map(f => {
+    $('f-list').innerHTML = (feedArr.slice(0, 60).map(f => {
       const n = `<b>${esc(mem(f.uid).name)}</b>`;
       const head = { start: `${n} hat ein Workout gestartet`, workout: `${n} hat trainiert`, join: `${n} ist der Gruppe beigetreten`, pr: `${n} hat einen neuen Rekord`, date: `${n} schlägt ein Gym-Date vor`, rest: `${n} macht heute Ruhetag`, badge: `${n} hat ein Abzeichen freigeschaltet` }[f.kind] || n;
       let box = '';
@@ -205,7 +205,7 @@ function render() {
       const cbtn = f.kind === 'join' ? '' : `<button class="cbtn" data-c="${f.k}">${ic('chat')}${cs.length ? ' ' + cs.length : ''}</button>`;
       const clist = shown.length ? `<div class="cmts" data-c="${f.k}">${cs.length > 2 ? `<div class="more">Alle ${cs.length} Kommentare ansehen</div>` : ''}${shown.map(cmtHTML).join('')}</div>` : '';
       return `<div class="card post">${av(f.uid, 1)}<div class="body"><div class="meta">${head} · ${ago(f.d)}</div>${f.text ? `<p class="txt">${esc(f.text)}</p>` : ''}${box}<div class="actions">${reacts}${cbtn}</div>${clist}</div></div>`;
-    }).join('') || `<div class="empty">Noch keine Aktivität.</div>`;
+    }).join('') || `<div class="empty">Noch keine Aktivität.</div>`) + '<p class="muted" style="text-align:center;font-size:12px;margin:14px 0">Beiträge verschwinden nach 7 Tagen.</p>';
     $('f-list').querySelectorAll('[data-c]').forEach(b => b.onclick = () => commentSheet(b.dataset.c));
     $('f-list').querySelectorAll('.reacts button').forEach(b => b.onclick = () => {
       const cur = D.feed[b.dataset.k]?.r?.[me()];
@@ -573,6 +573,13 @@ function commentSheet(k) {
   });
 }
 let cmtRedraw = null;
+// Feed räumt sich selbst auf: Beiträge älter als 7 Tage werden gelöscht (eigene; Admin alle)
+async function cleanFeed() {
+  try {
+    const all = await db.get(P('feed')) || {}, old = Date.now() - FEED_TTL, isAdmin = D.admin === me();
+    for (const [k, f] of Object.entries(all)) if (f.d < old && (f.uid === me() || isAdmin)) await db.set(P('feed/' + k), null);
+  } catch (e) { console.warn('cleanFeed', e); }
+}
 function maybeRecap() {
   const si = seasonIdx();
   if (L.seasonSeen == null) { L.seasonSeen = si; saveL(); }
@@ -689,6 +696,7 @@ function connect() {
       if (prev[k]) for (const [id, cm] of Object.entries(f.c || {})) if (!before.has(id) && cm.uid !== me() && (f.uid === me() || comments(prev[k]).some(x => x.uid === me()))) toast(`${mem(cm.uid).name}${f.uid === me() ? ' kommentiert' : ' antwortet'}: ${cm.text}`); if (!prev[k] && f.uid !== me() && f.kind === 'msg') toast(`${mem(f.uid).name}: ${f.text}`); if (!prev[k] && f.uid !== me() && f.kind === 'date') toast(`${mem(f.uid).name} schlägt ein Gym-Date vor`); }
     if ($('sheet').hidden) render(); else cmtRedraw?.();
   });
+  setTimeout(cleanFeed, 4000);
   setTimeout(() => { booted = true; stillMember(); checkForgotten(); checkBadges(); maybeRecap(); }, 1500);
   go('home');
   finishStrava();
