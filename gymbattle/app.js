@@ -473,7 +473,7 @@ function render() {
       const st = D.status[u] || {}, ss = live(st.session);
       const txt = ss ? `Im Gym · ${esc(ss.type)}${ss.paused ? ' · Pause' : ''}` : D.rest[u]?.[today] ? 'Ruhetag' : st.online ? 'Online' : st.seen ? 'Zuletzt aktiv ' + ago(st.seen) : 'Noch nicht aktiv';
       const pill = ss ? `<span class="pill ${ss.paused ? '' : 'live'}" ${ss.paused ? '' : `data-start="${ss.start}"`}>${dur(ss.start, ss.paused || Date.now()).replace(/:\d\d$/, '')} min</span>` : `<span class="pill">${ic('flame')}${streak(u)}</span>`;
-      return `<div class="item">${av(u)}<div class="grow"><div class="t">${esc(mem(u).name)}</div><div class="s">${txt}</div></div>${pill}</div>`;
+      return `<div class="item tap" data-pts="${u}">${av(u)}<div class="grow"><div class="t">${esc(mem(u).name)}</div><div class="s">${txt}</div></div>${pill}</div>`;
     }).join('') || `<div class="empty">Noch niemand da. Lade deine Freundinnen über das Profil ein.</div>`;
 
     const dates = list(D.dates).filter(x => x.when > Date.now() - 3 * DAY).sort((a, b) => a.when - b.when);
@@ -498,13 +498,13 @@ function render() {
     $('h-reward').innerHTML = `${ic('trophy')}<div><div class="s">${girls ? 'Preis für die Girls-Siegerin' : 'Preis für die Siegerin'}</div><div class="t">${esc(reward(girls ? 'g' + si : si))}</div></div>`;
     const rank = seasonRank(si, girls ? isGirl : null), max = Math.max(1, ...rank.map(r => r.p));
     renderPodium($('h-podium'), rank, girls);
-    document.querySelectorAll('#h-podium [data-pts], #h-rank [data-pts]').forEach(e => {
-      if (!e._pd) { e._pd = 1; e.addEventListener('pointerdown', ev => { e._x = ev.clientX; e._y = ev.clientY; }, true); }
-      e.onclick = ev => { if (Math.hypot(ev.clientX - (e._x ?? ev.clientX), ev.clientY - (e._y ?? ev.clientY)) > 10) return; pointsSheet(e.dataset.pts); };
-    });
     if (!girls) overtakes(rank);
     const dense = p => new Set(rank.filter(x => x.p > p).map(x => x.p)).size + 1;
     $('h-rank').innerHTML = rank.map((r, i) => `<div class="item tap" data-pts="${r.u}"><span class="rank">${dense(r.p)}</span>${av(r.u, 1)}<div class="grow"><div class="t">${esc(mem(r.u).name)}${crown(r.u)}${r.u === me() ? ' <span class="muted">(du)</span>' : ''}</div><div class="barw"><b style="width:${r.p / max * 100}%"></b></div></div><div class="vv"><span class="v">${r.p}</span><span class="s">${r.lp ? `<b class="lp">+${r.lp} live</b> · ` : ''}+${score(r.u) + r.lp} diese Woche</span></div></div>`).join('');
+    document.querySelectorAll('#h-podium [data-pts], #h-rank [data-pts], #h-live [data-pts]').forEach(e => {
+      if (!e._pd) { e._pd = 1; e.addEventListener('pointerdown', ev => { e._x = ev.clientX; e._y = ev.clientY; }, true); }
+      e.onclick = ev => { if (Math.hypot(ev.clientX - (e._x ?? ev.clientX), ev.clientY - (e._y ?? ev.clientY)) > 10) return; pointsSheet(e.dataset.pts); };
+    });
   }
 
   if (view === 'feed') {
