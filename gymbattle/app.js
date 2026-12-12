@@ -1,5 +1,5 @@
 import db, { isDemo, enablePush, pushSupported, call, stravaClientId } from './db.js';
-import { EXERCISES, CATS, byId, figure, avatar } from './exercises.js';
+import { EXERCISES, CATS, byId, figure, avatar, DANCES } from './exercises.js';
 
 // Aktivitäten mit Punkte-Faktor: Ausdauer/Cardio ist anstrengender und zählt mehr
 const ACTS = {
@@ -127,7 +127,7 @@ const reward = i => { let h = 7; for (const ch of (L.crew || '') + i) h = (h * 3
 const crown = u => { const i = seasonIdx(); return i > 0 && seasonWinner(i - 1) === u ? ` <span class="crownmark" title="Siegerin der letzten Saison">${ic('crown')}</span>` : ''; };
 let podiumKey = '', podiumStops = [];
 function renderPodium(el, rows) {
-  const top = rows.slice(0, 3), dancing = u => !!live(D.status[u]?.session), key = top.map(r => r.u + mem(r.u).color + dancing(r.u)).join('|');
+  const top = rows.slice(0, 3), dancing = u => live(D.status[u]?.session) ? (DANCES[mem(u).dance] ? mem(u).dance : 'dance') : false, key = top.map(r => r.u + mem(r.u).color + dancing(r.u)).join('|');
   if (key !== podiumKey || !el.querySelector('svg')) {
     podiumStops.forEach(f => f()); podiumStops = []; podiumKey = key;
     el.innerHTML = [1, 0, 2].map(i => top[i] ? `<div class="pd p${i + 1}"><svg class="av3d" data-u="${top[i].u}"></svg><div class="pn">${esc(mem(top[i].u).name)}</div><div class="pp" data-pp="${top[i].u}"></div>${dancing(top[i].u) ? '<div class="plive"><i></i>im Gym</div>' : ''}</div>` : `<div class="pd"></div>`).join('');
@@ -270,6 +270,9 @@ function render() {
     const isAdmin = D.admin === me();
     $('p-account').innerHTML = `<div class="item" style="padding:0">${av(me(), 1)}<div class="grow"><div class="t">${esc(L.name)}</div><div class="s">angemeldet in ${esc(D.meta.name || L.group || '')}</div></div><button class="pill" id="p-pin">PIN ändern</button></div>`;
     $('p-pin').onclick = changePinSheet;
+    const myDance = DANCES[mem(me()).dance] ? mem(me()).dance : 'dance';
+    $('p-account').insertAdjacentHTML('beforeend', `<div class="dancepick"><span class="s">Deine Figur im Gym</span><div class="seg">${Object.entries(DANCES).map(([k, t]) => `<button class="${k === myDance ? 'on' : ''}" data-dance="${k}">${t}</button>`).join('')}</div></div>`);
+    $('p-account').querySelectorAll('[data-dance]').forEach(b => b.onclick = () => db.set(P(`members/${me()}/dance`), b.dataset.dance).then(() => toast(`Deine Figur ${b.dataset.dance === 'twerk' ? 'twerkt' : 'tanzt'} jetzt, wenn du trainierst`)));
     const mlist = Object.keys(D.members).sort((a, b) => (D.members[a].joined || 0) - (D.members[b].joined || 0));
     $('p-members').innerHTML = mlist.map(u => `<div class="item">${av(u, 1)}<div class="grow"><div class="t">${esc(mem(u).name)}${u === me() ? ' <span class="muted">(du)</span>' : ''}</div><div class="s">${u === D.admin ? 'Admin · ' : ''}dabei seit ${new Date(D.members[u].joined || Date.now()).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}</div></div>${isAdmin && u !== me() ? `<button class="pill" data-reset="${u}">PIN</button> <button class="pill danger" data-kick="${u}">Entfernen</button>` : ''}</div>`).join('');
     $('p-members').querySelectorAll('[data-kick]').forEach(b => b.onclick = () => kick(b.dataset.kick));
