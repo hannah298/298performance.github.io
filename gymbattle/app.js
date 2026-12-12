@@ -1,5 +1,5 @@
 import db, { isDemo, enablePush, pushSupported, call, stravaClientId } from './db.js';
-import { EXERCISES, CATS, byId, figure, avatar, DANCES, GEAR } from './exercises.js';
+import { EXERCISES, CATS, byId, figure, avatar, actor, DANCES, GEAR } from './exercises.js';
 
 // Aktivitäten mit Punkte-Faktor: Ausdauer/Cardio ist anstrengender und zählt mehr
 const ACT_GROUPS = {
@@ -252,6 +252,84 @@ function openHall() {
     dots.forEach(d => d.onclick = () => go(+d.dataset.k));
     tr.onscroll = () => { const k = cur(); dots.forEach((d, j) => d.classList.toggle('on', j === k)); };
   });
+}
+
+// ---------- Jahresrückblick (wie eine Story, spielt nach Neujahr automatisch) ----------
+const MOVE_OF = t => ({ 'Kraft': 'squat', 'Kettlebell': 'goblet', 'Calisthenics': 'pullup', 'Bodyweight': 'pushup', 'Bauch-Beine-Po': 'hipthrust', 'HIIT': 'climber', 'Crossfit': 'climber', 'Functional Training': 'lunge',
+  'Seilspringen': 'jack', 'Jumping Fitness': 'jack', 'Aerobic': 'jack', 'Zumba': 'dance', 'Tanzen': 'dance', 'Pole Dance': 'dance', 'Barre': 'calf', 'Kurs': 'jack',
+  'Boxen': 'punch', 'Kickboxen': 'punch', 'Kampfsport': 'punch', 'Yoga': 'tree', 'Pilates': 'plank', 'Dehnen': 'tree', 'Mobility': 'tree', 'Physio': 'bridge',
+  'Schwimmen': 'swim', 'Aqua-Fitness': 'swim', 'Rudern': 'row', 'Rudergerät': 'row', 'Kajak': 'swim', 'Stand-Up-Paddling': 'swim' }[t] || 'run');
+const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+const WDAYS = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+function yearStats(u, Y) {
+  const a = new Date(Y, 0, 1).getTime(), b = new Date(Y + 1, 0, 1).getTime(), inY = t => t >= a && t < b;
+  const ws = wl(u).filter(w => inY(w.d)).sort((x, y) => x.d - y.d), cnt = f => { const m = {}; ws.forEach(w => { const k = f(w); m[k] = (m[k] || 0) + 1; }); return Object.entries(m).sort((x, y) => y[1] - x[1]); };
+  const days = [...new Set(ws.map(w => dayKey(w.d)))].map(k => new Date(k + 'T12:00').getTime()).sort((x, y) => x - y);
+  let run = 0, best = 0; days.forEach((d, i) => { run = i && Math.round((d - days[i - 1]) / DAY) === 1 ? run + 1 : 1; best = Math.max(best, run); });
+  const hours = ws.map(w => new Date(w.d - w.min * 6e4).getHours()), early = hours.filter(h => h < 9).length, night = hours.filter(h => h >= 19).length;
+  const lifts = list(D.lifts, u).filter(l => inY(l.d)), bestLift = {}; lifts.forEach(l => { const x = byId(l.ex); if (!x || x.time) return; if (!bestLift[l.ex] || l.kg > bestLift[l.ex].kg) bestLift[l.ex] = l; });
+  const weeks = []; for (let w0 = weekStart(a + 3 * DAY); w0 < b; w0 += WEEK) weeks.push(w0);
+  const yp = v => weeks.reduce((s, w0) => s + score(v, w0), 0), rank = Object.keys(D.members).map(v => ({ v, p: yp(v) })).sort((x, y) => y.p - x.p);
+  const seasonsWon = Array.from({ length: seasonIdx() }, (_, i) => i).filter(i => seasonWinner(i) === u && new Date(seasonEnd(i) - DAY).getFullYear() === Y).length;
+  const weeksWon = weeks.filter(w0 => w0 + WEEK <= Date.now() && weekWinner(w0) === u).length;
+  return { Y, ws, n: ws.length, min: ws.reduce((x, w) => x + w.min, 0), types: cnt(w => w.type), month: cnt(w => new Date(w.d).getMonth())[0], wday: cnt(w => new Date(w.d).getDay())[0],
+    longest: ws.slice().sort((x, y) => y.min - x.min)[0], streak: best, early, night, prs: lifts.filter(l => l.pr).length,
+    lifts: Object.values(bestLift).sort((x, y) => y.kg - x.kg).slice(0, 3), points: rank.find(r => r.v === u)?.p || 0, rank: rank.findIndex(r => r.v === u) + 1, crew: rank.length,
+    together: list(D.dates).filter(x => inY(x.when) && dateDone(x) && dateCrew(x).includes(u)).length,
+    badges: Object.entries(owned(u)).filter(([, t]) => inY(t)).map(([k]) => badgeById(k)).filter(Boolean), seasonsWon, weeksWon };
+}
+const vibe = st => {
+  const share = (x) => st.n ? x / st.n : 0, cardio = st.ws.filter(isCardio).length;
+  if (st.streak >= 14) return ['Unaufhaltsam', `${st.streak} Tage am Stück – dich hält nichts auf.`];
+  if (share(st.early) > 0.4) return ['Early Bird', 'Während andere schlafen, bist du schon fertig.'];
+  if (share(st.night) > 0.4) return ['Night Owl', 'Wenn es dunkel wird, wirst du stark.'];
+  if (st.types.length >= 6) return ['Allround-Talent', `${st.types.length} Sportarten – du kannst einfach alles.`];
+  if (st.types[0]?.[0] === 'Kraft') return ['Kraftpaket', 'Gewichte haben vor dir Respekt.'];
+  if (share(cardio) > 0.5) return ['Ausdauer-Maschine', 'Dein Puls kennt keinen Feierabend.'];
+  return ['Durchstarter-Energie', 'Das war erst der Anfang.'];
+};
+function showWrapped(Y) {
+  const u = me(), st = yearStats(u, Y), m = mem(u), gear = gearOf(u), fmt = n => n.toLocaleString('de-DE');
+  if (!st.n) return toast(`Für ${Y} gibt es noch keine Workouts`);
+  const top = st.types.slice(0, 5), topMax = top[0]?.[1] || 1, [vt, vs] = vibe(st), cur = Y === new Date().getFullYear();
+  const slides = [
+    { bg: 'w1', fig: 'wave', html: `<p class="wk-eyebrow">${esc(D.meta.name || L.group || '')}</p><h1 class="wk-big">Dein<br>${Y}${cur ? '<br><span class="wk-sm">bis jetzt</span>' : ''}</h1><p class="wk-sub">Hey ${esc(m.name)}! Lass uns zurückschauen.</p>` },
+    { bg: 'w2', fig: 'run', html: `<p class="wk-eyebrow">Du hast trainiert</p><h1 class="wk-num"><span data-count="${st.n}">0</span>×</h1><p class="wk-sub">Das sind <b><span data-count="${Math.round(st.min / 60)}">0</span> Stunden</b> – oder ${fmt(st.min)} Minuten Schweiß.</p>` },
+    { bg: 'w3', fig: MOVE_OF(top[0][0]), html: `<p class="wk-eyebrow">Deine Nummer 1</p><h1 class="wk-big">${esc(top[0][0])}</h1><div class="wk-bars">${top.map(([t, c], i) => `<div class="wk-bar" style="--d:${i * 0.15}s"><span>${i + 1}. ${esc(t)}</span><b style="--w:${c / topMax * 100}%"></b><em>${c}×</em></div>`).join('')}</div>` },
+    { bg: 'w4', fig: st.early >= st.night ? 'cheer' : 'dance', html: `<p class="wk-eyebrow">Dein Rhythmus</p><h1 class="wk-mid">${MONTHS[st.month[0]]}</h1><p class="wk-sub">war dein stärkster Monat mit <b>${st.month[1]} Workouts</b>.</p><div class="wk-chips"><span>Lieblingstag<b>${WDAYS[st.wday[0]]}</b></span><span>Vor 9 Uhr<b>${st.early}×</b></span><span>Nach 19 Uhr<b>${st.night}×</b></span></div>` },
+    { bg: 'w5', fig: MOVE_OF(st.longest.type), html: `<p class="wk-eyebrow">Ausdauer pur</p><h1 class="wk-num"><span data-count="${st.longest.min}">0</span><small> min</small></h1><p class="wk-sub">Dein längstes Workout: <b>${esc(st.longest.type)}</b> am ${new Date(st.longest.d).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })}.</p><div class="wk-chips"><span>Längste Serie<b>${st.streak} ${st.streak === 1 ? 'Tag' : 'Tage'}</b></span></div>` },
+    ...(st.lifts.length ? [{ bg: 'w6', fig: st.lifts[0].ex, html: `<p class="wk-eyebrow">Deine Rekorde</p><h1 class="wk-num"><span data-count="${st.prs}">0</span><small> neue PRs</small></h1><div class="wk-list">${st.lifts.map((l, i) => `<div style="--d:${i * 0.2}s"><span>${esc(byId(l.ex).name)}</span><b>${fmtKg(l.kg)} kg × ${l.reps}</b></div>`).join('')}</div>` }] : []),
+    { bg: 'w7', fig: st.rank === 1 ? 'cheer' : 'wave', html: `<p class="wk-eyebrow">In deiner Crew</p><h1 class="wk-num">#${st.rank}<small> von ${st.crew}</small></h1><p class="wk-sub"><b><span data-count="${st.points}">0</span> Punkte</b> im ganzen Jahr.</p><div class="wk-chips"><span>Wochensiege<b>${st.weeksWon}</b></span><span>Saisonsiege<b>${st.seasonsWon}</b></span><span>Zusammen trainiert<b>${st.together}×</b></span></div>` },
+    ...(st.badges.length ? [{ bg: 'w8', fig: 'cheer', html: `<p class="wk-eyebrow">Freigeschaltet</p><h1 class="wk-num"><span data-count="${st.badges.length}">0</span><small> Abzeichen</small></h1><div class="wk-badges">${st.badges.slice(0, 9).map((b, i) => `<div style="--d:${i * 0.1}s">${badgeIcon(b, 1)}<span>${b.t}</span></div>`).join('')}</div>` }] : []),
+    { bg: 'w9', fig: m.dance === 'twerk' ? 'twerk' : 'dance', html: `<p class="wk-eyebrow">Dein Gym-Typ ${Y}</p><h1 class="wk-big">${vt}</h1><p class="wk-sub">${vs}</p><div class="wk-sum"><div><b>${st.n}</b><span>Workouts</span></div><div><b>${Math.round(st.min / 60)}</b><span>Stunden</span></div><div><b>${esc(top[0][0])}</b><span>Top-Sport</span></div><div><b>${st.streak}</b><span>Tage Serie</span></div></div><button class="btn primary wk-done" data-close>Auf ein starkes ${cur ? Y + 1 : Y + 1}!</button>` }
+  ];
+  openSheet(`<div class="wrap"><div class="wk-prog">${slides.map(() => '<i><b></b></i>').join('')}</div><button class="hx wk-x" data-close aria-label="Schließen">×</button>
+    <div class="wk-stage" id="wk-stage"></div></div>`, c => {
+    const stage = c.querySelector('#wk-stage'), bars = [...c.querySelectorAll('.wk-prog b')], DUR = 6500;
+    let k = 0, el = 0, last = 0, paused = false, stopFig = null, raf = 0, alive = true;
+    const show = i => {
+      k = Math.max(0, Math.min(slides.length - 1, i)); const sl = slides[k];
+      stopFig?.(); stage.className = 'wk-stage ' + sl.bg;
+      stage.innerHTML = `<div class="wk-slide">${sl.html}</div><svg class="wk-fig"></svg>`;
+      stopFig = actor(stage.querySelector('.wk-fig'), m.color, sl.fig, gear, { yaw: 0.5 });
+      stage.querySelectorAll('[data-count]').forEach(e => { const to = +e.dataset.count, s0 = performance.now(); const f = n => { const p = Math.min(1, (n - s0) / 1400); e.textContent = Math.round(to * (1 - Math.pow(1 - p, 3))).toLocaleString('de-DE'); if (p < 1 && alive) requestAnimationFrame(f); }; requestAnimationFrame(f); });
+      stage.querySelectorAll('[data-close]').forEach(b => b.onclick = closeSheet);
+      bars.forEach((b, j) => b.style.width = j < k ? '100%' : '0%'); el = 0;
+    };
+    const tick = n => { if (!alive) return; if (!paused) el += n - (last || n); last = n; const p = Math.min(1, el / DUR); bars[k].style.width = p * 100 + '%'; if (p >= 1 && k < slides.length - 1) show(k + 1); raf = requestAnimationFrame(tick); };
+    let downAt = 0;
+    stage.onpointerdown = e => { if (e.target.closest('button')) return; downAt = performance.now(); paused = true; };
+    stage.onpointerup = e => { if (e.target.closest('button')) return; paused = false; if (performance.now() - downAt < 250) { const r = stage.getBoundingClientRect(); show(e.clientX - r.left < r.width * 0.3 ? k - 1 : k + 1); } };
+    stage.onpointercancel = () => { paused = false; };
+    show(0); raf = requestAnimationFrame(tick);
+    sheetStop = () => { alive = false; cancelAnimationFrame(raf); stopFig?.(); };
+  });
+}
+function maybeWrapped() {
+  const now = new Date(); if (now.getMonth() !== 0) return false;
+  const Y = now.getFullYear() - 1;
+  if (L.wrapSeen === Y || !wl(me()).some(w => new Date(w.d).getFullYear() === Y) || !$('sheet').hidden) return false;
+  L.wrapSeen = Y; saveL(); showWrapped(Y); return true;
 }
 
 let lastOrder = null;
@@ -610,6 +688,7 @@ $('p-recap').onclick = () => showRecap(weekStart(weekStart() - 3 * DAY));
 $('h-newduel').onclick = duelSheet;
 $('h-hall').onclick = openHall;
 $('p-hall').onclick = openHall;
+$('p-wrap').onclick = () => showWrapped(new Date().getMonth() === 0 ? new Date().getFullYear() - 1 : new Date().getFullYear());
 $('p-season').onclick = () => seasonIdx() > 0 ? showSeason(seasonIdx() - 1) : toast('Die erste Saison läuft noch');
 $('p-add').onclick = () => workoutSheet({ title: 'Workout nachtragen', showDate: true, when: Date.now() - 36e5 });
 $('p-invite').onclick = () => {
@@ -893,7 +972,7 @@ function connect() {
     if ($('sheet').hidden) render(); else cmtRedraw?.();
   });
   setTimeout(cleanFeed, 4000);
-  setTimeout(() => { booted = true; stillMember(); checkForgotten(); checkBadges(); maybeRecap(); }, 1500);
+  setTimeout(() => { booted = true; stillMember(); checkForgotten(); checkBadges(); if (!maybeWrapped()) maybeRecap(); }, 1500);
   go('home');
   finishStrava();
 }

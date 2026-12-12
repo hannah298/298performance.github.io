@@ -293,3 +293,24 @@ export function avatar(svg, color, place, dancing = false, gear = null) {
   const ex = { color, gear, a: up(ps.a, h), b: up(ps.b, h), box: [[66, 134, 200 - h, 200]], boxColors: ['#2b2540', '#3d3360', '#1d1930', '#241f38'] };
   return figure(svg, ex, { viewBox: '30 -62 140 267', yaw: 0.45 + place * 0.1, spin: dancing ? 0.012 : 0.003, phase: place * 400, period: dancing === 'twerk' ? 230 : dancing ? 420 : 1300 });
 }
+
+// ---------------- Bewegungen für den Jahresrückblick ----------------
+const swapLR = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k.endsWith('L') ? k.slice(0, -1) + 'R' : k.endsWith('R') ? k.slice(0, -1) + 'L' : k, v]));
+const RUN_A = { s: [108, 56], p: [100, 110], kL: [124, 138], fL: [116, 176], kR: [94, 158], fR: [70, 182], eL: [92, 82], wL: [100, 100], eR: [118, 76], wR: [128, 62] };
+const PUNCH_A = { s: [104, 58], p: [98, 112], k: [104, 156, 14], fL: [118, 200, 14], fR: [84, 200, 14], eL: [124, 60, 16], wL: [150, 58, 10], eR: [110, 76, 18], wR: [120, 62, 10] };
+const SWIM_A = { ...STAND, eL: [100, 32, 22], wL: [104, 6, 24], eR: [104, 86, 22], wR: [108, 112, 24] };
+const MOVES = {
+  run: { a: RUN_A, b: swapLR(RUN_A), period: 380 },
+  punch: { a: PUNCH_A, b: swapLR(PUNCH_A), period: 300 },
+  swim: { a: SWIM_A, b: swapLR(SWIM_A), period: 600 },
+  tree: { a: { ...STAND, e: [100, 30, 12], w: [100, 6, 2], kR: [104, 142, 36], fR: [100, 158, 8] }, b: { ...STAND, e: [100, 28, 14], w: [100, 2, 2], kR: [104, 140, 38], fR: [100, 157, 8] }, period: 1800 },
+  wave: { a: POSES[2].a, b: POSES[2].b, period: 700 },
+  cheer: { a: POSES[1].a, b: POSES[1].b, period: 900 },
+  dance: { a: DANCE.a, b: DANCE.b, period: 420 },
+  twerk: { a: TWERK.a, b: TWERK.b, period: 230 }
+};
+export function actor(svg, color, move, gear = null, opt = {}) {
+  const m = MOVES[move], x = m ? null : byId(move);
+  const ex = m ? { color, gear, a: m.a, b: m.b } : { ...(x || byId('squat')), color, gear };
+  return figure(svg, ex, { viewBox: '10 -40 180 250', spin: 0.006, ...opt, period: opt.period || m?.period || 1300 });
+}
