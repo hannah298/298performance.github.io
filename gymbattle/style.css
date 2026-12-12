@@ -273,3 +273,11 @@ svg.av3d{width:100%;height:auto;aspect-ratio:140/267;display:block;cursor:grab}
 .girlshall h5{margin:6px 0 0;text-align:center;font-size:22px;font-weight:800;color:#fbcfe8}
 .girlshall .hallpod .pd.p1 .pn{color:#f9a8d4}
 .plaque.rose{background:linear-gradient(135deg,#4a1330,#24091a);border-color:#f472b640}.plaque.rose .ico{color:#f472b6}.plaque.rose span{color:#f9a8d499}.plaque.rose b{color:#fbcfe8}
+/* Punkte-Übersicht */
+#h-podium .pn,#h-podium .pp{cursor:pointer}#h-podium .pn{text-decoration:underline dotted #ffffff40;text-underline-offset:3px}
+.item.tap{cursor:pointer}
+.ptot{text-align:right}.ptot b{display:block;font-size:28px;line-height:1}.ptot span{font-size:12px;color:var(--muted)}
+.psplit{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 6px}.psplit div{background:#ffffff08;border-radius:12px;padding:8px 10px}.psplit b{display:block;font-size:18px}.psplit span{font-size:11px;color:var(--muted)}
+.pday{margin-top:14px}.pdh{display:flex;justify-content:space-between;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding-bottom:6px;border-bottom:1px solid #ffffff12}.pdh b{color:var(--acc)}
+.pit{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #ffffff08}.pit>.ico{width:18px;height:18px;color:var(--muted);flex:none}.pit .grow{flex:1;min-width:0}.pit .t{font-weight:600;font-size:14px}.pit .s{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pit>span{font-weight:700}
+.pit.bonus>.ico,.pit.bonus>span{color:#f0abfc}.pit.live>.ico,.pit.live>span{color:var(--live)}
