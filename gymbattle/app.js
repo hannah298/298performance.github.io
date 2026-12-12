@@ -478,16 +478,8 @@ function render() {
       return `<div class="item tap" data-pts="${u}">${av(u)}<div class="grow"><div class="t">${esc(mem(u).name)}</div><div class="s">${txt}</div></div>${pill}</div>`;
     }).join('') || `<div class="empty">Noch niemand da. Lade deine Freundinnen über das Profil ein.</div>`;
 
-    const dates = list(D.dates).filter(x => x.when > Date.now() - 3 * DAY).sort((a, b) => a.when - b.when);
-    $('h-dates').innerHTML = dates.map(x => {
-      const past = x.when < Date.now() - 2 * 36e5, d = new Date(x.when), going = Object.keys(x.going || {}).filter(u => D.members[u]), mine = going.includes(me());
-      const day = dayKey(x.when) === dayKey(Date.now()) ? 'Heute' : dayKey(x.when) === dayKey(Date.now() - DAY) ? 'Gestern' : dayKey(x.when) === today ? 'Heute' : dayKey(x.when) === dayKey(Date.now() + DAY) ? 'Morgen' : d.toLocaleDateString('de-DE', { weekday: 'short' });
-      return `<div class="card date${past ? ' past' : ''}"><div class="when"><span>${day}</span><b>${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</b></div>
-        <div class="grow" style="flex:1;min-width:0"><div class="t">${esc(x.place || 'Gym')}${x.note ? ` · <span class="muted">${esc(x.note)}</span>` : ''}</div>
-        <div class="avs">${[...new Set([...going, ...(dateDone(x) ? dateCrew(x) : [])])].map(u => av(u, 1)).join('')}</div>
-        ${dateDone(x) ? `<div class="dbonus">${ic('users')} Zusammen trainiert · +${DATE_BONUS} Punkte für ${dateCrew(x).map(u => esc(mem(u).name)).join(' & ')}</div>` : x.when < Date.now() && mine && !trainedOn(me(), x.when) ? `<div class="dbonus off">Trag dein Workout von dem Tag ein, dann gibt es +${DATE_BONUS}</div>` : ''}</div>
-        <button class="pill ${mine ? 'btnon' : ''}" data-date="${x.k}">${x.when < Date.now() ? (mine ? 'War dabei' : 'Ich war dabei') : (mine ? 'Dabei' : 'Bin dabei')}</button></div>`;
-    }).join('') || `<div class="empty" style="padding:6px 0 4px">Noch kein Gym-Date geplant.</div>`;
+    const dates = list(D.dates).filter(x => x.when > Date.now() - DATE_HOME).sort((a, b) => a.when - b.when);
+    $('h-dates').innerHTML = dates.map(dateCard).join('') || `<div class="empty" style="padding:6px 0 4px">Noch kein Gym-Date geplant.</div>`;
     $('h-dates').querySelectorAll('[data-date]').forEach(b => b.onclick = () => toggleDate(b.dataset.date));
 
     renderDuels();
@@ -571,6 +563,10 @@ function render() {
     $('p-badges').innerHTML = BADGES.map(b => { const on = !!have[b.id], [c, t] = b.p(me()); return `<button class="badge ${on ? 'on' : ''}" data-b="${b.id}">${badgeIcon(b, on)}<div class="t">${b.t}</div><div class="s">${on ? new Date(have[b.id]).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' }) : t > 1 ? Math.min(c, t) + ' / ' + t : 'gesperrt'}</div></button>`; }).join('');
     $('p-bcount').textContent = `${Object.keys(have).filter(badgeById).length} / ${BADGES.length}`;
     $('p-badges').querySelectorAll('[data-b]').forEach(x => x.onclick = () => toast(badgeById(x.dataset.b).s));
+    const oldDates = list(D.dates).filter(x => x.when <= Date.now() - DATE_HOME && x.when > Date.now() - 14 * DAY).sort((a, b) => b.when - a.when);
+    $('p-dates-h').hidden = $('p-dates').hidden = !oldDates.length;
+    $('p-dates').innerHTML = oldDates.map(dateCard).join('');
+    $('p-dates').querySelectorAll('[data-date]').forEach(b => b.onclick = () => toggleDate(b.dataset.date));
     $('p-hist').innerHTML = all.sort((a, b) => b.d - a.d).slice(0, 30).map(w => `<button class="item hist" data-edit="${w.k}"><div class="grow"><div class="t">${esc(w.type)} · ${w.min} min</div><div class="s">${new Date(w.d).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })}${w.note ? ' · ' + esc(w.note) : ''}</div></div><span class="v">+${pts(w)}</span><svg class="ico chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>`).join('') || `<div class="empty">Noch keine Workouts.</div>`;
     $('p-hist').querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { const w = D.workouts[b.dataset.edit]; if (w) workoutSheet({ title: 'Workout bearbeiten', edit: { k: b.dataset.edit, ...w } }); });
     $('p-push').textContent = L.push ? 'Aktiv' : 'Aktivieren';
@@ -648,6 +644,17 @@ function startSession() {
       toast('Du bist live – deine Gruppe sieht dich');
     };
   });
+}
+const DATE_HOME = 4 * 36e5;
+function dateCard(x) {
+      const today = dayKey(Date.now());
+      const past = x.when < Date.now() - 2 * 36e5, d = new Date(x.when), going = Object.keys(x.going || {}).filter(u => D.members[u]), mine = going.includes(me());
+      const day = dayKey(x.when) === dayKey(Date.now()) ? 'Heute' : dayKey(x.when) === dayKey(Date.now() - DAY) ? 'Gestern' : dayKey(x.when) === today ? 'Heute' : dayKey(x.when) === dayKey(Date.now() + DAY) ? 'Morgen' : d.toLocaleDateString('de-DE', { weekday: 'short' });
+      return `<div class="card date${past ? ' past' : ''}"><div class="when"><span>${day}</span><b>${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</b></div>
+        <div class="grow" style="flex:1;min-width:0"><div class="t">${esc(x.place || 'Gym')}${x.note ? ` · <span class="muted">${esc(x.note)}</span>` : ''}</div>
+        <div class="avs">${[...new Set([...going, ...(dateDone(x) ? dateCrew(x) : [])])].map(u => av(u, 1)).join('')}</div>
+        ${dateDone(x) ? `<div class="dbonus">${ic('users')} Zusammen trainiert · +${DATE_BONUS} Punkte für ${dateCrew(x).map(u => esc(mem(u).name)).join(' & ')}</div>` : x.when < Date.now() && mine && !trainedOn(me(), x.when) ? `<div class="dbonus off">Trag dein Workout von dem Tag ein, dann gibt es +${DATE_BONUS}</div>` : ''}</div>
+        <button class="pill ${mine ? 'btnon' : ''}" data-date="${x.k}">${x.when < Date.now() ? (mine ? 'War dabei' : 'Ich war dabei') : (mine ? 'Dabei' : 'Bin dabei')}</button></div>`;
 }
 function togglePause() {
   const s = D.status[me()]?.session; if (!s) return;
