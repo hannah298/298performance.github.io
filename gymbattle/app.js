@@ -93,7 +93,7 @@ const dur = t => { const s = Math.max(0, Math.floor((Date.now() - t) / 1000)); c
 // Eine Session zählt nur bis 3 Stunden als „live“ – danach gilt sie als vergessen.
 const live = s => s && Date.now() - s.start < MAX_SESSION ? s : null;
 
-let D = { members: {}, status: {}, workouts: {}, feed: {}, lifts: {}, dates: {}, duels: {}, rest: {}, strava: {}, admin: null, meta: {} };
+let D = { members: {}, status: {}, workouts: {}, feed: {}, lifts: {}, dates: {}, duels: {}, girls: {}, rest: {}, strava: {}, admin: null, meta: {} };
 let view = 'home', seenFeed = +localStorage.getItem('gb2-seen') || Date.now(), booted = false;
 const P = p => `crews/${L.crew}/${p}`;
 const me = () => L.pid;
@@ -126,11 +126,13 @@ const seasonEnd = i => weekStart(seasonAnchor() + ((i + 1) * SEASON_WEEKS) * WEE
 const seasonScore = (u, i) => seasonWeeks(i).filter(w0 => w0 <= weekStart()).reduce((a, w0) => a + score(u, w0), 0);
 // Live-Punkte: laufendes Workout zählt schon mit (Intensität „Normal“ angenommen, endgültig beim Beenden)
 const livePts = u => { const s = live(D.status[u]?.session); const min = s ? Math.floor((Date.now() - s.start) / 6e4) : 0; return min >= 1 ? pts({ type: s.type, min, int: 1.3 }) : 0; };
-const seasonRank = i => Object.keys(D.members).map(u => ({ u, lp: i === seasonIdx() ? livePts(u) : 0 })).map(r => ({ ...r, p: seasonScore(r.u, i) + r.lp })).sort((a, b) => b.p - a.p || (D.members[a.u].joined || 0) - (D.members[b.u].joined || 0));
-const seasonWinner = i => { const r = seasonRank(i); return r[0]?.p > 0 && r[0].p > (r[1]?.p ?? -1) ? r[0].u : null; };
+const isGirl = u => !!D.girls[u];
+const seasonRank = (i, only) => Object.keys(D.members).filter(u => !only || only(u)).map(u => ({ u, lp: i === seasonIdx() ? livePts(u) : 0 })).map(r => ({ ...r, p: seasonScore(r.u, i) + r.lp })).sort((a, b) => b.p - a.p || (D.members[a.u].joined || 0) - (D.members[b.u].joined || 0));
+const seasonWinner = (i, only) => { const r = seasonRank(i, only); return r[0]?.p > 0 && r[0].p > (r[1]?.p ?? -1) ? r[0].u : null; };
 const reward = i => { let h = 7; for (const ch of (L.crew || '') + i) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return REWARDS[h % REWARDS.length]; };
 const crown = u => { const i = seasonIdx(); return i > 0 && seasonWinner(i - 1) === u ? ` <span class="crownmark" title="Siegerin der letzten Saison">${ic('crown')}</span>` : ''; };
 // ---------- Figuren gestalten & Medaille ----------
+const girlsChamp = u => { const i = seasonIdx(); return i > 0 && isGirl(u) && seasonWinner(i - 1, isGirl) === u; };
 const champion = u => { const i = seasonIdx(); return i > 0 && seasonWinner(i - 1) === u; };
 const gearOf = (u, medal = champion(u)) => ({ ...(mem(u).gear || {}), medal: !!medal });
 const GEAR_REQ = {
@@ -231,9 +233,12 @@ function openHall() {
         <p>${fmt(seasonWeeks(i)[0])} – ${fmt(seasonEnd(i) - DAY)}${cur ? ` · noch ${Math.max(1, Math.ceil((seasonEnd(i) - Date.now()) / DAY))} Tage` : win ? ' · Saisonsiegerin' : ''}</p></div>
       <div class="spot"><div class="podium big hallpod">${[1, 0, 2].map(k => top[k] ? `<div class="pd p${k + 1}"><svg class="av3d" data-u="${top[k].u}" data-place="${k + 1}" data-medal="${top[k].u === win ? 1 : ''}"></svg><div class="pn">${nm(top[k].u)}</div><div class="pp">${top[k].p} P</div></div>` : '<div class="pd"></div>').join('')}</div><div class="plinth"></div></div>
       <div class="plaque">${ic('trophy')}<div><span>${cur ? 'Preis dieser Saison' : 'Preis'}</span><b>${esc(reward(i))}</b></div></div>
+      ${isGirl(me()) ? (() => { const g = seasonRank(i, isGirl), gw = cur ? null : seasonWinner(i, isGirl), gt = g.slice(0, 3); return `<div class="girlshall"><p class="gh-tag">Girls-Wertung · privat</p><h5>${cur ? 'Wer führt?' : gw ? nm(gw) : 'Unentschieden'}</h5>
+        <div class="podium big hallpod">${[1, 0, 2].map(k => gt[k] ? `<div class="pd p${k + 1}"><svg class="av3d" data-u="${gt[k].u}" data-place="${k + 1}" data-medal="${gt[k].u === gw ? 'rose' : ''}"></svg><div class="pn">${nm(gt[k].u)}</div><div class="pp">${gt[k].p} P</div></div>` : '<div class="pd"></div>').join('')}</div>
+        <div class="plaque rose">${ic('crown')}<div><span>Girls-Preis</span><b>${esc(reward('g' + i))}</b></div></div></div>`; })() : ''}
       <div class="hgrid">
         ${tile('Workouts', st.n)}${tile('Stunden', String(st.h).replace('.', ','))}
-        ${tile('Top-Sport', esc(st.top || '–'))}${tile('Fleißigste', nm(st.most?.[0]), st.most ? st.most[1] + ' Workouts' : '')}
+        ${tile('Top-Sport', esc(st.top || '–'))}${tile('Fleißigste', nm(st.most?.[0]), st.most ? st.most[1] + (st.most[1] === 1 ? ' Workout' : ' Workouts') : '')}
         ${tile('Längstes Workout', st.longest ? st.longest.min + ' min' : '–', st.longest ? nm(st.longest.uid) + ' · ' + esc(st.longest.type) : '')}${tile('Beste Woche', st.bestWeek?.p ? st.bestWeek.p + ' P' : '–', st.bestWeek?.p ? nm(st.bestWeek.u) : '')}
         ${tile('Meiste Minuten', st.mins ? st.mins[1] + ' min' : '–', st.mins ? nm(st.mins[0]) : '')}${tile('Rekorde', st.prs)}
         ${tile('Zusammen trainiert', st.together + '×')}${tile('Teilnehmerinnen', rows.length)}
@@ -244,7 +249,7 @@ function openHall() {
   openSheet(`<div class="hall"><header class="hall-top"><div><p class="eyebrow">Ruhmeshalle</p><h3>${esc(D.meta.name || L.group || '')}</h3></div><button class="hx" data-close aria-label="Schließen">×</button></header>
     <div class="hall-track" id="hall-track">${exhibits}</div>
     <div class="hall-nav"><button id="hall-prev" aria-label="Zurück">‹</button><div class="hall-dots">${seasons.map((i, k) => `<i data-k="${k}" class="${k ? '' : 'on'}"></i>`).join('')}</div><button id="hall-next" aria-label="Weiter">›</button></div></div>`, c => {
-    const stops = []; c.querySelectorAll('.hallpod svg.av3d').forEach(sv => stops.push(avatar(sv, mem(sv.dataset.u).color, +sv.dataset.place, false, gearOf(sv.dataset.u, !!sv.dataset.medal))));
+    const stops = []; c.querySelectorAll('.hallpod svg.av3d').forEach(sv => stops.push(avatar(sv, mem(sv.dataset.u).color, +sv.dataset.place, false, gearOf(sv.dataset.u, sv.dataset.medal === 'rose' ? 'rose' : !!sv.dataset.medal))));
     sheetStop = () => stops.forEach(f => f());
     const tr = c.querySelector('#hall-track'), dots = [...c.querySelectorAll('.hall-dots i')], cur = () => Math.round(tr.scrollLeft / tr.clientWidth);
     const go = k => tr.scrollTo({ left: Math.max(0, Math.min(dots.length - 1, k)) * tr.clientWidth, behavior: 'smooth' });
@@ -345,12 +350,13 @@ function overtakes(rank) {
   lastOrder = order;
 }
 let podiumKey = '', podiumStops = [];
-function renderPodium(el, rows) {
-  const top = rows.slice(0, 3), dancing = u => live(D.status[u]?.session) ? (DANCES[mem(u).dance] ? mem(u).dance : 'dance') : false, key = top.map(r => r.u + mem(r.u).color + dancing(r.u) + JSON.stringify(gearOf(r.u))).join('|');
+function renderPodium(el, rows, girls = false) {
+  const gear = u => girls ? gearOf(u, girlsChamp(u) ? 'rose' : false) : gearOf(u);
+  const top = rows.slice(0, 3), dancing = u => live(D.status[u]?.session) ? (DANCES[mem(u).dance] ? mem(u).dance : 'dance') : false, key = (girls ? 'g' : '') + top.map(r => r.u + mem(r.u).color + dancing(r.u) + JSON.stringify(gear(r.u))).join('|');
   if (key !== podiumKey || !el.querySelector('svg')) {
     podiumStops.forEach(f => f()); podiumStops = []; podiumKey = key;
     el.innerHTML = [1, 0, 2].map(i => top[i] ? `<div class="pd p${i + 1}"><svg class="av3d" data-u="${top[i].u}"></svg><div class="pn">${esc(mem(top[i].u).name)}</div><div class="pp" data-pp="${top[i].u}"></div>${dancing(top[i].u) ? '<div class="plive"><i></i>im Gym</div>' : ''}</div>` : `<div class="pd"></div>`).join('');
-    el.querySelectorAll('svg.av3d').forEach(sv => { const i = top.findIndex(r => r.u === sv.dataset.u); podiumStops.push(avatar(sv, mem(sv.dataset.u).color, i + 1, dancing(sv.dataset.u), gearOf(sv.dataset.u))); });
+    el.querySelectorAll('svg.av3d').forEach(sv => { const i = top.findIndex(r => r.u === sv.dataset.u); podiumStops.push(avatar(sv, mem(sv.dataset.u).color, i + 1, dancing(sv.dataset.u), gear(sv.dataset.u))); });
   }
   top.forEach(r => { const x = el.querySelector(`[data-pp="${r.u}"]`); if (x) x.textContent = r.p + ' P'; });
 }
@@ -436,10 +442,13 @@ function render() {
     const si = seasonIdx(), left = Math.max(1, Math.ceil((seasonEnd(si) - Date.now()) / DAY));
     $('h-season').textContent = si + 1;
     $('h-days').textContent = `noch ${left} ${left > 1 ? 'Tage' : 'Tag'}`;
-    $('h-reward').innerHTML = `${ic('trophy')}<div><div class="s">Preis für die Siegerin</div><div class="t">${esc(reward(si))}</div></div>`;
-    const rank = seasonRank(si), max = Math.max(1, ...rank.map(r => r.p));
-    renderPodium($('h-podium'), rank);
-    overtakes(rank);
+    const girls = isGirl(me()) && L.rankMode === 'girls';
+    $('h-mode').hidden = !isGirl(me());
+    $('h-mode').querySelectorAll('button').forEach(b => { b.classList.toggle('on', (b.dataset.m === 'girls') === girls); b.onclick = () => { L.rankMode = b.dataset.m; saveL(); lastOrder = null; render(); }; });
+    $('h-reward').innerHTML = `${ic('trophy')}<div><div class="s">${girls ? 'Preis für die Girls-Siegerin' : 'Preis für die Siegerin'}</div><div class="t">${esc(reward(girls ? 'g' + si : si))}</div></div>`;
+    const rank = seasonRank(si, girls ? isGirl : null), max = Math.max(1, ...rank.map(r => r.p));
+    renderPodium($('h-podium'), rank, girls);
+    if (!girls) overtakes(rank);
     $('h-rank').innerHTML = rank.map((r, i) => `<div class="item"><span class="rank">${i + 1}</span>${av(r.u, 1)}<div class="grow"><div class="t">${esc(mem(r.u).name)}${crown(r.u)}${r.u === me() ? ' <span class="muted">(du)</span>' : ''}</div><div class="barw"><b style="width:${r.p / max * 100}%"></b></div></div><div class="vv"><span class="v">${r.p}</span><span class="s">${r.lp ? `<b class="lp">+${r.lp} live</b> · ` : ''}+${score(r.u) + r.lp} diese Woche</span></div></div>`).join('');
   }
 
@@ -496,7 +505,8 @@ function render() {
     $('p-gear').onclick = gearSheet;
     $('p-account').querySelectorAll('[data-dance]').forEach(b => b.onclick = () => db.set(P(`members/${me()}/dance`), b.dataset.dance).then(() => toast(`Deine Figur ${b.dataset.dance === 'twerk' ? 'twerkt' : 'tanzt'} jetzt, wenn du trainierst`)));
     const mlist = Object.keys(D.members).sort((a, b) => (D.members[a].joined || 0) - (D.members[b].joined || 0));
-    $('p-members').innerHTML = mlist.map(u => `<div class="item">${av(u, 1)}<div class="grow"><div class="t">${esc(mem(u).name)}${u === me() ? ' <span class="muted">(du)</span>' : ''}</div><div class="s">${u === D.admin ? 'Admin · ' : ''}dabei seit ${new Date(D.members[u].joined || Date.now()).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}</div></div>${isAdmin && u !== me() ? `<button class="pill" data-reset="${u}">PIN</button> <button class="pill danger" data-kick="${u}">Entfernen</button>` : ''}</div>`).join('');
+    $('p-members').innerHTML = mlist.map(u => `<div class="item">${av(u, 1)}<div class="grow"><div class="t">${esc(mem(u).name)}${u === me() ? ' <span class="muted">(du)</span>' : ''}</div><div class="s">${u === D.admin ? 'Admin · ' : ''}dabei seit ${new Date(D.members[u].joined || Date.now()).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}</div></div>${isAdmin ? `<button class="pill ${isGirl(u) ? 'btnon' : ''}" data-girl="${u}">Girls</button> ` : ''}${isAdmin && u !== me() ? `<button class="pill" data-reset="${u}">PIN</button> <button class="pill danger" data-kick="${u}">Entfernen</button>` : ''}</div>`).join('') + (isAdmin ? '<p class="muted" style="font-size:12px;margin:8px 0 0">„Girls“ schaltet die private Girls-Wertung frei. Nur wer markiert ist, sieht sie.</p>' : '');
+    $('p-members').querySelectorAll('[data-girl]').forEach(b => b.onclick = () => db.set(P('girls/' + b.dataset.girl), isGirl(b.dataset.girl) ? null : true).then(() => toast(isGirl(b.dataset.girl) ? `${mem(b.dataset.girl).name} ist in der Girls-Wertung` : `${mem(b.dataset.girl).name} ist nicht mehr in der Girls-Wertung`)));
     $('p-members').querySelectorAll('[data-kick]').forEach(b => b.onclick = () => kick(b.dataset.kick));
     $('p-members').querySelectorAll('[data-reset]').forEach(b => b.onclick = () => resetPin(b.dataset.reset));
     const have = owned(me());
@@ -810,6 +820,7 @@ function showSeason(i) {
     <h3 class="rc-title">${win ? `${esc(mem(win).name)} gewinnt die Saison!` : 'Unentschieden!'}</h3>
     <p class="muted rc-sub">${win ? `mit ${rows[0].p} Punkten` : 'Diesmal gibt es keine alleinige Siegerin.'}</p>
     ${win ? `<div class="card reward">${ic('trophy')}<div><div class="s">Ihr Preis</div><div class="t">${esc(reward(i))}</div></div></div>` : ''}
+    ${isGirl(me()) && seasonWinner(i, isGirl) ? `<div class="card reward girls">${ic('crown')}<div><div class="s">Girls-Wertung · ${esc(mem(seasonWinner(i, isGirl)).name)} gewinnt</div><div class="t">${esc(reward('g' + i))}</div></div></div>` : ''}
     <div class="card list">${rows.map((r, k) => `<div class="item"><span class="rank">${k + 1}</span>${av(r.u, 1)}<div class="grow"><div class="t">${esc(mem(r.u).name)}</div></div><span class="v">${r.p}</span></div>`).join('')}</div>
     <p class="muted" style="text-align:center;font-size:13px">Alle Punkte stehen wieder auf 0 – Saison ${i + 2} läuft. Neuer Preis: ${esc(reward(i + 1))}</p>
     <button class="btn primary" data-close>Auf in die nächste Saison</button></div>`, c => {
@@ -963,7 +974,7 @@ function connect() {
   on('status', 'status', prev => { for (const u in D.status) if (u !== me() && live(D.status[u]?.session) && !live(prev[u]?.session)) toast(`${mem(u).name} ist jetzt im Gym`); checkForgotten(); });
   db.listen(P('admin'), v => { D.admin = v; render(); });
   db.listen(P('meta'), v => { D.meta = v || {}; render(); });
-  on('workouts', 'workouts', checkBadges); on('lifts', 'lifts', checkBadges); on('dates', 'dates', checkBadges); on('rest', 'rest'); on('duels', 'duels', prev => { for (const k in D.duels) { const x = D.duels[k]; if (!prev[k] && x.to === me()) toast(`${mem(x.from).name} fordert dich zum Duell heraus!`); if (prev[k] && !prev[k].acc && x.acc && x.from === me()) toast(`${mem(x.to).name} hat dein Duell angenommen`); } }); on('strava', 'strava');
+  on('workouts', 'workouts', checkBadges); on('lifts', 'lifts', checkBadges); on('dates', 'dates', checkBadges); on('rest', 'rest'); on('girls', 'girls'); on('duels', 'duels', prev => { for (const k in D.duels) { const x = D.duels[k]; if (!prev[k] && x.to === me()) toast(`${mem(x.from).name} fordert dich zum Duell heraus!`); if (prev[k] && !prev[k].acc && x.acc && x.from === me()) toast(`${mem(x.to).name} hat dein Duell angenommen`); } }); on('strava', 'strava');
   db.listenLast(P('feed'), 100, v => {
     const prev = D.feed; D.feed = v || {};
     if (booted) for (const k in D.feed) { const f = D.feed[k];
