@@ -18,6 +18,7 @@ const COLORS = ['#a78bfa', '#f0abfc', '#93c5fd', '#fda4af', '#c4b5fd', '#99f6e4'
 const QUICK = ['Du schaffst das', 'Wer kommt heute mit?', 'Stark!', 'Keine Ausreden heute', 'Ich hol dich ein'];
 const IC = {
   flame: '<path d="M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5.5 2 1.5 3 2.5 3C11 9 11 6 12 3z"/>',
+  play: '<path d="M8 5v14l11-7z"/>',
   bolt: '<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>',
   chat: '<path d="M4 5h16v11H9l-5 4z"/>',
   heart: '<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',
@@ -456,6 +457,9 @@ function render() {
     $('h-hi').textContent = 'Hallo ' + (L.name || '');
     const s = live(my.session), today = dayKey(Date.now());
     const restToday = D.rest[me()]?.[today], trainedToday = wl(me()).some(w => dayKey(w.d) === today);
+    { const n = new Date(), Y = n.getFullYear() - 1, on = n.getMonth() === 0 && n.getDate() <= 7 && wl(me()).some(w => new Date(w.d).getFullYear() === Y);
+      $('h-wrap').hidden = !on;
+      if (on) { $('h-wrap').innerHTML = `<div class="wb-t"><span>Jahresrückblick</span><b>Dein ${Y}</b><small>Workouts, Rekorde, dein Gym-Typ – als kleiner Film</small></div><span class="wb-go">${ic('play')}</span>`; $('h-wrap').onclick = () => showWrapped(Y); } }
     $('h-session').className = 'card session' + (s ? ' active' : '');
     $('h-session').innerHTML = s
       ? `<div class="state">${s.paused ? '<span class="pill">Pause</span>' : '<span class="pill live">● Live</span>'}${esc(s.type)} · ${s.paused ? 'pausiert' : 'deine Gruppe sieht dich'}</div>
