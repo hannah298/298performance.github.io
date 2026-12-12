@@ -1,8 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
     <radialGradient id="glow" cx=".5" cy=".5" r=".55"><stop offset="0" stop-color="#7c3aed" stop-opacity=".45"/><stop offset="1" stop-color="#7c3aed" stop-opacity="0"/></radialGradient>
-    <linearGradient id="a" gradientUnits="userSpaceOnUse" x1="-160" y1="0" x2="160" y2="0"><stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#d946ef"/></linearGradient>
-    <linearGradient id="b" gradientUnits="userSpaceOnUse" x1="-160" y1="0" x2="160" y2="0"><stop offset="0" stop-color="#ec4899"/><stop offset="1" stop-color="#f59e0b"/></linearGradient>
+    <linearGradient id="a" gradientUnits="userSpaceOnUse" x1="-160" y1="0" x2="160" y2="0"><stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#a78bfa"/></linearGradient>
     <linearGradient id="bar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f4f5"/><stop offset="1" stop-color="#a1a1aa"/></linearGradient>
     <g id="bb">
       <rect x="-190" y="-9" width="380" height="18" rx="9" fill="url(#bar)"/>
@@ -16,6 +15,6 @@
   </defs>
   <rect width="512" height="512" fill="#000"/>
   <rect width="512" height="512" fill="url(#glow)"/>
-  <use href="#bb" fill="url(#b)" transform="translate(256 256) rotate(-45)"/>
+  <use href="#bb" fill="url(#a)" transform="translate(256 256) rotate(-45)"/>
   <use href="#bb" fill="url(#a)" transform="translate(256 256) rotate(45)"/>
 </svg>
