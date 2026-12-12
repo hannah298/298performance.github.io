@@ -392,7 +392,7 @@ function overtakes(rank) {
   if (lastOrder && lastOrder.join() !== order.join()) {
     const was = u => lastOrder.indexOf(u), mine = pos(me());
     for (const u of order) if (u !== me() && was(u) >= 0 && was(me()) >= 0) {
-      if (was(u) < was(me()) && pos(u) > mine) toast(`Du hast ${mem(u).name} überholt!`);
+      if (was(u) < was(me()) && pos(u) > mine) { toast(`Du hast ${mem(u).name} überholt!`); confetti(); }
       else if (was(u) > was(me()) && pos(u) < mine) toast(`${mem(u).name} hat dich überholt!`);
     }
   }
@@ -435,6 +435,21 @@ function streak(u) {
 const restLeft = u => REST_PER_WEEK - Object.keys(D.rest[u] || {}).filter(k => weekStart(new Date(k + 'T12:00')) === weekStart()).length;
 
 // ---------- Navigation ----------
+// ---------- Konfetti ----------
+function confetti(n = 120) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const c = document.createElement('canvas'); c.className = 'confetti'; document.body.appendChild(c);
+  const dpr = devicePixelRatio || 1, W = c.width = innerWidth * dpr, H = c.height = innerHeight * dpr, x = c.getContext('2d');
+  const cols = ['#a78bfa', '#c084fc', '#f472b6', '#fbbf24', '#ffffff', '#8b5cf6'];
+  const ps = Array.from({ length: n }, () => ({ x: W / 2 + (Math.random() - .5) * W * .3, y: H * .35, vx: (Math.random() - .5) * 18 * dpr, vy: (-Math.random() * 16 - 6) * dpr, r: Math.random() * Math.PI, vr: (Math.random() - .5) * .3, w: (6 + Math.random() * 6) * dpr, h: (3 + Math.random() * 4) * dpr, c: cols[Math.floor(Math.random() * cols.length)] }));
+  const t0 = performance.now();
+  (function f(t) {
+    const el = t - t0; x.clearRect(0, 0, W, H);
+    ps.forEach(p => { p.vy += .45 * dpr; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+      x.save(); x.globalAlpha = Math.max(0, 1 - el / 2600); x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.c; x.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); x.restore(); });
+    if (el < 2600) requestAnimationFrame(f); else c.remove();
+  })(t0);
+}
 function go(v) {
   view = v;
   document.querySelectorAll('.view').forEach(e => e.classList.toggle('on', e.id === 'v-' + v));
@@ -738,7 +753,7 @@ function liftSheet(exId) {
       const prev = best(me(), exId), l = { uid: me(), ex: exId, kg, reps, d: Date.now() };
       l.pr = !!prev && (x.time ? reps > prev.reps : e1rm(l) > e1rm(prev));
       const k = id(); db.set(P('lifts/' + k), l);
-      if (l.pr) { db.set(P('feed/' + k), { uid: me(), kind: 'pr', ex: exId, kg, reps, d: l.d }); toast('Neuer Rekord!'); }
+      if (l.pr) { db.set(P('feed/' + k), { uid: me(), kind: 'pr', ex: exId, kg, reps, d: l.d }); toast('Neuer Rekord!'); confetti(); }
       else toast(prev ? 'Gespeichert' : 'Erster Eintrag – ab jetzt zählen Rekorde');
       closeSheet(); render();
     };
@@ -884,7 +899,7 @@ function checkBadges() {
     const upd = {}; fresh.forEach(b => upd['badges/' + b.id] = Date.now());
     db.update(P('members/' + me()), upd);
     if (!silent) fresh.forEach(b => db.set(P('feed/' + id()), { uid: me(), kind: 'badge', b: b.id, d: Date.now() }));
-    if (!silent) toast(fresh.length === 1 ? `Neues Abzeichen: ${fresh[0].t}` : `${fresh.length} neue Abzeichen!`);
+    if (!silent) confetti(), toast(fresh.length === 1 ? `Neues Abzeichen: ${fresh[0].t}` : `${fresh.length} neue Abzeichen!`);
     L.badgeInit = 1; saveL();
   }, 800);
 }
