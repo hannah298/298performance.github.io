@@ -114,6 +114,7 @@
   .worldTools{position:absolute;right:12px;bottom:12px;display:flex;flex-direction:column;gap:8px;z-index:2}
   .worldTools button{width:46px;height:46px;border-radius:50%;border:0;background:#ffffffe0;display:grid;place-items:center;color:#3b3f78;cursor:pointer;box-shadow:0 4px 14px #3b3f7833}
   .worldTools button.on{background:var(--acc);color:#fff}
+  .worldTools button.on{background:var(--acc);color:#fff}
   .xp{max-width:340px;margin:8px auto 4px;height:30px;border-radius:20px;background:var(--glass2);position:relative;overflow:hidden}
   .xp>div{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#7cc7c0,#8fd3c5);border-radius:20px}
   .xp span{position:relative;display:flex;justify-content:space-between;padding:0 14px;line-height:30px;font-size:13px;font-weight:700}
@@ -1079,7 +1080,7 @@ function updateGuests(){
 }
 let visitState=null,lastEmo=null;
 $("#wWave").onclick=()=>{if(World.emote("wave")){lastEmo={k:"wave",at:Date.now()};sfx("chime");if(visitState)sendVisit(true)}};
-$("#wSit").onclick=()=>{if(World.emote("sit")){lastEmo={k:"sit",at:Date.now()};sfx("click");if(visitState)sendVisit(true)}};
+$("#wSit").onclick=()=>{const r=World.emote("sit");if(r){lastEmo={k:r,at:Date.now()};sfx("click");if(visitState)sendVisit(true)}};
 async function sendVisit(here){
   if(!db||!me)return;
   if(!here&&!visitState)return;
