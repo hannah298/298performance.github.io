@@ -3,12 +3,12 @@ import { EXERCISES, CATS, byId, figure, avatar, actor, DANCES, GEAR } from './ex
 
 // Aktivitäten mit Punkte-Faktor: Ausdauer/Cardio ist anstrengender und zählt mehr
 const ACT_GROUPS = {
-  'Gym': { 'Kraft': 1, 'Cardio': 1.3, 'HIIT': 1.4, 'Crossfit': 1.35, 'Functional Training': 1.25, 'Kettlebell': 1.25, 'Calisthenics': 1.15, 'Bodyweight': 1.15, 'Bauch-Beine-Po': 1.15, 'Stepper': 1.3, 'Crosstrainer': 1.25, 'Laufband': 1.3, 'Rudergerät': 1.3, 'Treppensteigen': 1.3 },
-  'Ausdauer': { 'Laufen': 1.3, 'Radfahren': 1.25, 'Spinning': 1.3, 'Schwimmen': 1.3, 'Rudern': 1.3, 'Seilspringen': 1.35, 'Walking': 0.9, 'Nordic Walking': 1, 'Inlineskaten': 1.15, 'Trampolin': 1.25 },
+  'Gym': { 'Kraft': 1, 'Cardio': 1.5, 'HIIT': 1.5, 'Crossfit': 1.35, 'Functional Training': 1.25, 'Kettlebell': 1.25, 'Calisthenics': 1.15, 'Bodyweight': 1.15, 'Bauch-Beine-Po': 1.15, 'Stepper': 1.5, 'Crosstrainer': 1.5, 'Laufband': 1.5, 'Rudergerät': 1.5, 'Treppensteigen': 1.5 },
+  'Ausdauer': { 'Laufen': 1.5, 'Radfahren': 1.5, 'Spinning': 1.5, 'Schwimmen': 1.7, 'Rudern': 1.5, 'Seilspringen': 1.5, 'Walking': 0.9, 'Nordic Walking': 1, 'Inlineskaten': 1.15, 'Trampolin': 1.25 },
   'Kurse & Tanz': { 'Kurs': 1.1, 'Tanzen': 1.2, 'Zumba': 1.2, 'Aerobic': 1.2, 'Jumping Fitness': 1.3, 'Barre': 1, 'Aqua-Fitness': 1, 'Pole Dance': 1.15 },
   'Kampfsport': { 'Boxen': 1.35, 'Kickboxen': 1.35, 'Kampfsport': 1.3 },
   'Ballsport': { 'Fußball': 1.25, 'Basketball': 1.25, 'Handball': 1.25, 'Hockey': 1.25, 'Volleyball': 1.15, 'Beachvolleyball': 1.2, 'Tennis': 1.2, 'Badminton': 1.2, 'Squash': 1.3, 'Tischtennis': 1, 'Padel': 1.2, 'Golf': 0.8 },
-  'Outdoor': { 'Wandern': 1, 'Klettern': 1.15, 'Bouldern': 1.15, 'Skifahren': 1.15, 'Snowboarden': 1.15, 'Langlauf': 1.3, 'Eislaufen': 1.1, 'Surfen': 1.15, 'Stand-Up-Paddling': 1, 'Kajak': 1.1, 'Reiten': 0.9 },
+  'Outdoor': { 'Wandern': 1, 'Klettern': 1.15, 'Bouldern': 1.15, 'Skifahren': 1.15, 'Snowboarden': 1.15, 'Langlauf': 1.5, 'Eislaufen': 1.1, 'Surfen': 1.15, 'Stand-Up-Paddling': 1, 'Kajak': 1.1, 'Reiten': 0.9 },
   'Ruhig': { 'Yoga': 0.8, 'Pilates': 0.9, 'Dehnen': 0.7, 'Mobility': 0.7, 'Physio': 0.7, 'Spaziergang': 0.7 }
 };
 const ACTS = Object.assign({}, ...Object.values(ACT_GROUPS));
