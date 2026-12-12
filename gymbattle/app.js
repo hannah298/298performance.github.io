@@ -447,6 +447,15 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => go(b.data
 // ---------- Rendering ----------
 let stopFigs = [];
 function render() {
+  try { renderInner(); sessionStorage.removeItem('gb-fix'); }
+  catch (e) {
+    console.error(e);
+    // Meist: Handy hat alte und neue Dateien gemischt geladen -> einmal frisch laden
+    if (!sessionStorage.getItem('gb-fix')) { sessionStorage.setItem('gb-fix', '1'); caches?.keys().then(k => Promise.all(k.map(x => caches.delete(x)))).finally(() => location.reload()); }
+    else toast('Fehler beim Anzeigen: ' + e.message);
+  }
+}
+function renderInner() {
   if (view === 'start' || !L.crew) return;
   const my = D.status[me()] || {};
   const feedArr = list(D.feed).filter(f => D.members[f.uid] && Date.now() - f.d < FEED_TTL).sort((a, b) => b.d - a.d);
@@ -458,8 +467,8 @@ function render() {
     const s = live(my.session), today = dayKey(Date.now());
     const restToday = D.rest[me()]?.[today], trainedToday = wl(me()).some(w => dayKey(w.d) === today);
     { const n = new Date(), Y = n.getFullYear() - 1, on = n.getMonth() === 0 && n.getDate() <= 7 && wl(me()).some(w => new Date(w.d).getFullYear() === Y);
-      $('h-wrap').hidden = !on;
-      if (on) { $('h-wrap').innerHTML = `<div class="wb-t"><span>Jahresrückblick</span><b>Dein ${Y}</b><small>Workouts, Rekorde, dein Gym-Typ – als kleiner Film</small></div><span class="wb-go">${ic('play')}</span>`; $('h-wrap').onclick = () => showWrapped(Y); } }
+      const wb = $('h-wrap'); if (wb) wb.hidden = !on;
+      if (on && wb) { $('h-wrap').innerHTML = `<div class="wb-t"><span>Jahresrückblick</span><b>Dein ${Y}</b><small>Workouts, Rekorde, dein Gym-Typ – als kleiner Film</small></div><span class="wb-go">${ic('play')}</span>`; $('h-wrap').onclick = () => showWrapped(Y); } }
     $('h-session').className = 'card session' + (s ? ' active' : '');
     $('h-session').innerHTML = s
       ? `<div class="state">${s.paused ? '<span class="pill">Pause</span>' : '<span class="pill live">● Live</span>'}${esc(s.type)} · ${s.paused ? 'pausiert' : 'deine Gruppe sieht dich'}</div>
