@@ -265,3 +265,11 @@ svg.av3d{width:100%;height:auto;aspect-ratio:140/267;display:block;cursor:grab}
 .wk-done{margin-top:16px;background:#fff!important;color:#3b0764!important}
 .wk-fig{position:relative;z-index:1;flex:none;width:min(68vw,320px);height:auto;aspect-ratio:180/250;align-self:center;margin:0 auto -6px;min-height:0;filter:drop-shadow(0 10px 30px #0006);pointer-events:none}
 .w9 .wk-fig,.w8 .wk-fig,.w3 .wk-fig{width:min(44vw,210px)}
+/* Girls-Wertung */
+.rankmode{margin:0 0 10px;width:max-content}
+.card.reward.girls{background:linear-gradient(135deg,#be185d33,#f472b61f);border-color:#f472b655}.card.reward.girls .ico{color:#f472b6}
+.girlshall{margin:18px -6px 14px;padding:14px 12px 4px;border-radius:20px;background:radial-gradient(80% 60% at 50% 20%,#f472b622,transparent 70%),#ffffff05;border:1px solid #f472b633}
+.gh-tag{margin:0;text-align:center;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#f9a8d4}
+.girlshall h5{margin:6px 0 0;text-align:center;font-size:22px;font-weight:800;color:#fbcfe8}
+.girlshall .hallpod .pd.p1 .pn{color:#f9a8d4}
+.plaque.rose{background:linear-gradient(135deg,#4a1330,#24091a);border-color:#f472b640}.plaque.rose .ico{color:#f472b6}.plaque.rose span{color:#f9a8d499}.plaque.rose b{color:#fbcfe8}

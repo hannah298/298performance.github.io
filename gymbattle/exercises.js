@@ -227,7 +227,7 @@ function draw(st, t) {
     if (g.medal) {
       const chest = at(sM.map((x, i) => x + (pM[i] - x) * 0.32), 0, 12);
       line(at(q.s1, 2, 4), chest, 2.5, '#ef4444', 2); line(at(q['s-1'], 2, 4), chest, 2.5, '#3b82f6', 2);
-      ball(chest, 6.5, '#fbbf24', 3); ball(at(chest, 1, 0.5), 3.2, '#fde68a', 3.2);
+      const rose = g.medal === 'rose'; ball(chest, 6.5, rose ? '#f472b6' : '#fbbf24', 3); ball(at(chest, 1, 0.5), 3.2, rose ? '#fbcfe8' : '#fde68a', 3.2);
     }
     if (g.head === 'cap') {
       line(at(head, 6, -1), at(head, 6, 2), 23, '#2e1065', 1);

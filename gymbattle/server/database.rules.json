@@ -79,6 +79,11 @@
               ".write": "root.child('claims/'+$crew+'/'+data.parent().child('to').val()+'/'+auth.uid).exists()"
             }
           }
+        },
+        "girls": {
+          "$pid": {
+            ".write": "root.child('claims/'+$crew+'/'+root.child('crews/'+$crew+'/admin').val()+'/'+auth.uid).exists() || (root.child('claims/'+$crew+'/'+$pid+'/'+auth.uid).exists() && !newData.exists())"
+          }
         }
       }
     },
