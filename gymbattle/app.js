@@ -1,5 +1,5 @@
 import db, { isDemo, enablePush, pushSupported, call, stravaClientId } from './db.js';
-import { EXERCISES, CATS, byId, figure, avatar, DANCES } from './exercises.js';
+import { EXERCISES, CATS, byId, figure, avatar, DANCES, GEAR } from './exercises.js';
 
 // Aktivitäten mit Punkte-Faktor: Ausdauer/Cardio ist anstrengender und zählt mehr
 const ACT_GROUPS = {
@@ -93,7 +93,7 @@ const dur = t => { const s = Math.max(0, Math.floor((Date.now() - t) / 1000)); c
 // Eine Session zählt nur bis 3 Stunden als „live“ – danach gilt sie als vergessen.
 const live = s => s && Date.now() - s.start < MAX_SESSION ? s : null;
 
-let D = { members: {}, status: {}, workouts: {}, feed: {}, lifts: {}, dates: {}, rest: {}, strava: {}, admin: null, meta: {} };
+let D = { members: {}, status: {}, workouts: {}, feed: {}, lifts: {}, dates: {}, duels: {}, rest: {}, strava: {}, admin: null, meta: {} };
 let view = 'home', seenFeed = +localStorage.getItem('gb2-seen') || Date.now(), booted = false;
 const P = p => `crews/${L.crew}/${p}`;
 const me = () => L.pid;
@@ -130,6 +130,130 @@ const seasonRank = i => Object.keys(D.members).map(u => ({ u, lp: i === seasonId
 const seasonWinner = i => { const r = seasonRank(i); return r[0]?.p > 0 && r[0].p > (r[1]?.p ?? -1) ? r[0].u : null; };
 const reward = i => { let h = 7; for (const ch of (L.crew || '') + i) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return REWARDS[h % REWARDS.length]; };
 const crown = u => { const i = seasonIdx(); return i > 0 && seasonWinner(i - 1) === u ? ` <span class="crownmark" title="Siegerin der letzten Saison">${ic('crown')}</span>` : ''; };
+// ---------- Figuren gestalten & Medaille ----------
+const champion = u => { const i = seasonIdx(); return i > 0 && seasonWinner(i - 1) === u; };
+const gearOf = (u, medal = champion(u)) => ({ ...(mem(u).gear || {}), medal: !!medal });
+const GEAR_REQ = {
+  cap: { t: 'frei' }, band: { t: 'frei' },
+  shades: { t: '3 Abzeichen', ok: u => Object.keys(owned(u)).length >= 3 },
+  cape: { t: '8 Abzeichen', ok: u => Object.keys(owned(u)).length >= 8 },
+  crown: { t: 'eine Woche gewinnen', ok: u => !!owned(u).win1 || pastWeeks(52).some(w0 => weekWinner(w0) === u) }
+};
+const gearOk = (u, item) => !GEAR_REQ[item]?.ok || GEAR_REQ[item].ok(u);
+function gearSheet() {
+  const cur = { head: null, face: null, back: null, ...(mem(me()).gear || {}) };
+  const row = (slot, label) => `<label>${label}</label><div class="seg wrap" data-slot="${slot}"><button data-item="" class="${!cur[slot] ? 'on' : ''}">Nichts</button>${Object.entries(GEAR[slot]).map(([k, t]) => {
+    const ok = gearOk(me(), k); return `<button data-item="${k}" class="${cur[slot] === k ? 'on' : ''} ${ok ? '' : 'locked'}" ${ok ? '' : `data-why="${GEAR_REQ[k].t}"`}>${ok ? '' : ic('lock')}${t}</button>`; }).join('')}</div>`;
+  openSheet(`<h3>Figur gestalten</h3><div class="gearprev"><svg class="av3d" id="s-prev"></svg></div>
+    ${row('head', 'Kopf')}${row('face', 'Gesicht')}${row('back', 'Rücken')}
+    <p class="muted" style="font-size:12px;margin:10px 0">Die Saisonsiegerin trägt automatisch die goldene Medaille – bis zur nächsten Siegerehrung.</p>
+    <div class="row"><button class="btn" data-close>Abbrechen</button><button class="btn primary" id="s-ok">Speichern</button></div>`, c => {
+    let stop = null; const draw = () => { stop?.(); stop = avatar(c.querySelector('#s-prev'), mem(me()).color, 1, false, { ...cur, medal: champion(me()) }); };
+    draw(); sheetStop = () => stop?.();
+    c.querySelectorAll('[data-slot] button').forEach(b => b.onclick = () => {
+      if (b.dataset.why) return toast(`Freischalten: ${b.dataset.why}`);
+      const slot = b.parentElement.dataset.slot; cur[slot] = b.dataset.item || null;
+      b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); draw();
+    });
+    c.querySelector('#s-ok').onclick = async () => { await db.set(P(`members/${me()}/gear`), { head: cur.head, face: cur.face, back: cur.back }); closeSheet(); toast('Deine Figur ist gespeichert'); };
+  });
+}
+
+// ---------- Duelle 1 gegen 1 ----------
+const DUEL_M = {
+  min: { t: 'Minuten', f: (ws, u) => ws.reduce((a, w) => a + w.min, 0) + (live(D.status[u]?.session) ? Math.floor((Date.now() - D.status[u].session.start) / 6e4) : 0) },
+  pts: { t: 'Punkte', f: (ws, u) => ws.reduce((a, w) => a + pts(w), 0) + livePts(u) },
+  n: { t: 'Workouts', f: ws => ws.length }
+};
+const STAKES = ['Verliererin zahlt einen Kaffee', '20 Burpees mit Beweisvideo', 'Gewinnerin wählt den nächsten Gym-Song', 'Ein Protein-Riegel', 'Ehre und Ruhm'];
+const duelVal = (x, u) => (DUEL_M[x.metric] || DUEL_M.min).f(wl(u).filter(w => w.d >= new Date(x.start).setHours(0, 0, 0, 0) && w.d < x.end), u);
+const duelState = x => !x.acc ? (x.end > Date.now() ? 'pending' : 'expired') : Date.now() < x.end ? 'active' : 'done';
+const duelWinner = x => { const a = duelVal(x, x.from), b = duelVal(x, x.to); return a === b ? null : a > b ? x.from : x.to; };
+function renderDuels() {
+  const ds = list(D.duels).filter(x => D.members[x.from] && D.members[x.to] && (duelState(x) === 'pending' || duelState(x) === 'active' || (duelState(x) === 'done' && Date.now() - x.end < 3 * DAY))).sort((a, b) => a.end - b.end);
+  $('h-duels').innerHTML = ds.map(x => {
+    const st = duelState(x), a = duelVal(x, x.from), b = duelVal(x, x.to), m = Math.max(1, a, b), unit = (DUEL_M[x.metric] || DUEL_M.min).t;
+    const left = Math.max(0, Math.ceil((x.end - Date.now()) / DAY)), win = st === 'done' ? duelWinner(x) : null;
+    const side = (u, v) => `<div class="dside ${win === u ? 'win' : ''}">${av(u, 1)}<div class="grow"><div class="t">${esc(mem(u).name)}${u === me() ? ' <span class="muted">(du)</span>' : ''}${win === u ? ` <span class="crownmark">${ic('crown')}</span>` : ''}</div><div class="barw"><b style="width:${v / m * 100}%"></b></div></div><span class="v">${v}</span></div>`;
+    const status = st === 'pending' ? (x.to === me() ? `<div class="row"><button class="btn" data-dno="${x.k}">Ablehnen</button><button class="btn primary" data-dyes="${x.k}">Annehmen</button></div>` : `<p class="muted dnote">Wartet auf ${esc(mem(x.to).name)} …${x.from === me() ? ` <button class="link" data-dno="${x.k}">Zurückziehen</button>` : ''}</p>`)
+      : st === 'active' ? `<p class="muted dnote">noch ${left} ${left === 1 ? 'Tag' : 'Tage'}</p>` : `<p class="dnote"><b>${win ? esc(mem(win).name) + ' gewinnt!' : 'Unentschieden!'}</b></p>`;
+    return `<div class="card duel ${st}"><div class="dhead"><span class="pill">${ic('bolt')} Duell · ${unit}</span>${x.stake ? `<span class="stake">Einsatz: ${esc(x.stake)}</span>` : ''}</div>${side(x.from, a)}${side(x.to, b)}${status}</div>`;
+  }).join('') || `<div class="empty" style="padding:6px 0 4px">Kein Duell am Laufen. Fordere jemanden heraus!</div>`;
+  $('h-duels').querySelectorAll('[data-dyes]').forEach(b => b.onclick = async () => { const x = D.duels[b.dataset.dyes]; await db.set(P(`duels/${b.dataset.dyes}/acc`), true); db.set(P('feed/' + id()), { uid: me(), kind: 'msg', text: `Duell gegen ${mem(x.from).name} angenommen – ${(DUEL_M[x.metric] || DUEL_M.min).t}${x.stake ? ', Einsatz: ' + x.stake : ''}. Möge die Bessere gewinnen!`, d: Date.now() }); toast('Duell angenommen'); });
+  $('h-duels').querySelectorAll('[data-dno]').forEach(b => b.onclick = () => db.set(P(`duels/${b.dataset.dno}`), null));
+}
+function duelSheet() {
+  const others = Object.keys(D.members).filter(u => u !== me());
+  if (!others.length) return toast('Lade erst jemanden in die Gruppe ein');
+  openSheet(`<h3>Zum Duell herausfordern</h3>
+    <label>Gegen wen?</label><div class="chips" id="s-opp">${others.map((u, i) => `<button type="button" class="chip ${i ? '' : 'on'}" data-u="${u}">${esc(mem(u).name)}</button>`).join('')}</div>
+    <label>Wer hat mehr …</label><div class="seg wrap" id="s-met">${Object.entries(DUEL_M).map(([k, m], i) => `<button data-m="${k}" class="${i ? '' : 'on'}">${m.t}</button>`).join('')}</div>
+    <label>Wie lange?</label><div class="seg wrap" id="s-len"><button data-l="week" class="on">Bis Sonntag</button><button data-l="3">3 Tage</button><button data-l="7">7 Tage</button></div>
+    <label>Einsatz (optional)</label><input id="s-stake" maxlength="80" placeholder="z. B. Verliererin zahlt einen Kaffee">
+    <div class="chips" id="s-sugg">${STAKES.map(t => `<button type="button" class="chip">${t}</button>`).join('')}</div>
+    <div class="row"><button class="btn" data-close>Abbrechen</button><button class="btn primary" id="s-ok">Herausfordern</button></div>`, c => {
+    const pick = sel => c.querySelectorAll(sel + ' button').forEach(b => b.onclick = () => c.querySelectorAll(sel + ' button').forEach(x => x.classList.toggle('on', x === b)));
+    pick('#s-opp'); pick('#s-met'); pick('#s-len');
+    c.querySelectorAll('#s-sugg .chip').forEach(b => b.onclick = () => { c.querySelector('#s-stake').value = b.textContent; });
+    c.querySelector('#s-ok').onclick = async () => {
+      const to = c.querySelector('#s-opp .on').dataset.u, metric = c.querySelector('#s-met .on').dataset.m, l = c.querySelector('#s-len .on').dataset.l;
+      const start = Date.now(), end = l === 'week' ? weekStart() + WEEK : start + +l * DAY, stake = c.querySelector('#s-stake').value.trim(), k = id();
+      try {
+        await db.set(P('duels/' + k), { from: me(), to, metric, start, end, stake, created: start });
+        db.set(P('feed/' + k), { uid: me(), kind: 'duel', to, text: `${(DUEL_M[metric]).t}${stake ? ' · Einsatz: ' + stake : ''}`, d: start });
+        closeSheet(); toast(`${mem(to).name} ist herausgefordert`);
+      } catch (e) { toast('Konnte nicht gespeichert werden (' + (e.code || e.message) + ') – sind die neuen Regeln in Firebase eingetragen?'); }
+    };
+  });
+}
+
+// ---------- Ruhmeshalle ----------
+function seasonStats(i) {
+  const a = seasonWeeks(i)[0], b = seasonEnd(i), ws = list(D.workouts).filter(w => D.members[w.uid] && w.d >= a && w.d < b);
+  const by = f => { const m = {}; ws.forEach(w => m[w.uid] = (m[w.uid] || 0) + f(w)); return Object.entries(m).sort((x, y) => y[1] - x[1])[0]; };
+  const types = {}; ws.forEach(w => types[w.type] = (types[w.type] || 0) + 1);
+  const longest = ws.slice().sort((x, y) => y.min - x.min)[0];
+  let bestWeek = null; seasonWeeks(i).filter(w0 => w0 <= weekStart()).forEach(w0 => Object.keys(D.members).forEach(u => { const p = score(u, w0); if (!bestWeek || p > bestWeek.p) bestWeek = { u, p }; }));
+  const prs = list(D.lifts).filter(l => l.pr && l.d >= a && l.d < b && D.members[l.uid]).length;
+  const together = list(D.dates).filter(x => x.when >= a && x.when < b && dateDone(x)).length;
+  return { n: ws.length, h: Math.round(ws.reduce((s, w) => s + w.min, 0) / 6) / 10, top: Object.entries(types).sort((x, y) => y[1] - x[1])[0]?.[0], longest, most: by(() => 1), mins: by(w => w.min), bestWeek, prs, together };
+}
+function openHall() {
+  const si = seasonIdx(), fmt = d => new Date(d).toLocaleDateString('de-DE', { day: 'numeric', month: 'short', year: 'numeric' });
+  const seasons = Array.from({ length: si + 1 }, (_, k) => si - k);
+  const tile = (label, val, sub) => `<div class="htile"><span>${label}</span><b>${val}</b>${sub ? `<em>${sub}</em>` : ''}</div>`;
+  const nm = u => u ? esc(mem(u).name) : '–';
+  const exhibits = seasons.map(i => {
+    const rows = seasonRank(i), cur = i === si, win = cur ? null : seasonWinner(i), st = seasonStats(i), top = rows.slice(0, 3);
+    return `<section class="exhibit" data-i="${i}">
+      <div class="ex-head"><span class="ex-tag">${cur ? 'Aktuelle Saison' : 'Saison ' + (i + 1)}</span>
+        <h4>${cur ? `Saison ${i + 1} läuft` : win ? `${nm(win)}` : 'Unentschieden'}</h4>
+        <p>${fmt(seasonWeeks(i)[0])} – ${fmt(seasonEnd(i) - DAY)}${cur ? ` · noch ${Math.max(1, Math.ceil((seasonEnd(i) - Date.now()) / DAY))} Tage` : win ? ' · Saisonsiegerin' : ''}</p></div>
+      <div class="spot"><div class="podium big hallpod">${[1, 0, 2].map(k => top[k] ? `<div class="pd p${k + 1}"><svg class="av3d" data-u="${top[k].u}" data-place="${k + 1}" data-medal="${top[k].u === win ? 1 : ''}"></svg><div class="pn">${nm(top[k].u)}</div><div class="pp">${top[k].p} P</div></div>` : '<div class="pd"></div>').join('')}</div><div class="plinth"></div></div>
+      <div class="plaque">${ic('trophy')}<div><span>${cur ? 'Preis dieser Saison' : 'Preis'}</span><b>${esc(reward(i))}</b></div></div>
+      <div class="hgrid">
+        ${tile('Workouts', st.n)}${tile('Stunden', String(st.h).replace('.', ','))}
+        ${tile('Top-Sport', esc(st.top || '–'))}${tile('Fleißigste', nm(st.most?.[0]), st.most ? st.most[1] + ' Workouts' : '')}
+        ${tile('Längstes Workout', st.longest ? st.longest.min + ' min' : '–', st.longest ? nm(st.longest.uid) + ' · ' + esc(st.longest.type) : '')}${tile('Beste Woche', st.bestWeek?.p ? st.bestWeek.p + ' P' : '–', st.bestWeek?.p ? nm(st.bestWeek.u) : '')}
+        ${tile('Meiste Minuten', st.mins ? st.mins[1] + ' min' : '–', st.mins ? nm(st.mins[0]) : '')}${tile('Rekorde', st.prs)}
+        ${tile('Zusammen trainiert', st.together + '×')}${tile('Teilnehmerinnen', rows.length)}
+      </div>
+      <div class="hrank">${rows.map((r, k) => `<div class="item"><span class="rank">${k + 1}</span>${av(r.u, 1)}<div class="grow"><div class="t">${nm(r.u)}</div></div><span class="v">${r.p}</span></div>`).join('')}</div>
+    </section>`;
+  }).join('');
+  openSheet(`<div class="hall"><header class="hall-top"><div><p class="eyebrow">Ruhmeshalle</p><h3>${esc(D.meta.name || L.group || '')}</h3></div><button class="hx" data-close aria-label="Schließen">×</button></header>
+    <div class="hall-track" id="hall-track">${exhibits}</div>
+    <div class="hall-nav"><button id="hall-prev" aria-label="Zurück">‹</button><div class="hall-dots">${seasons.map((i, k) => `<i data-k="${k}" class="${k ? '' : 'on'}"></i>`).join('')}</div><button id="hall-next" aria-label="Weiter">›</button></div></div>`, c => {
+    const stops = []; c.querySelectorAll('.hallpod svg.av3d').forEach(sv => stops.push(avatar(sv, mem(sv.dataset.u).color, +sv.dataset.place, false, gearOf(sv.dataset.u, !!sv.dataset.medal))));
+    sheetStop = () => stops.forEach(f => f());
+    const tr = c.querySelector('#hall-track'), dots = [...c.querySelectorAll('.hall-dots i')], cur = () => Math.round(tr.scrollLeft / tr.clientWidth);
+    const go = k => tr.scrollTo({ left: Math.max(0, Math.min(dots.length - 1, k)) * tr.clientWidth, behavior: 'smooth' });
+    c.querySelector('#hall-prev').onclick = () => go(cur() - 1); c.querySelector('#hall-next').onclick = () => go(cur() + 1);
+    dots.forEach(d => d.onclick = () => go(+d.dataset.k));
+    tr.onscroll = () => { const k = cur(); dots.forEach((d, j) => d.classList.toggle('on', j === k)); };
+  });
+}
+
 let lastOrder = null;
 function overtakes(rank) {
   const order = rank.map(r => r.u), pos = u => order.indexOf(u);
@@ -144,11 +268,11 @@ function overtakes(rank) {
 }
 let podiumKey = '', podiumStops = [];
 function renderPodium(el, rows) {
-  const top = rows.slice(0, 3), dancing = u => live(D.status[u]?.session) ? (DANCES[mem(u).dance] ? mem(u).dance : 'dance') : false, key = top.map(r => r.u + mem(r.u).color + dancing(r.u)).join('|');
+  const top = rows.slice(0, 3), dancing = u => live(D.status[u]?.session) ? (DANCES[mem(u).dance] ? mem(u).dance : 'dance') : false, key = top.map(r => r.u + mem(r.u).color + dancing(r.u) + JSON.stringify(gearOf(r.u))).join('|');
   if (key !== podiumKey || !el.querySelector('svg')) {
     podiumStops.forEach(f => f()); podiumStops = []; podiumKey = key;
     el.innerHTML = [1, 0, 2].map(i => top[i] ? `<div class="pd p${i + 1}"><svg class="av3d" data-u="${top[i].u}"></svg><div class="pn">${esc(mem(top[i].u).name)}</div><div class="pp" data-pp="${top[i].u}"></div>${dancing(top[i].u) ? '<div class="plive"><i></i>im Gym</div>' : ''}</div>` : `<div class="pd"></div>`).join('');
-    el.querySelectorAll('svg.av3d').forEach(sv => { const i = top.findIndex(r => r.u === sv.dataset.u); podiumStops.push(avatar(sv, mem(sv.dataset.u).color, i + 1, dancing(sv.dataset.u))); });
+    el.querySelectorAll('svg.av3d').forEach(sv => { const i = top.findIndex(r => r.u === sv.dataset.u); podiumStops.push(avatar(sv, mem(sv.dataset.u).color, i + 1, dancing(sv.dataset.u), gearOf(sv.dataset.u))); });
   }
   top.forEach(r => { const x = el.querySelector(`[data-pp="${r.u}"]`); if (x) x.textContent = r.p + ' P'; });
 }
@@ -230,6 +354,7 @@ function render() {
     }).join('') || `<div class="empty" style="padding:6px 0 4px">Noch kein Gym-Date geplant.</div>`;
     $('h-dates').querySelectorAll('[data-date]').forEach(b => b.onclick = () => toggleDate(b.dataset.date));
 
+    renderDuels();
     const si = seasonIdx(), left = Math.max(1, Math.ceil((seasonEnd(si) - Date.now()) / DAY));
     $('h-season').textContent = si + 1;
     $('h-days').textContent = `noch ${left} ${left > 1 ? 'Tage' : 'Tag'}`;
@@ -245,7 +370,7 @@ function render() {
     $('f-quick').querySelectorAll('.chip').forEach(c => c.onclick = () => { $('f-msg').value = c.textContent; $('f-msg').focus(); });
     $('f-list').innerHTML = (feedArr.slice(0, 60).map(f => {
       const n = `<b>${esc(mem(f.uid).name)}</b>`;
-      const head = { start: `${n} hat ein Workout gestartet`, workout: `${n} hat trainiert`, join: `${n} ist der Gruppe beigetreten`, pr: `${n} hat einen neuen Rekord`, date: f.when < f.d ? `${n} hat ein gemeinsames Training nachgetragen` : `${n} schlägt ein Gym-Date vor`, rest: `${n} macht heute Ruhetag`, badge: `${n} hat ein Abzeichen freigeschaltet` }[f.kind] || n;
+      const head = { start: `${n} hat ein Workout gestartet`, workout: `${n} hat trainiert`, join: `${n} ist der Gruppe beigetreten`, pr: `${n} hat einen neuen Rekord`, duel: `${n} fordert ${esc(mem(f.to).name)} zum Duell heraus`, date: f.when < f.d ? `${n} hat ein gemeinsames Training nachgetragen` : `${n} schlägt ein Gym-Date vor`, rest: `${n} macht heute Ruhetag`, badge: `${n} hat ein Abzeichen freigeschaltet` }[f.kind] || n;
       let box = '';
       if (f.w) box = `<div class="wk">${f.w.src === 'strava' ? '<span class="pill" style="background:#fc520022;color:#fc7a3c">Strava</span> ' : ''}${esc(f.w.type)} · ${f.w.min} min · <b>+${pts(f.w)} Punkte</b>${f.w.at ? `<br><span class="muted">nachgetragen für ${new Date(f.w.at).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</span>` : ''}${f.w.note ? `<br><span class="muted">${esc(f.w.note)}</span>` : ''}</div>`;
       if (f.kind === 'badge' && badgeById(f.b)) box = `<div class="wk badgebox">${badgeIcon(badgeById(f.b), 1)}<div><b>${badgeById(f.b).t}</b><br><span class="muted">${badgeById(f.b).s}</span></div></div>`;
@@ -289,7 +414,8 @@ function render() {
     $('p-account').innerHTML = `<div class="item" style="padding:0">${av(me(), 1)}<div class="grow"><div class="t">${esc(L.name)}</div><div class="s">angemeldet in ${esc(D.meta.name || L.group || '')}</div></div><button class="pill" id="p-pin">PIN ändern</button></div>`;
     $('p-pin').onclick = changePinSheet;
     const myDance = DANCES[mem(me()).dance] ? mem(me()).dance : 'dance';
-    $('p-account').insertAdjacentHTML('beforeend', `<div class="dancepick"><span class="s">Deine Figur im Gym</span><div class="seg">${Object.entries(DANCES).map(([k, t]) => `<button class="${k === myDance ? 'on' : ''}" data-dance="${k}">${t}</button>`).join('')}</div></div>`);
+    $('p-account').insertAdjacentHTML('beforeend', `<div class="dancepick"><span class="s">Deine Podest-Figur</span><button class="pill" id="p-gear">Figur gestalten</button></div><div class="dancepick"><span class="s">Deine Figur im Gym</span><div class="seg">${Object.entries(DANCES).map(([k, t]) => `<button class="${k === myDance ? 'on' : ''}" data-dance="${k}">${t}</button>`).join('')}</div></div>`);
+    $('p-gear').onclick = gearSheet;
     $('p-account').querySelectorAll('[data-dance]').forEach(b => b.onclick = () => db.set(P(`members/${me()}/dance`), b.dataset.dance).then(() => toast(`Deine Figur ${b.dataset.dance === 'twerk' ? 'twerkt' : 'tanzt'} jetzt, wenn du trainierst`)));
     const mlist = Object.keys(D.members).sort((a, b) => (D.members[a].joined || 0) - (D.members[b].joined || 0));
     $('p-members').innerHTML = mlist.map(u => `<div class="item">${av(u, 1)}<div class="grow"><div class="t">${esc(mem(u).name)}${u === me() ? ' <span class="muted">(du)</span>' : ''}</div><div class="s">${u === D.admin ? 'Admin · ' : ''}dabei seit ${new Date(D.members[u].joined || Date.now()).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}</div></div>${isAdmin && u !== me() ? `<button class="pill" data-reset="${u}">PIN</button> <button class="pill danger" data-kick="${u}">Entfernen</button>` : ''}</div>`).join('');
@@ -481,6 +607,9 @@ $('f-form').onsubmit = async e => {
   catch (err) { inp.value = t; toast('Senden fehlgeschlagen: ' + (err.code || err.message || 'unbekannt')); }
 };
 $('p-recap').onclick = () => showRecap(weekStart(weekStart() - 3 * DAY));
+$('h-newduel').onclick = duelSheet;
+$('h-hall').onclick = openHall;
+$('p-hall').onclick = openHall;
 $('p-season').onclick = () => seasonIdx() > 0 ? showSeason(seasonIdx() - 1) : toast('Die erste Saison läuft noch');
 $('p-add').onclick = () => workoutSheet({ title: 'Workout nachtragen', showDate: true, when: Date.now() - 36e5 });
 $('p-invite').onclick = () => {
@@ -607,7 +736,7 @@ function showSeason(i) {
     <button class="btn primary" data-close>Auf in die nächste Saison</button></div>`, c => {
     const el = c.querySelector('#s-podium'), top = rows.slice(0, 3), stops = [];
     el.innerHTML = [1, 0, 2].map(k => top[k] ? `<div class="pd p${k + 1}"><svg class="av3d" data-u="${top[k].u}"></svg><div class="pn">${esc(mem(top[k].u).name)}</div><div class="pp">${top[k].p} P</div></div>` : '<div class="pd"></div>').join('');
-    el.querySelectorAll('svg.av3d').forEach(sv => stops.push(avatar(sv, mem(sv.dataset.u).color, top.findIndex(r => r.u === sv.dataset.u) + 1)));
+    el.querySelectorAll('svg.av3d').forEach(sv => stops.push(avatar(sv, mem(sv.dataset.u).color, top.findIndex(r => r.u === sv.dataset.u) + 1, false, gearOf(sv.dataset.u, sv.dataset.u === win))));
     sheetStop = () => stops.forEach(f => f());
   });
 }
@@ -642,6 +771,8 @@ let cmtRedraw = null;
 async function cleanFeed() {
   try {
     const all = await db.get(P('feed')) || {}, old = Date.now() - FEED_TTL, isAdmin = D.admin === me();
+    const ds = await db.get(P('duels')) || {};
+    for (const [k, x] of Object.entries(ds)) if (x.end < Date.now() - 7 * DAY && (x.from === me() || x.to === me() || isAdmin)) await db.set(P('duels/' + k), null);
     for (const [k, f] of Object.entries(all)) if (f.d < old && (f.uid === me() || isAdmin)) await db.set(P('feed/' + k), null);
   } catch (e) { console.warn('cleanFeed', e); }
 }
@@ -753,7 +884,7 @@ function connect() {
   on('status', 'status', prev => { for (const u in D.status) if (u !== me() && live(D.status[u]?.session) && !live(prev[u]?.session)) toast(`${mem(u).name} ist jetzt im Gym`); checkForgotten(); });
   db.listen(P('admin'), v => { D.admin = v; render(); });
   db.listen(P('meta'), v => { D.meta = v || {}; render(); });
-  on('workouts', 'workouts', checkBadges); on('lifts', 'lifts', checkBadges); on('dates', 'dates', checkBadges); on('rest', 'rest'); on('strava', 'strava');
+  on('workouts', 'workouts', checkBadges); on('lifts', 'lifts', checkBadges); on('dates', 'dates', checkBadges); on('rest', 'rest'); on('duels', 'duels', prev => { for (const k in D.duels) { const x = D.duels[k]; if (!prev[k] && x.to === me()) toast(`${mem(x.from).name} fordert dich zum Duell heraus!`); if (prev[k] && !prev[k].acc && x.acc && x.from === me()) toast(`${mem(x.to).name} hat dein Duell angenommen`); } }); on('strava', 'strava');
   db.listenLast(P('feed'), 100, v => {
     const prev = D.feed; D.feed = v || {};
     if (booted) for (const k in D.feed) { const f = D.feed[k];

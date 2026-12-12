@@ -71,6 +71,14 @@
           "$pid": {
             ".write": false
           }
+        },
+        "duels": {
+          "$id": {
+            ".write": "auth != null && ((!data.exists() && root.child('claims/'+$crew+'/'+newData.child('from').val()+'/'+auth.uid).exists()) || (data.exists() && !newData.exists() && (root.child('claims/'+$crew+'/'+data.child('from').val()+'/'+auth.uid).exists() || root.child('claims/'+$crew+'/'+data.child('to').val()+'/'+auth.uid).exists() || root.child('claims/'+$crew+'/'+root.child('crews/'+$crew+'/admin').val()+'/'+auth.uid).exists())) || (data.exists() && newData.exists() && root.child('claims/'+$crew+'/'+data.child('from').val()+'/'+auth.uid).exists()))",
+            "acc": {
+              ".write": "root.child('claims/'+$crew+'/'+data.parent().child('to').val()+'/'+auth.uid).exists()"
+            }
+          }
         }
       }
     },

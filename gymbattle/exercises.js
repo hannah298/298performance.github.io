@@ -209,6 +209,41 @@ function draw(st, t) {
   const hp = proj(head);
   items.push({ d: hp.d, s: `<circle cx="${hp.x.toFixed(1)}" cy="${hp.y.toFixed(1)}" r="${(12 * hp.f).toFixed(1)}" fill="url(#${st.gid})"/>` });
 
+  // Zubehör (Figuren gestalten)
+  const g = ex.gear || {};
+  if (g.head || g.face || g.back || g.medal) {
+    const U = up.map(x => x / n), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const nz = v => { const m = Math.hypot(...v) || 1; return v.map(x => x / m); };
+    const F = nz([1, 0, 0].map((x, i) => x - U[i] * U[0])), S = nz([U[1] * F[2] - U[2] * F[1], U[2] * F[0] - U[0] * F[2], U[0] * F[1] - U[1] * F[0]]);
+    const at = (o, u = 0, f = 0, sd = 0) => o.map((x, i) => x + U[i] * u + F[i] * f + S[i] * sd);
+    const ring = (c, r, w, colr, N = 16, extra = 0.5) => { for (let i = 0; i < N; i++) { const a0 = i / N * 2 * Math.PI, a1 = (i + 1) / N * 2 * Math.PI;
+      line(at(c, 0, Math.cos(a0) * r, Math.sin(a0) * r), at(c, 0, Math.cos(a1) * r, Math.sin(a1) * r), w, colr, extra); } };
+    const poly = (pts, colr, extra) => { const ps = pts.map(proj); items.push({ d: ps.reduce((a, p) => a + p.d, 0) / ps.length + extra, s: `<polygon points="${ps.map(p => p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' ')}" fill="${colr}" stroke="none"/>` }); };
+    if (g.back === 'cape') {
+      const sL = q.s1, sR = q['s-1'], pL = q.p1, pR = q['p-1'];
+      poly([at(sL, 0, -5), at(sR, 0, -5), at(pR, -26, -16, -6), at(pL, -26, -16, 6)], '#6d28d9', -14);
+      line(at(sL, 0, -5), at(sR, 0, -5), 6, '#8b5cf6', -13);
+    }
+    if (g.medal) {
+      const chest = at(sM.map((x, i) => x + (pM[i] - x) * 0.32), 0, 12);
+      line(at(q.s1, 2, 4), chest, 2.5, '#ef4444', 2); line(at(q['s-1'], 2, 4), chest, 2.5, '#3b82f6', 2);
+      ball(chest, 6.5, '#fbbf24', 3); ball(at(chest, 1, 0.5), 3.2, '#fde68a', 3.2);
+    }
+    if (g.head === 'cap') {
+      line(at(head, 6, -1), at(head, 6, 2), 23, '#2e1065', 1);
+      line(at(head, 3, 6), at(head, 3, 19), 5, '#a78bfa', 2);
+    } else if (g.head === 'band') {
+      ring(at(head, 4), 12.4, 3.6, '#f0abfc');
+    } else if (g.head === 'crown') {
+      const c = at(head, 10); ring(c, 9, 3.4, '#fbbf24', 12);
+      for (let i = 0; i < 5; i++) { const a = i / 5 * 2 * Math.PI, b = at(c, 0, Math.cos(a) * 9, Math.sin(a) * 9); line(b, at(b, 8), 2.6, '#fbbf24', 0.6); ball(at(b, 8.5), 2, '#fde68a', 0.7); }
+    }
+    if (g.face === 'shades') {
+      for (const sd of [5, -5]) ball(at(head, 2, 11, sd), 3.6, '#0f0d17', 2);
+      line(at(head, 2, 11.5, 5), at(head, 2, 11.5, -5), 1.6, '#0f0d17', 2);
+    }
+  }
+
   // Gewichte
   const W1 = q.w1, W2 = q['w-1'], gray = '#9aa3b2', dark = '#5b6372';
   if (ex.load === 'barbell') {
@@ -246,10 +281,15 @@ const TWERK = {
   a: { s: [122, 92], p: [88, 132], k: [114, 162, 24], f: [104, 200, 26], e: [128, 122, 22], w: [118, 156, 22] },
   b: { s: [124, 98], p: [80, 120], k: [112, 160, 24], f: [104, 200, 26], e: [128, 126, 22], w: [118, 156, 22] }
 };
+export const GEAR = {
+  head: { cap: 'Cap', band: 'Stirnband', crown: 'Krone' },
+  face: { shades: 'Sonnenbrille' },
+  back: { cape: 'Umhang' }
+};
 export const DANCES = { dance: 'Tanzen', twerk: 'Twerken' };
 export const PODIUM_H = { 1: 46, 2: 30, 3: 18 };
-export function avatar(svg, color, place, dancing = false) {
+export function avatar(svg, color, place, dancing = false, gear = null) {
   const h = PODIUM_H[place], ps = dancing === 'twerk' ? TWERK : dancing ? DANCE : POSES[place];
-  const ex = { color, a: up(ps.a, h), b: up(ps.b, h), box: [[66, 134, 200 - h, 200]], boxColors: ['#2b2540', '#3d3360', '#1d1930', '#241f38'] };
+  const ex = { color, gear, a: up(ps.a, h), b: up(ps.b, h), box: [[66, 134, 200 - h, 200]], boxColors: ['#2b2540', '#3d3360', '#1d1930', '#241f38'] };
   return figure(svg, ex, { viewBox: '30 -62 140 267', yaw: 0.45 + place * 0.1, spin: dancing ? 0.012 : 0.003, phase: place * 400, period: dancing === 'twerk' ? 230 : dancing ? 420 : 1300 });
 }
