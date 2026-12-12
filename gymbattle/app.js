@@ -67,7 +67,27 @@ const CHAL_POOL = [
   { id: 'mon', ic: 'check', t: 'Starker Start', s: 'am Montag trainieren', f: w => w.some(x => new Date(x.d).getDay() === 1) },
   { id: 'calm', ic: 'sparkle', t: 'Achtsam', s: 'Yoga, Pilates oder Dehnen', f: w => w.some(x => ['Yoga', 'Pilates', 'Dehnen'].includes(x.type)) },
   { id: 'new', ic: 'medal', t: 'Mal was Neues', s: 'eine Sportart, die du diesen Monat noch nicht hattest', f: (w, l, u) => w.some(x => !wl(u).some(y => y.type === x.type && y.d < x.d && x.d - y.d < 30 * DAY)) },
-  { id: 'team', ic: 'users', t: 'Gym-Date', s: 'zusammen trainieren – alle, die dabei waren, bekommen +25', shared: true, f: (w, l, u) => w.some(x => list(D.dates).some(dt => dayKey(dt.when) === dayKey(x.d) && dateDone(dt) && dateCrew(dt).includes(u))) }
+  { id: 'team', ic: 'users', t: 'Gym-Date', s: 'zusammen trainieren – alle, die dabei waren, bekommen +25', shared: true, f: (w, l, u) => w.some(x => list(D.dates).some(dt => dayKey(dt.when) === dayKey(x.d) && dateDone(dt) && dateCrew(dt).includes(u))) },
+  { id: 'w4', ic: 'flame', t: '4 Workouts', s: 'diese Woche', f: w => w.length >= 4 },
+  { id: 'm200', ic: 'clock', t: '200 Minuten', s: 'Trainingszeit', f: w => mins(w) >= 200 },
+  { id: 'days5', ic: 'target', t: '5 Tage aktiv', s: 'an 5 verschiedenen Tagen', f: w => dayKeys(w).size >= 5 },
+  { id: 'hard3', ic: 'bolt', t: '3× hart', s: 'hohe Intensität', f: w => w.filter(x => x.int >= 1.6).length >= 3 },
+  { id: 'double', ic: 'layers', t: 'Doppelschicht', s: '2 Workouts an einem Tag', f: w => { const c = {}; return w.some(x => (c[dayKey(x.d)] = (c[dayKey(x.d)] || 0) + 1) >= 2); } },
+  { id: 'quick', ic: 'bolt', t: 'Quickies', s: '2 kurze Workouts bis 30 Minuten', f: w => w.filter(x => x.min <= 30).length >= 2 },
+  { id: 'lunch', ic: 'sun', t: 'Mittagspause', s: 'ein Workout zwischen 11 und 14 Uhr', f: w => w.some(x => { const h = hourOf(x); return h >= 11 && h < 14; }) },
+  { id: 'sun', ic: 'star', t: 'Sonntagsform', s: 'am Sonntag trainieren', f: w => w.some(x => new Date(x.d).getDay() === 0) },
+  { id: 'fri', ic: 'moon', t: 'Feierabend-Freitag', s: 'Freitag nach 16 Uhr trainieren', f: w => w.some(x => new Date(x.d).getDay() === 5 && hourOf(x) >= 16) },
+  { id: 'swim', ic: 'heart', t: 'Ab ins Wasser', s: 'Schwimmen oder Aqua-Fitness', f: w => w.some(x => ['Schwimmen', 'Aqua-Fitness'].includes(x.type)) },
+  { id: 'run2', ic: 'heart', t: 'Runner', s: '2× Laufen oder Laufband', f: w => w.filter(x => ['Laufen', 'Laufband'].includes(x.type)).length >= 2 },
+  { id: 'bike', ic: 'heart', t: 'Auf dem Rad', s: 'Radfahren oder Spinning', f: w => w.some(x => ['Radfahren', 'Spinning'].includes(x.type)) },
+  { id: 'cardio150', ic: 'heart', t: '150 Minuten Cardio', s: 'zusammengerechnet', f: w => mins(w.filter(isCardio)) >= 150 },
+  { id: 'dancecls', ic: 'sparkle', t: 'Kursliebe', s: 'ein Kurs oder Tanz-Workout', f: w => w.some(x => Object.keys(ACT_GROUPS['Kurse & Tanz']).includes(x.type)) },
+  { id: 'outdoor', ic: 'mountain', t: 'Raus an die Luft', s: 'eine Outdoor-Aktivität', f: w => w.some(x => Object.keys(ACT_GROUPS['Outdoor']).includes(x.type) || ['Laufen', 'Radfahren', 'Walking', 'Nordic Walking', 'Spaziergang'].includes(x.type)) },
+  { id: 'ball', ic: 'users', t: 'Ballgefühl', s: 'eine Ballsportart', f: w => w.some(x => Object.keys(ACT_GROUPS['Ballsport']).includes(x.type)) },
+  { id: 'fight', ic: 'bolt', t: 'Fighter', s: 'Boxen, Kickboxen oder Kampfsport', f: w => w.some(x => Object.keys(ACT_GROUPS['Kampfsport']).includes(x.type)) },
+  { id: 'legday', ic: 'dumbbell', t: 'Leg Day', s: 'einen Satz Beine & Po im Kraft-Bereich', f: (w, lifts) => lifts.some(l => byId(l.ex)?.cat === 'Beine & Po') },
+  { id: 'upper', ic: 'dumbbell', t: 'Oberkörper-Tag', s: 'einen Satz Oberkörper im Kraft-Bereich', f: (w, lifts) => lifts.some(l => byId(l.ex)?.cat === 'Oberkörper') },
+  { id: 'pr2', ic: 'trophy', t: 'Doppelrekord', s: '2 neue Rekorde', f: (w, lifts) => lifts.filter(l => l.pr).length >= 2 },
 ];
 const CHALS_PER_WEEK = 6;
 const chalsFor = (w0 = weekStart()) => {
@@ -376,11 +396,16 @@ function overtakes(rank) {
 let podiumKey = '', podiumStops = [];
 function renderPodium(el, rows, girls = false) {
   const gear = u => girls ? gearOf(u, girlsChamp(u) ? 'rose' : false) : gearOf(u);
-  const top = rows.slice(0, 3), dancing = u => live(D.status[u]?.session) ? (DANCES[mem(u).dance] ? mem(u).dance : 'dance') : false, key = (girls ? 'g' : '') + top.map(r => r.u + mem(r.u).color + dancing(r.u) + JSON.stringify(gear(r.u))).join('|');
+  // Gleichstand: gleiche Punkte teilen sich einen Podestplatz (max. 3 Figuren pro Platz)
+  const groups = []; rows.forEach(r => { const g = groups[groups.length - 1]; if (g && g[0].p === r.p) g.push(r); else groups.push([r]); });
+  const places = groups.slice(0, 3).map(g => g.slice(0, 3)), top = places.flat();
+  const placeOf = u => places.findIndex(g => g.some(r => r.u === u)) + 1;
+  const dancing = u => live(D.status[u]?.session) ? (DANCES[mem(u).dance] ? mem(u).dance : 'dance') : false, key = (girls ? 'g' : '') + places.map(g => g.map(r => r.u + mem(r.u).color + dancing(r.u) + JSON.stringify(gear(r.u))).join(',')).join('|');
   if (key !== podiumKey || !el.querySelector('svg')) {
     podiumStops.forEach(f => f()); podiumStops = []; podiumKey = key;
-    el.innerHTML = [1, 0, 2].map(i => top[i] ? `<div class="pd p${i + 1}" data-pts="${top[i].u}"><svg class="av3d" data-u="${top[i].u}"></svg><div class="pn">${esc(mem(top[i].u).name)}</div><div class="pp" data-pp="${top[i].u}"></div>${dancing(top[i].u) ? '<div class="plive"><i></i>im Gym</div>' : ''}</div>` : `<div class="pd"></div>`).join('');
-    el.querySelectorAll('svg.av3d').forEach(sv => { const i = top.findIndex(r => r.u === sv.dataset.u); podiumStops.push(avatar(sv, mem(sv.dataset.u).color, i + 1, dancing(sv.dataset.u), gear(sv.dataset.u))); });
+    el.style.gridTemplateColumns = [1, 0, 2].map(i => ((places[i]?.length || 1) * (i === 0 ? 1.12 : 1)).toFixed(2) + 'fr').join(' ');
+    el.innerHTML = [1, 0, 2].map(i => places[i] ? `<div class="pd p${i + 1} ${places[i].length > 1 ? 'tie' : ''}"><div class="pgrp">${places[i].map(r => `<div class="pm" data-pts="${r.u}"><svg class="av3d" data-u="${r.u}"></svg><div class="pn">${esc(mem(r.u).name)}</div><div class="pp" data-pp="${r.u}"></div>${dancing(r.u) ? '<div class="plive"><i></i>im Gym</div>' : ''}</div>`).join('')}</div></div>` : `<div class="pd"></div>`).join('');
+    el.querySelectorAll('svg.av3d').forEach(sv => podiumStops.push(avatar(sv, mem(sv.dataset.u).color, placeOf(sv.dataset.u), dancing(sv.dataset.u), gear(sv.dataset.u))));
   }
   top.forEach(r => { const x = el.querySelector(`[data-pp="${r.u}"]`); if (x) x.textContent = r.p + ' P'; });
 }
@@ -477,7 +502,8 @@ function render() {
       e.onclick = ev => { if (Math.hypot(ev.clientX - (e._x ?? ev.clientX), ev.clientY - (e._y ?? ev.clientY)) > 10) return; pointsSheet(e.dataset.pts); };
     });
     if (!girls) overtakes(rank);
-    $('h-rank').innerHTML = rank.map((r, i) => `<div class="item tap" data-pts="${r.u}"><span class="rank">${i + 1}</span>${av(r.u, 1)}<div class="grow"><div class="t">${esc(mem(r.u).name)}${crown(r.u)}${r.u === me() ? ' <span class="muted">(du)</span>' : ''}</div><div class="barw"><b style="width:${r.p / max * 100}%"></b></div></div><div class="vv"><span class="v">${r.p}</span><span class="s">${r.lp ? `<b class="lp">+${r.lp} live</b> · ` : ''}+${score(r.u) + r.lp} diese Woche</span></div></div>`).join('');
+    const dense = p => new Set(rank.filter(x => x.p > p).map(x => x.p)).size + 1;
+    $('h-rank').innerHTML = rank.map((r, i) => `<div class="item tap" data-pts="${r.u}"><span class="rank">${dense(r.p)}</span>${av(r.u, 1)}<div class="grow"><div class="t">${esc(mem(r.u).name)}${crown(r.u)}${r.u === me() ? ' <span class="muted">(du)</span>' : ''}</div><div class="barw"><b style="width:${r.p / max * 100}%"></b></div></div><div class="vv"><span class="v">${r.p}</span><span class="s">${r.lp ? `<b class="lp">+${r.lp} live</b> · ` : ''}+${score(r.u) + r.lp} diese Woche</span></div></div>`).join('');
   }
 
   if (view === 'feed') {
