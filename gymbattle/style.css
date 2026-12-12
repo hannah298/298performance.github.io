@@ -181,7 +181,7 @@ svg.av3d{width:100%;height:auto;aspect-ratio:140/267;display:block;cursor:grab}
 /* Figur gestalten */
 .gearprev{display:flex;justify-content:center;background:radial-gradient(ellipse at 50% 40%,#7c3aed33,transparent 70%);border-radius:18px;margin:0 0 6px}
 .gearprev svg{width:46%;max-width:190px}
-.seg.wrap{flex-wrap:wrap;border-radius:16px;gap:2px}
+.seg.multi{flex-wrap:wrap;border-radius:16px;gap:2px}
 .seg button.locked{opacity:.45}.seg button .ico{width:12px;height:12px;vertical-align:-1px;margin-right:3px}
 /* Duelle */
 .card.duel{padding:14px 16px}

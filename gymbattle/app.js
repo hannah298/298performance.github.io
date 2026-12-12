@@ -182,17 +182,19 @@ const champion = u => { const i = seasonIdx(); return i > 0 && seasonWinner(i - 
 const gearOf = (u, medal = champion(u)) => ({ ...(mem(u).gear || {}), medal: !!medal });
 const GEAR_REQ = {
   cap: { t: 'frei' }, band: { t: 'frei' },
+  chain: { t: '5 Abzeichen', ok: u => Object.keys(owned(u)).length >= 5 },
+  wings: { t: '12 Abzeichen', ok: u => Object.keys(owned(u)).length >= 12 },
   shades: { t: '3 Abzeichen', ok: u => Object.keys(owned(u)).length >= 3 },
   cape: { t: '8 Abzeichen', ok: u => Object.keys(owned(u)).length >= 8 },
   crown: { t: 'eine Woche gewinnen', ok: u => !!owned(u).win1 || pastWeeks(52).some(w0 => weekWinner(w0) === u) }
 };
 const gearOk = (u, item) => !GEAR_REQ[item]?.ok || GEAR_REQ[item].ok(u);
 function gearSheet() {
-  const cur = { head: null, face: null, back: null, ...(mem(me()).gear || {}) };
-  const row = (slot, label) => `<label>${label}</label><div class="seg wrap" data-slot="${slot}"><button data-item="" class="${!cur[slot] ? 'on' : ''}">Nichts</button>${Object.entries(GEAR[slot]).map(([k, t]) => {
+  const cur = { head: null, face: null, neck: null, back: null, ...(mem(me()).gear || {}) };
+  const row = (slot, label) => `<label>${label}</label><div class="seg multi" data-slot="${slot}"><button data-item="" class="${!cur[slot] ? 'on' : ''}">Nichts</button>${Object.entries(GEAR[slot]).map(([k, t]) => {
     const ok = gearOk(me(), k); return `<button data-item="${k}" class="${cur[slot] === k ? 'on' : ''} ${ok ? '' : 'locked'}" ${ok ? '' : `data-why="${GEAR_REQ[k].t}"`}>${ok ? '' : ic('lock')}${t}</button>`; }).join('')}</div>`;
   openSheet(`<h3>Figur gestalten</h3><div class="gearprev"><svg class="av3d" id="s-prev"></svg></div>
-    ${row('head', 'Kopf')}${row('face', 'Gesicht')}${row('back', 'Rücken')}
+    ${row('head', 'Kopf')}${row('face', 'Gesicht')}${row('neck', 'Hals')}${row('back', 'Rücken')}
     <p class="muted" style="font-size:12px;margin:10px 0">Die Saisonsiegerin trägt automatisch die goldene Medaille – bis zur nächsten Siegerehrung.</p>
     <div class="row"><button class="btn" data-close>Abbrechen</button><button class="btn primary" id="s-ok">Speichern</button></div>`, c => {
     let stop = null; const draw = () => { stop?.(); stop = avatar(c.querySelector('#s-prev'), mem(me()).color, 1, false, { ...cur, medal: champion(me()) }); };
@@ -202,7 +204,7 @@ function gearSheet() {
       const slot = b.parentElement.dataset.slot; cur[slot] = b.dataset.item || null;
       b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); draw();
     });
-    c.querySelector('#s-ok').onclick = async () => { await db.set(P(`members/${me()}/gear`), { head: cur.head, face: cur.face, back: cur.back }); closeSheet(); toast('Deine Figur ist gespeichert'); };
+    c.querySelector('#s-ok').onclick = async () => { await db.set(P(`members/${me()}/gear`), { head: cur.head, face: cur.face, neck: cur.neck, back: cur.back }); closeSheet(); toast('Deine Figur ist gespeichert'); };
   });
 }
 
@@ -234,8 +236,8 @@ function duelSheet() {
   if (!others.length) return toast('Lade erst jemanden in die Gruppe ein');
   openSheet(`<h3>Zum Duell herausfordern</h3>
     <label>Gegen wen?</label><div class="chips" id="s-opp">${others.map((u, i) => `<button type="button" class="chip ${i ? '' : 'on'}" data-u="${u}">${esc(mem(u).name)}</button>`).join('')}</div>
-    <label>Wer hat mehr …</label><div class="seg wrap" id="s-met">${Object.entries(DUEL_M).map(([k, m], i) => `<button data-m="${k}" class="${i ? '' : 'on'}">${m.t}</button>`).join('')}</div>
-    <label>Wie lange?</label><div class="seg wrap" id="s-len"><button data-l="week" class="on">Bis Sonntag</button><button data-l="3">3 Tage</button><button data-l="7">7 Tage</button></div>
+    <label>Wer hat mehr …</label><div class="seg multi" id="s-met">${Object.entries(DUEL_M).map(([k, m], i) => `<button data-m="${k}" class="${i ? '' : 'on'}">${m.t}</button>`).join('')}</div>
+    <label>Wie lange?</label><div class="seg multi" id="s-len"><button data-l="week" class="on">Bis Sonntag</button><button data-l="3">3 Tage</button><button data-l="7">7 Tage</button></div>
     <label>Einsatz (optional)</label><input id="s-stake" maxlength="80" placeholder="z. B. Verliererin zahlt einen Kaffee">
     <div class="chips" id="s-sugg">${STAKES.map(t => `<button type="button" class="chip">${t}</button>`).join('')}</div>
     <div class="row"><button class="btn" data-close>Abbrechen</button><button class="btn primary" id="s-ok">Herausfordern</button></div>`, c => {
