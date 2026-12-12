@@ -241,9 +241,15 @@ const DANCE = {
   a: { s: [96, 58], p: [104, 113], kL: [112, 156], kR: [98, 158], f: [100, 200], eL: [104, 34, 30], wL: [112, 8, 36], eR: [100, 84, 26], wR: [114, 100, 30] },
   b: { s: [104, 58], p: [96, 113], kL: [98, 158], kR: [112, 156], f: [100, 200], eL: [100, 84, 26], wL: [114, 100, 30], eR: [104, 34, 30], wR: [112, 8, 36] }
 };
+// Twerken: tief in die Hocke, Hände auf den Knien, Po wippt nach hinten oben
+const TWERK = {
+  a: { s: [122, 92], p: [88, 132], k: [114, 162, 24], f: [104, 200, 26], e: [128, 122, 22], w: [118, 156, 22] },
+  b: { s: [124, 98], p: [80, 120], k: [112, 160, 24], f: [104, 200, 26], e: [128, 126, 22], w: [118, 156, 22] }
+};
+export const DANCES = { dance: 'Tanzen', twerk: 'Twerken' };
 export const PODIUM_H = { 1: 46, 2: 30, 3: 18 };
 export function avatar(svg, color, place, dancing = false) {
-  const h = PODIUM_H[place], ps = dancing ? DANCE : POSES[place];
+  const h = PODIUM_H[place], ps = dancing === 'twerk' ? TWERK : dancing ? DANCE : POSES[place];
   const ex = { color, a: up(ps.a, h), b: up(ps.b, h), box: [[66, 134, 200 - h, 200]], boxColors: ['#2b2540', '#3d3360', '#1d1930', '#241f38'] };
-  return figure(svg, ex, { viewBox: '30 -62 140 267', yaw: 0.45 + place * 0.1, spin: dancing ? 0.012 : 0.003, phase: place * 400, period: dancing ? 420 : 1300 });
+  return figure(svg, ex, { viewBox: '30 -62 140 267', yaw: 0.45 + place * 0.1, spin: dancing ? 0.012 : 0.003, phase: place * 400, period: dancing === 'twerk' ? 230 : dancing ? 420 : 1300 });
 }
