@@ -283,3 +283,5 @@ svg.av3d{width:100%;height:auto;aspect-ratio:140/267;display:block;cursor:grab}
 .pit.bonus>.ico,.pit.bonus>span{color:#f0abfc}.pit.live>.ico,.pit.live>span{color:var(--live)}
 #h-podium [data-pts]{cursor:pointer}
 .pgrp{display:flex;gap:0;align-items:flex-end}.pm{flex:1;min-width:0;cursor:pointer}.pd.tie .pn{font-size:12px}.pd.tie .pp{font-size:11px}
+.row2{display:grid;grid-template-columns:1fr 1.4fr;gap:8px}
+.timer.paused{opacity:.45}

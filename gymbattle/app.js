@@ -109,9 +109,10 @@ const pts = w => Math.round(10 + w.min / 3 * w.int * factor(w.type));
 const e1rm = l => l.kg * (1 + l.reps / 30);
 const fmtKg = n => (Math.round(n * 2) / 2).toLocaleString('de-DE');
 const ago = t => { const m = Math.round((Date.now() - t) / 6e4); return m < 1 ? 'gerade eben' : m < 60 ? `vor ${m} min` : m < 1440 ? `vor ${Math.round(m / 60)} h` : `vor ${Math.round(m / 1440)} T`; };
-const dur = t => { const s = Math.max(0, Math.floor((Date.now() - t) / 1000)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
+const dur = (t, end = Date.now()) => { const s = Math.max(0, Math.floor((end - t) / 1000)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
 // Eine Session zählt nur bis 3 Stunden als „live“ – danach gilt sie als vergessen.
-const live = s => s && Date.now() - s.start < MAX_SESSION ? s : null;
+const elapsed = s => (s.paused || Date.now()) - s.start;
+const live = s => s && elapsed(s) < MAX_SESSION && (!s.paused || Date.now() - s.paused < MAX_SESSION) ? s : null;
 
 let D = { members: {}, status: {}, workouts: {}, feed: {}, lifts: {}, dates: {}, duels: {}, girls: {}, rest: {}, strava: {}, admin: null, meta: {} };
 let view = 'home', seenFeed = +localStorage.getItem('gb2-seen') || Date.now(), booted = false;
@@ -169,7 +170,7 @@ const seasonWeeks = i => Array.from({ length: SEASON_WEEKS }, (_, k) => weekStar
 const seasonEnd = i => weekStart(seasonAnchor() + ((i + 1) * SEASON_WEEKS) * WEEK + 3 * DAY);
 const seasonScore = (u, i) => seasonWeeks(i).filter(w0 => w0 <= weekStart()).reduce((a, w0) => a + score(u, w0), 0);
 // Live-Punkte: laufendes Workout zählt schon mit (Intensität „Normal“ angenommen, endgültig beim Beenden)
-const livePts = u => { const s = live(D.status[u]?.session); const min = s ? Math.floor((Date.now() - s.start) / 6e4) : 0; return min >= 1 ? pts({ type: s.type, min, int: 1.3 }) : 0; };
+const livePts = u => { const s = live(D.status[u]?.session); const min = s ? Math.floor(elapsed(s) / 6e4) : 0; return min >= 1 ? pts({ type: s.type, min, int: 1.3 }) : 0; };
 const isGirl = u => !!D.girls[u];
 const seasonRank = (i, only) => Object.keys(D.members).filter(u => !only || only(u)).map(u => ({ u, lp: i === seasonIdx() ? livePts(u) : 0 })).map(r => ({ ...r, p: seasonScore(r.u, i) + r.lp })).sort((a, b) => b.p - a.p || (D.members[a.u].joined || 0) - (D.members[b.u].joined || 0));
 const seasonWinner = (i, only) => { const r = seasonRank(i, only); return r[0]?.p > 0 && r[0].p > (r[1]?.p ?? -1) ? r[0].u : null; };
@@ -207,7 +208,7 @@ function gearSheet() {
 
 // ---------- Duelle 1 gegen 1 ----------
 const DUEL_M = {
-  min: { t: 'Minuten', f: (ws, u) => ws.reduce((a, w) => a + w.min, 0) + (live(D.status[u]?.session) ? Math.floor((Date.now() - D.status[u].session.start) / 6e4) : 0) },
+  min: { t: 'Minuten', f: (ws, u) => ws.reduce((a, w) => a + w.min, 0) + (live(D.status[u]?.session) ? Math.floor(elapsed(D.status[u].session) / 6e4) : 0) },
   pts: { t: 'Punkte', f: (ws, u) => ws.reduce((a, w) => a + pts(w), 0) + livePts(u) },
   n: { t: 'Workouts', f: ws => ws.length }
 };
@@ -400,7 +401,7 @@ function renderPodium(el, rows, girls = false) {
   const groups = []; rows.forEach(r => { const g = groups[groups.length - 1]; if (g && g[0].p === r.p) g.push(r); else groups.push([r]); });
   const places = groups.slice(0, 3).map(g => g.slice(0, 3)), top = places.flat();
   const placeOf = u => places.findIndex(g => g.some(r => r.u === u)) + 1;
-  const dancing = u => live(D.status[u]?.session) ? (DANCES[mem(u).dance] ? mem(u).dance : 'dance') : false, key = (girls ? 'g' : '') + places.map(g => g.map(r => r.u + mem(r.u).color + dancing(r.u) + JSON.stringify(gear(r.u))).join(',')).join('|');
+  const dancing = u => live(D.status[u]?.session) && !D.status[u].session.paused ? (DANCES[mem(u).dance] ? mem(u).dance : 'dance') : false, key = (girls ? 'g' : '') + places.map(g => g.map(r => r.u + mem(r.u).color + dancing(r.u) + JSON.stringify(gear(r.u))).join(',')).join('|');
   if (key !== podiumKey || !el.querySelector('svg')) {
     podiumStops.forEach(f => f()); podiumStops = []; podiumKey = key;
     el.style.gridTemplateColumns = [1, 0, 2].map(i => ((places[i]?.length || 1) * (i === 0 ? 1.12 : 1)).toFixed(2) + 'fr').join(' ');
@@ -455,23 +456,23 @@ function render() {
     const restToday = D.rest[me()]?.[today], trainedToday = wl(me()).some(w => dayKey(w.d) === today);
     $('h-session').className = 'card session' + (s ? ' active' : '');
     $('h-session').innerHTML = s
-      ? `<div class="state"><span class="pill live">● Live</span>${esc(s.type)} · deine Gruppe sieht dich</div>
-         <div class="timer" data-start="${s.start}">${dur(s.start)}</div>
-         <button class="btn primary" id="h-stop">Workout beenden</button>`
+      ? `<div class="state">${s.paused ? '<span class="pill">Pause</span>' : '<span class="pill live">● Live</span>'}${esc(s.type)} · ${s.paused ? 'pausiert' : 'deine Gruppe sieht dich'}</div>
+         <div class="timer ${s.paused ? 'paused' : ''}" ${s.paused ? '' : `data-start="${s.start}"`}>${dur(s.start, s.paused || Date.now())}</div>
+         <div class="row2"><button class="btn" id="h-pause">${s.paused ? 'Weiter' : 'Pause'}</button><button class="btn primary" id="h-stop">Beenden</button></div>`
       : `<div class="state">${restToday ? 'Heute ist Ruhetag – deine Streak bleibt' : `Streak: ${streak(me())} ${streak(me()) === 1 ? 'Tag' : 'Tage'}`}</div>
          <div class="timer">0:00</div>
          <button class="btn primary" id="h-start">Workout starten</button>
          <button class="restbtn" id="h-late">Vergessenes Workout nachtragen</button>
          ${!restToday && !trainedToday ? `<button class="restbtn" id="h-rest">Ruhetag nehmen · noch ${Math.max(0, restLeft(me()))} diese Woche</button>` : ''}`;
-    if (s) $('h-stop').onclick = stopSession; else { $('h-start').onclick = startSession; $('h-late').onclick = () => $('p-add').click(); $('h-rest') && ($('h-rest').onclick = takeRest); }
+    if (s) { $('h-stop').onclick = stopSession; $('h-pause').onclick = togglePause; } else { $('h-start').onclick = startSession; $('h-late').onclick = () => $('p-add').click(); $('h-rest') && ($('h-rest').onclick = takeRest); }
 
     const others = Object.keys(D.members).filter(u => u !== me());
     const rankOf = u => { const st = D.status[u] || {}; return live(st.session) ? 2 : st.online ? 1 : 0; };
     others.sort((a, b) => rankOf(b) - rankOf(a) || (D.status[b]?.seen || 0) - (D.status[a]?.seen || 0));
     $('h-live').innerHTML = others.map(u => {
       const st = D.status[u] || {}, ss = live(st.session);
-      const txt = ss ? `Im Gym · ${esc(ss.type)}` : D.rest[u]?.[today] ? 'Ruhetag' : st.online ? 'Online' : st.seen ? 'Zuletzt aktiv ' + ago(st.seen) : 'Noch nicht aktiv';
-      const pill = ss ? `<span class="pill live" data-start="${ss.start}">${dur(ss.start).replace(/:\d\d$/, '')} min</span>` : `<span class="pill">${ic('flame')}${streak(u)}</span>`;
+      const txt = ss ? `Im Gym · ${esc(ss.type)}${ss.paused ? ' · Pause' : ''}` : D.rest[u]?.[today] ? 'Ruhetag' : st.online ? 'Online' : st.seen ? 'Zuletzt aktiv ' + ago(st.seen) : 'Noch nicht aktiv';
+      const pill = ss ? `<span class="pill ${ss.paused ? '' : 'live'}" ${ss.paused ? '' : `data-start="${ss.start}"`}>${dur(ss.start, ss.paused || Date.now()).replace(/:\d\d$/, '')} min</span>` : `<span class="pill">${ic('flame')}${streak(u)}</span>`;
       return `<div class="item">${av(u)}<div class="grow"><div class="t">${esc(mem(u).name)}</div><div class="s">${txt}</div></div>${pill}</div>`;
     }).join('') || `<div class="empty">Noch niemand da. Lade deine Freundinnen über das Profil ein.</div>`;
 
@@ -646,9 +647,15 @@ function startSession() {
     };
   });
 }
+function togglePause() {
+  const s = D.status[me()]?.session; if (!s) return;
+  const now = Date.now();
+  const next = s.paused ? { ...s, start: s.start + (now - s.paused), paused: null } : { ...s, paused: now };
+  db.update(P('status/' + me()), { session: next }).catch(e => toast('Fehler: ' + e.message));
+}
 function stopSession() {
   const s = D.status[me()]?.session; if (!s) return;
-  workoutSheet({ title: 'Workout beenden', type: s.type, min: Math.max(1, Math.round((Date.now() - s.start) / 6e4)), onSave: () => db.update(P('status/' + me()), { session: null }) });
+  workoutSheet({ title: 'Workout beenden', type: s.type, min: Math.max(1, Math.round(elapsed(s) / 6e4)), onSave: () => db.update(P('status/' + me()), { session: null }) });
 }
 // Nach 3 Stunden automatisch abmelden und nachfragen, wie lange es wirklich war.
 let askedForgot = false;
