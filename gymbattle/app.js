@@ -472,7 +472,10 @@ function render() {
     $('h-reward').innerHTML = `${ic('trophy')}<div><div class="s">${girls ? 'Preis für die Girls-Siegerin' : 'Preis für die Siegerin'}</div><div class="t">${esc(reward(girls ? 'g' + si : si))}</div></div>`;
     const rank = seasonRank(si, girls ? isGirl : null), max = Math.max(1, ...rank.map(r => r.p));
     renderPodium($('h-podium'), rank, girls);
-    document.querySelectorAll('#h-podium [data-pts] .pn, #h-podium [data-pts] .pp, #h-rank [data-pts]').forEach(e => e.onclick = () => pointsSheet(e.closest('[data-pts]').dataset.pts));
+    document.querySelectorAll('#h-podium [data-pts], #h-rank [data-pts]').forEach(e => {
+      if (!e._pd) { e._pd = 1; e.addEventListener('pointerdown', ev => { e._x = ev.clientX; e._y = ev.clientY; }, true); }
+      e.onclick = ev => { if (Math.hypot(ev.clientX - (e._x ?? ev.clientX), ev.clientY - (e._y ?? ev.clientY)) > 10) return; pointsSheet(e.dataset.pts); };
+    });
     if (!girls) overtakes(rank);
     $('h-rank').innerHTML = rank.map((r, i) => `<div class="item tap" data-pts="${r.u}"><span class="rank">${i + 1}</span>${av(r.u, 1)}<div class="grow"><div class="t">${esc(mem(r.u).name)}${crown(r.u)}${r.u === me() ? ' <span class="muted">(du)</span>' : ''}</div><div class="barw"><b style="width:${r.p / max * 100}%"></b></div></div><div class="vv"><span class="v">${r.p}</span><span class="s">${r.lp ? `<b class="lp">+${r.lp} live</b> · ` : ''}+${score(r.u) + r.lp} diese Woche</span></div></div>`).join('');
   }
