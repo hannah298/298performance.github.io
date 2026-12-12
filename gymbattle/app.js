@@ -103,7 +103,13 @@ const week = (ws, w0 = weekStart()) => ws.filter(w => w.d >= w0 && w.d < w0 + WE
 const firstDone = (u, c, w0) => { const t = week(wl(u), w0), lifts = week(ll(u), w0); const ev = [...t.map(x => x.d), ...lifts.map(x => x.d)].sort((a, b) => a - b);
   for (const d of ev) if (c.f(t.filter(x => x.d <= d), lifts.filter(x => x.d <= d), u)) return d; return null; };
 const winner = (c, w0) => { let best = null; for (const u in D.members) { const t = firstDone(u, c, w0); if (t != null && (!best || t < best.t)) best = { u, t }; } return best; };
-const score = (u, w0) => week(wl(u), w0).reduce((a, w) => a + pts(w), 0) + chalsFor(w0).filter(c => winner(c, w0)?.u === u).length * 25;
+// Zusammen trainiert: Gym-Date mit mind. 2 Zusagen, die an dem Tag beide ein Workout eingetragen haben -> Bonus für jede davon
+const DATE_BONUS = 15;
+const trainedOn = (u, t) => wl(u).some(w => dayKey(w.d) === dayKey(t));
+const dateCrew = x => Object.keys(x.going || {}).filter(u => D.members[u] && trainedOn(u, x.when));
+const dateDone = x => dateCrew(x).length >= 2;
+const dateBonus = (u, w0 = weekStart()) => { const seen = new Set(); return list(D.dates).filter(x => weekStart(x.when) === w0 && dateDone(x) && dateCrew(x).includes(u) && !seen.has(dayKey(x.when)) && seen.add(dayKey(x.when))).length * DATE_BONUS; };
+const score = (u, w0) => dateBonus(u, w0) + week(wl(u), w0).reduce((a, w) => a + pts(w), 0) + chalsFor(w0).filter(c => winner(c, w0)?.u === u).length * 25;
 // ---------- Saisons: 6 Wochen, danach geht es bei 0 los ----------
 const SEASON_WEEKS = 6;
 const REWARDS = ['Die anderen spendieren dir einen Kaffee', 'Ein Protein-Shake geht auf die anderen', 'Du darfst ein Workout für alle aussuchen',
@@ -195,14 +201,15 @@ function render() {
       return `<div class="item">${av(u)}<div class="grow"><div class="t">${esc(mem(u).name)}</div><div class="s">${txt}</div></div>${pill}</div>`;
     }).join('') || `<div class="empty">Noch niemand da. Lade deine Freundinnen über das Profil ein.</div>`;
 
-    const dates = list(D.dates).filter(x => x.when > Date.now() - 2 * 36e5).sort((a, b) => a.when - b.when);
+    const dates = list(D.dates).filter(x => x.when > Date.now() - 3 * DAY).sort((a, b) => a.when - b.when);
     $('h-dates').innerHTML = dates.map(x => {
-      const d = new Date(x.when), going = Object.keys(x.going || {}).filter(u => D.members[u]), mine = going.includes(me());
-      const day = dayKey(x.when) === today ? 'Heute' : dayKey(x.when) === dayKey(Date.now() + DAY) ? 'Morgen' : d.toLocaleDateString('de-DE', { weekday: 'short' });
-      return `<div class="card date"><div class="when"><span>${day}</span><b>${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</b></div>
+      const past = x.when < Date.now() - 2 * 36e5, d = new Date(x.when), going = Object.keys(x.going || {}).filter(u => D.members[u]), mine = going.includes(me());
+      const day = dayKey(x.when) === dayKey(Date.now()) ? 'Heute' : dayKey(x.when) === dayKey(Date.now() - DAY) ? 'Gestern' : dayKey(x.when) === today ? 'Heute' : dayKey(x.when) === dayKey(Date.now() + DAY) ? 'Morgen' : d.toLocaleDateString('de-DE', { weekday: 'short' });
+      return `<div class="card date${past ? ' past' : ''}"><div class="when"><span>${day}</span><b>${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</b></div>
         <div class="grow" style="flex:1;min-width:0"><div class="t">${esc(x.place || 'Gym')}${x.note ? ` · <span class="muted">${esc(x.note)}</span>` : ''}</div>
         <div class="avs">${going.map(u => av(u, 1)).join('')}</div></div>
-        <button class="pill ${mine ? 'btnon' : ''}" data-date="${x.k}">${mine ? 'Dabei' : 'Bin dabei'}</button></div>`;
+        ${dateDone(x) ? `<div class="dbonus">${ic('users')} Zusammen trainiert · +${DATE_BONUS} Punkte für ${dateCrew(x).map(u => esc(mem(u).name)).join(' & ')}</div>` : x.when < Date.now() && mine && !trainedOn(me(), x.when) ? `<div class="dbonus off">Trag dein Workout von dem Tag ein, dann gibt es +${DATE_BONUS}</div>` : ''}</div>
+        <button class="pill ${mine ? 'btnon' : ''}" data-date="${x.k}">${x.when < Date.now() ? (mine ? 'War dabei' : 'Ich war dabei') : (mine ? 'Dabei' : 'Bin dabei')}</button></div>`;
     }).join('') || `<div class="empty" style="padding:6px 0 4px">Noch kein Gym-Date geplant.</div>`;
     $('h-dates').querySelectorAll('[data-date]').forEach(b => b.onclick = () => toggleDate(b.dataset.date));
 
@@ -220,7 +227,7 @@ function render() {
     $('f-quick').querySelectorAll('.chip').forEach(c => c.onclick = () => { $('f-msg').value = c.textContent; $('f-msg').focus(); });
     $('f-list').innerHTML = (feedArr.slice(0, 60).map(f => {
       const n = `<b>${esc(mem(f.uid).name)}</b>`;
-      const head = { start: `${n} hat ein Workout gestartet`, workout: `${n} hat trainiert`, join: `${n} ist der Gruppe beigetreten`, pr: `${n} hat einen neuen Rekord`, date: `${n} schlägt ein Gym-Date vor`, rest: `${n} macht heute Ruhetag`, badge: `${n} hat ein Abzeichen freigeschaltet` }[f.kind] || n;
+      const head = { start: `${n} hat ein Workout gestartet`, workout: `${n} hat trainiert`, join: `${n} ist der Gruppe beigetreten`, pr: `${n} hat einen neuen Rekord`, date: f.when < f.d ? `${n} hat ein gemeinsames Training nachgetragen` : `${n} schlägt ein Gym-Date vor`, rest: `${n} macht heute Ruhetag`, badge: `${n} hat ein Abzeichen freigeschaltet` }[f.kind] || n;
       let box = '';
       if (f.w) box = `<div class="wk">${f.w.src === 'strava' ? '<span class="pill" style="background:#fc520022;color:#fc7a3c">Strava</span> ' : ''}${esc(f.w.type)} · ${f.w.min} min · <b>+${pts(f.w)} Punkte</b>${f.w.at ? `<br><span class="muted">nachgetragen für ${new Date(f.w.at).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</span>` : ''}${f.w.note ? `<br><span class="muted">${esc(f.w.note)}</span>` : ''}</div>`;
       if (f.kind === 'badge' && badgeById(f.b)) box = `<div class="wk badgebox">${badgeIcon(badgeById(f.b), 1)}<div><b>${badgeById(f.b).t}</b><br><span class="muted">${badgeById(f.b).s}</span></div></div>`;
@@ -412,26 +419,27 @@ function liftSheet(exId) {
 $('h-newdate').onclick = () => {
   const d = new Date(Date.now() + 2 * 36e5); d.setMinutes(0);
   const val = `${dayKey(d)}T${String(d.getHours()).padStart(2, '0')}:00`;
-  openSheet(`<h3>Gym-Date vorschlagen</h3>
+  openSheet(`<h3>Gym-Date planen oder nachtragen</h3><p class="muted" style="margin-top:-6px;font-size:13px">Schon zusammen trainiert? Wähl einfach die vergangene Zeit. Wenn mindestens zwei zusagen und an dem Tag ein Workout eingetragen haben, gibt es für jede +${DATE_BONUS} Punkte.</p>
     <label>Wann?</label><input id="s-when" type="datetime-local" value="${val}">
     <label>Wo?</label><input id="s-place" value="${esc(L.lastPlace || '')}" placeholder="z. B. McFit Innenstadt">
     <label>Was steht an? (optional)</label><input id="s-note" placeholder="z. B. Beine">
-    <div class="row"><button class="btn" data-close>Abbrechen</button><button class="btn primary" id="s-ok">Vorschlagen</button></div>`, c => {
+    <div class="row"><button class="btn" data-close>Abbrechen</button><button class="btn primary" id="s-ok">Speichern</button></div>`, c => {
     c.querySelector('#s-ok').onclick = () => {
       const when = new Date(c.querySelector('#s-when').value).getTime();
-      if (!when || when < Date.now() - 36e5) return toast('Bitte eine Zeit in der Zukunft wählen');
+      if (!when) return toast('Bitte eine Zeit wählen');
+      if (when < Date.now() - 14 * DAY) return toast('Nachtragen geht bis 14 Tage zurück');
       const place = c.querySelector('#s-place').value.trim(), note = c.querySelector('#s-note').value.trim(), k = id();
       L.lastPlace = place; saveL();
       db.set(P('dates/' + k), { uid: me(), when, place, note, going: { [me()]: true } });
       db.set(P('feed/' + k), { uid: me(), kind: 'date', when, place, text: note, d: Date.now() });
-      closeSheet(); toast('Gym-Date verschickt');
+      closeSheet(); toast(when < Date.now() ? 'Gym-Date nachgetragen – die anderen können jetzt bestätigen' : 'Gym-Date verschickt');
     };
   });
 };
 function toggleDate(k) {
   const on = D.dates[k]?.going?.[me()];
   db.set(P(`dates/${k}/going/${me()}`), on ? null : true);
-  if (!on) db.set(P('feed/' + id()), { uid: me(), kind: 'msg', text: `Bin dabei beim Gym-Date ${new Date(D.dates[k].when).toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}`, d: Date.now() });
+  if (!on) db.set(P('feed/' + id()), { uid: me(), kind: 'msg', text: `${D.dates[k].when < Date.now() ? "War dabei beim Gym-Date" : "Bin dabei beim Gym-Date"} ${new Date(D.dates[k].when).toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}`, d: Date.now() });
 }
 
 // ---------- Feed / Profil ----------
