@@ -108,10 +108,33 @@ const firstDone = (u, c, w0) => { const t = week(wl(u), w0), lifts = week(ll(u),
 const winner = (c, w0) => { let best = null; for (const u in D.members) { const t = firstDone(u, c, w0); if (t != null && (!best || t < best.t)) best = { u, t }; } return best; };
 // Zusammen trainiert: Gym-Date mit mind. 2 Zusagen, die an dem Tag beide ein Workout eingetragen haben -> Bonus für jede davon
 const DATE_BONUS = 15;
-const trainedOn = (u, t) => wl(u).some(w => dayKey(w.d) === dayKey(t));
-const dateCrew = x => Object.keys(x.going || {}).filter(u => D.members[u] && trainedOn(u, x.when));
+// Zählt als „dabei“: zugesagt ODER ein Workout in der Nähe der Date-Zeit (±4 h). „Trainiert“: Workout am selben Tag bzw. ±12 h oder gerade live im Gym.
+const near = (t, x, h) => Math.abs(t - x) <= h * 36e5;
+const trainedOn = (u, t) => wl(u).some(w => dayKey(w.d) === dayKey(t) || near(w.d, t, 12)) || (!!live(D.status[u]?.session) && near(Date.now(), t, 12));
+const dateCrew = x => Object.keys(D.members).filter(u => (x.going?.[u] || wl(u).some(w => near(w.d - w.min * 6e4, x.when, 4) || near(w.d, x.when, 4))) && trainedOn(u, x.when));
 const dateDone = x => dateCrew(x).length >= 2;
-const dateBonus = (u, w0 = weekStart()) => { const seen = new Set(); return list(D.dates).filter(x => weekStart(x.when) === w0 && dateDone(x) && dateCrew(x).includes(u) && !seen.has(dayKey(x.when)) && seen.add(dayKey(x.when))).length * DATE_BONUS; };
+const dateBonusList = (u, w0 = weekStart()) => { const seen = new Set(); return list(D.dates).filter(x => weekStart(x.when) === w0 && dateDone(x) && dateCrew(x).includes(u) && !seen.has(dayKey(x.when)) && seen.add(dayKey(x.when))); };
+const dateBonus = (u, w0 = weekStart()) => dateBonusList(u, w0).length * DATE_BONUS;
+// Punkte-Übersicht: woher kommen die Punkte?
+function pointsLog(u, i) {
+  const out = [], wks = seasonWeeks(i).filter(w0 => w0 <= weekStart()), INT = { 1: 'locker', 1.3: 'normal', 1.6: 'hart' };
+  for (const w0 of wks) {
+    week(wl(u), w0).forEach(w => out.push({ d: w.d, ic: 'flame', t: w.type, s: `${w.min} min · ${INT[w.int] || 'normal'}${factor(w.type) !== 1 ? ` · ×${String(factor(w.type)).replace('.', ',')}` : ''}${w.note ? ' · ' + w.note : ''}`, p: pts(w) }));
+    chalsFor(w0).forEach(c => { const win = winner(c, w0); if (win?.u === u) out.push({ d: win.t, ic: c.ic, t: `Challenge: ${c.t}`, s: 'als Erste geschafft', p: 25, bonus: 1 }); });
+    dateBonusList(u, w0).forEach(x => out.push({ d: x.when, ic: 'users', t: 'Gym-Date', s: 'zusammen mit ' + dateCrew(x).filter(v => v !== u).map(v => mem(v).name).join(', '), p: DATE_BONUS, bonus: 1 }));
+  }
+  const lp = i === seasonIdx() ? livePts(u) : 0; if (lp) out.push({ d: Date.now(), ic: 'bolt', t: 'Läuft gerade', s: `${D.status[u].session.type} · live, endgültig beim Beenden`, p: lp, live: 1 });
+  return out.sort((a, b) => b.d - a.d);
+}
+function pointsSheet(u, i = seasonIdx()) {
+  const log = pointsLog(u, i), total = log.reduce((a, x) => a + x.p, 0), bonus = log.filter(x => x.bonus).reduce((a, x) => a + x.p, 0);
+  const days = []; log.forEach(x => { const k = dayKey(x.d); let g = days.find(d => d.k === k); if (!g) days.push(g = { k, d: x.d, items: [] }); g.items.push(x); });
+  const dl = d => dayKey(d) === dayKey(Date.now()) ? 'Heute' : dayKey(d) === dayKey(Date.now() - DAY) ? 'Gestern' : new Date(d).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+  openSheet(`<div class="ptsh"><div class="item" style="padding:0 0 6px">${av(u)}<div class="grow"><h3 style="margin:0">${esc(mem(u).name)}</h3><div class="s muted">Saison ${i + 1}${u === me() ? ' · deine Punkte' : ''}</div></div><div class="ptot"><b>${total}</b><span>Punkte</span></div></div>
+    <div class="psplit"><div><b>${total - bonus}</b><span>aus Workouts</span></div><div><b>${bonus}</b><span>Bonus</span></div><div><b>${log.filter(x => !x.bonus && !x.live).length}</b><span>Workouts</span></div></div>
+    ${days.map(g => `<div class="pday"><div class="pdh"><span>${dl(g.d)}</span><b>+${g.items.reduce((a, x) => a + x.p, 0)}</b></div>${g.items.map(x => `<div class="pit ${x.bonus ? 'bonus' : ''} ${x.live ? 'live' : ''}">${ic(x.ic)}<div class="grow"><div class="t">${esc(x.t)}</div><div class="s">${esc(x.s)}</div></div><span>+${x.p}</span></div>`).join('')}</div>`).join('') || '<div class="empty">In dieser Saison noch keine Punkte.</div>'}
+    <button class="btn" data-close>Schließen</button></div>`);
+}
 const score = (u, w0) => dateBonus(u, w0) + week(wl(u), w0).reduce((a, w) => a + pts(w), 0) + chalsFor(w0).filter(c => winner(c, w0)?.u === u).length * 25;
 // ---------- Saisons: 6 Wochen, danach geht es bei 0 los ----------
 const SEASON_WEEKS = 6;
@@ -355,7 +378,7 @@ function renderPodium(el, rows, girls = false) {
   const top = rows.slice(0, 3), dancing = u => live(D.status[u]?.session) ? (DANCES[mem(u).dance] ? mem(u).dance : 'dance') : false, key = (girls ? 'g' : '') + top.map(r => r.u + mem(r.u).color + dancing(r.u) + JSON.stringify(gear(r.u))).join('|');
   if (key !== podiumKey || !el.querySelector('svg')) {
     podiumStops.forEach(f => f()); podiumStops = []; podiumKey = key;
-    el.innerHTML = [1, 0, 2].map(i => top[i] ? `<div class="pd p${i + 1}"><svg class="av3d" data-u="${top[i].u}"></svg><div class="pn">${esc(mem(top[i].u).name)}</div><div class="pp" data-pp="${top[i].u}"></div>${dancing(top[i].u) ? '<div class="plive"><i></i>im Gym</div>' : ''}</div>` : `<div class="pd"></div>`).join('');
+    el.innerHTML = [1, 0, 2].map(i => top[i] ? `<div class="pd p${i + 1}" data-pts="${top[i].u}"><svg class="av3d" data-u="${top[i].u}"></svg><div class="pn">${esc(mem(top[i].u).name)}</div><div class="pp" data-pp="${top[i].u}"></div>${dancing(top[i].u) ? '<div class="plive"><i></i>im Gym</div>' : ''}</div>` : `<div class="pd"></div>`).join('');
     el.querySelectorAll('svg.av3d').forEach(sv => { const i = top.findIndex(r => r.u === sv.dataset.u); podiumStops.push(avatar(sv, mem(sv.dataset.u).color, i + 1, dancing(sv.dataset.u), gear(sv.dataset.u))); });
   }
   top.forEach(r => { const x = el.querySelector(`[data-pp="${r.u}"]`); if (x) x.textContent = r.p + ' P'; });
@@ -448,8 +471,9 @@ function render() {
     $('h-reward').innerHTML = `${ic('trophy')}<div><div class="s">${girls ? 'Preis für die Girls-Siegerin' : 'Preis für die Siegerin'}</div><div class="t">${esc(reward(girls ? 'g' + si : si))}</div></div>`;
     const rank = seasonRank(si, girls ? isGirl : null), max = Math.max(1, ...rank.map(r => r.p));
     renderPodium($('h-podium'), rank, girls);
+    document.querySelectorAll('#h-podium [data-pts] .pn, #h-podium [data-pts] .pp, #h-rank [data-pts]').forEach(e => e.onclick = () => pointsSheet(e.closest('[data-pts]').dataset.pts));
     if (!girls) overtakes(rank);
-    $('h-rank').innerHTML = rank.map((r, i) => `<div class="item"><span class="rank">${i + 1}</span>${av(r.u, 1)}<div class="grow"><div class="t">${esc(mem(r.u).name)}${crown(r.u)}${r.u === me() ? ' <span class="muted">(du)</span>' : ''}</div><div class="barw"><b style="width:${r.p / max * 100}%"></b></div></div><div class="vv"><span class="v">${r.p}</span><span class="s">${r.lp ? `<b class="lp">+${r.lp} live</b> · ` : ''}+${score(r.u) + r.lp} diese Woche</span></div></div>`).join('');
+    $('h-rank').innerHTML = rank.map((r, i) => `<div class="item tap" data-pts="${r.u}"><span class="rank">${i + 1}</span>${av(r.u, 1)}<div class="grow"><div class="t">${esc(mem(r.u).name)}${crown(r.u)}${r.u === me() ? ' <span class="muted">(du)</span>' : ''}</div><div class="barw"><b style="width:${r.p / max * 100}%"></b></div></div><div class="vv"><span class="v">${r.p}</span><span class="s">${r.lp ? `<b class="lp">+${r.lp} live</b> · ` : ''}+${score(r.u) + r.lp} diese Woche</span></div></div>`).join('');
   }
 
   if (view === 'feed') {
