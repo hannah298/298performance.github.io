@@ -2,13 +2,16 @@ import db, { isDemo, enablePush, pushSupported, call, stravaClientId } from './d
 import { EXERCISES, CATS, byId, figure, avatar, DANCES } from './exercises.js';
 
 // Aktivitäten mit Punkte-Faktor: Ausdauer/Cardio ist anstrengender und zählt mehr
-const ACTS = {
-  'Kraft': 1, 'Cardio': 1.3, 'Laufen': 1.3, 'Radfahren': 1.25, 'Spinning': 1.3, 'Schwimmen': 1.3, 'Rudern': 1.3, 'HIIT': 1.4,
-  'Crossfit': 1.35, 'Boxen': 1.35, 'Kampfsport': 1.3, 'Seilspringen': 1.35, 'Stepper': 1.3, 'Crosstrainer': 1.25,
-  'Tanzen': 1.2, 'Zumba': 1.2, 'Kurs': 1.1, 'Klettern': 1.15, 'Bouldern': 1.15, 'Fußball': 1.25, 'Basketball': 1.25,
-  'Volleyball': 1.15, 'Tennis': 1.2, 'Badminton': 1.2, 'Squash': 1.3, 'Inlineskaten': 1.15, 'Skifahren': 1.15,
-  'Wandern': 1, 'Reiten': 0.9, 'Pilates': 0.9, 'Yoga': 0.8, 'Dehnen': 0.7, 'Spaziergang': 0.7
+const ACT_GROUPS = {
+  'Gym': { 'Kraft': 1, 'Cardio': 1.3, 'HIIT': 1.4, 'Crossfit': 1.35, 'Functional Training': 1.25, 'Kettlebell': 1.25, 'Calisthenics': 1.15, 'Bodyweight': 1.15, 'Bauch-Beine-Po': 1.15, 'Stepper': 1.3, 'Crosstrainer': 1.25, 'Laufband': 1.3, 'Rudergerät': 1.3, 'Treppensteigen': 1.3 },
+  'Ausdauer': { 'Laufen': 1.3, 'Radfahren': 1.25, 'Spinning': 1.3, 'Schwimmen': 1.3, 'Rudern': 1.3, 'Seilspringen': 1.35, 'Walking': 0.9, 'Nordic Walking': 1, 'Inlineskaten': 1.15, 'Trampolin': 1.25 },
+  'Kurse & Tanz': { 'Kurs': 1.1, 'Tanzen': 1.2, 'Zumba': 1.2, 'Aerobic': 1.2, 'Jumping Fitness': 1.3, 'Barre': 1, 'Aqua-Fitness': 1, 'Pole Dance': 1.15 },
+  'Kampfsport': { 'Boxen': 1.35, 'Kickboxen': 1.35, 'Kampfsport': 1.3 },
+  'Ballsport': { 'Fußball': 1.25, 'Basketball': 1.25, 'Handball': 1.25, 'Hockey': 1.25, 'Volleyball': 1.15, 'Beachvolleyball': 1.2, 'Tennis': 1.2, 'Badminton': 1.2, 'Squash': 1.3, 'Tischtennis': 1, 'Padel': 1.2, 'Golf': 0.8 },
+  'Outdoor': { 'Wandern': 1, 'Klettern': 1.15, 'Bouldern': 1.15, 'Skifahren': 1.15, 'Snowboarden': 1.15, 'Langlauf': 1.3, 'Eislaufen': 1.1, 'Surfen': 1.15, 'Stand-Up-Paddling': 1, 'Kajak': 1.1, 'Reiten': 0.9 },
+  'Ruhig': { 'Yoga': 0.8, 'Pilates': 0.9, 'Dehnen': 0.7, 'Mobility': 0.7, 'Physio': 0.7, 'Spaziergang': 0.7 }
 };
+const ACTS = Object.assign({}, ...Object.values(ACT_GROUPS));
 const TYPES = Object.keys(ACTS);
 const factor = t => ACTS[t] ?? 1;
 const COLORS = ['#a78bfa', '#f0abfc', '#93c5fd', '#fda4af', '#c4b5fd', '#99f6e4'];
@@ -305,9 +308,16 @@ function openSheet(html, bind) {
 }
 function closeSheet() { $("sheet").hidden = true; sheetStop?.(); sheetStop = null; setTimeout(render, 0); }
 $('sheet').onclick = e => e.target === $('sheet') && closeSheet();
-const typeChips = sel => `<div class="chips scrollchips" id="s-types">${TYPES.map(t => `<button class="chip ${t === sel ? 'on' : ''}">${t}${factor(t) > 1 ? '<i class="plus"></i>' : ''}</button>`).join('')}</div><div class="factor" id="s-factor"></div>`;
-const bindChips = c => { const hint = () => { const h = c.querySelector('#s-factor'); if (h) { const f = factor(chosen(c)); h.textContent = f > 1 ? `${chosen(c)} zählt ×${String(f).replace('.', ',')} Punkte` : f < 1 ? `${chosen(c)} zählt ×${String(f).replace('.', ',')} Punkte` : ''; } }; c.querySelectorAll('#s-types .chip').forEach(b => b.onclick = () => { c.querySelectorAll('#s-types .chip').forEach(x => x.classList.remove('on')); b.classList.add('on'); hint(); }); hint(); };
-const chosen = c => c.querySelector('#s-types .chip.on')?.textContent || 'Kraft';
+const chip = (t, sel) => `<button type="button" class="chip ${t === sel ? 'on' : ''}" data-t="${t}">${t}${factor(t) > 1 ? '<i class="plus"></i>' : ''}</button>`;
+const recentTypes = () => [...new Set(wl(me()).sort((a, b) => b.d - a.d).map(w => w.type))].filter(t => ACTS[t] != null).slice(0, 6);
+const typeChips = sel => { const rec = recentTypes();
+  return `<input id="s-search" class="tsearch" placeholder="Aktivität suchen …" autocomplete="off"><div id="s-types" class="tgroups">
+    ${rec.length ? `<div class="tg"><div class="tgh">Zuletzt</div><div class="chips">${rec.map(t => chip(t, sel)).join('')}</div></div>` : ''}
+    ${Object.entries(ACT_GROUPS).map(([g, o]) => `<div class="tg"><div class="tgh">${g}</div><div class="chips">${Object.keys(o).map(t => chip(t, sel)).join('')}</div></div>`).join('')}
+  </div><div class="factor" id="s-factor"></div>`; };
+const bindChips = c => { const hint = () => { const h = c.querySelector('#s-factor'); if (h) { const f = factor(chosen(c)); h.textContent = f > 1 ? `${chosen(c)} zählt ×${String(f).replace('.', ',')} Punkte` : f < 1 ? `${chosen(c)} zählt ×${String(f).replace('.', ',')} Punkte` : ''; } }; c.querySelectorAll('#s-types .chip').forEach(b => b.onclick = () => { c.querySelectorAll('#s-types .chip').forEach(x => x.classList.toggle('on', x.dataset.t === b.dataset.t)); hint(); }); hint();
+  const q = c.querySelector('#s-search'); if (q) q.oninput = () => { const v = q.value.trim().toLowerCase(); c.querySelectorAll('#s-types .tg').forEach(g => { let any = 0; g.querySelectorAll('.chip').forEach(x => { const m = !v || x.dataset.t.toLowerCase().includes(v); x.hidden = !m; any |= m; }); g.hidden = !any || (v && g.querySelector('.tgh').textContent === 'Zuletzt'); }); }; };
+const chosen = c => c.querySelector('#s-types .chip.on')?.dataset.t || 'Kraft';
 
 // Workout-Dialog: neu, nachtragen (mit Datum) oder bearbeiten (edit = vorhandenes Workout mit .k)
 const localDT = t => { const d = new Date(t); return `${dayKey(d)}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
