@@ -211,7 +211,7 @@ function draw(st, t) {
 
   // Zubehör (Figuren gestalten)
   const g = ex.gear || {};
-  if (g.head || g.face || g.back || g.medal) {
+  if (g.head || g.face || g.back || g.neck || g.medal) {
     const U = up.map(x => x / n), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     const nz = v => { const m = Math.hypot(...v) || 1; return v.map(x => x / m); };
     const F = nz([1, 0, 0].map((x, i) => x - U[i] * U[0])), S = nz([U[1] * F[2] - U[2] * F[1], U[2] * F[0] - U[0] * F[2], U[0] * F[1] - U[1] * F[0]]);
@@ -219,6 +219,30 @@ function draw(st, t) {
     const ring = (c, r, w, colr, N = 16, extra = 0.5) => { for (let i = 0; i < N; i++) { const a0 = i / N * 2 * Math.PI, a1 = (i + 1) / N * 2 * Math.PI;
       line(at(c, 0, Math.cos(a0) * r, Math.sin(a0) * r), at(c, 0, Math.cos(a1) * r, Math.sin(a1) * r), w, colr, extra); } };
     const poly = (pts, colr, extra) => { const ps = pts.map(proj); items.push({ d: ps.reduce((a, p) => a + p.d, 0) / ps.length + extra, s: `<polygon points="${ps.map(p => p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' ')}" fill="${colr}" stroke="none"/>` }); };
+    const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16), f = c => Math.max(0, Math.min(255, Math.round(c * k))); return '#' + [n >> 16, (n >> 8) & 255, n & 255].map(f).map(x => x.toString(16).padStart(2, '0')).join(''); };
+    const L = [-0.5, 0.8, 0.6];
+    // Kuppel (Kappe/Mütze): Breitengrade x Längengrade als schattierte Flächen
+    const dome = (c, r, hgt, colr, extra = 1.5, stripes = false) => { const N = 14, M = 4;
+      for (let i = 0; i < M; i++) for (let j = 0; j < N; j++) {
+        const t0 = i / M * Math.PI / 2, t1 = (i + 1) / M * Math.PI / 2, a0 = j / N * 2 * Math.PI, a1 = (j + 1) / N * 2 * Math.PI;
+        const P = (t, a) => at(c, Math.sin(t) * hgt, Math.cos(a) * Math.cos(t) * r, Math.sin(a) * Math.cos(t) * r);
+        const nm = (t, a) => { const v = at([0, 0, 0], Math.sin(t), Math.cos(a) * Math.cos(t), Math.sin(a) * Math.cos(t)); return v; };
+        const nv = nm((t0 + t1) / 2, (a0 + a1) / 2), k = 0.62 + 0.45 * Math.max(0, dot(nv, L));
+        const base = stripes && j % 2 ? shade(colr, 0.86) : colr;
+        poly([P(t0, a0), P(t0, a1), P(t1, a1), P(t1, a0)], shade(base, k), extra);
+      } };
+    if (g.back === 'wings') {
+      for (const sd of [1, -1]) { const b = at(sM.map((x, i) => x + (pM[i] - x) * 0.25), 0, -9, sd * 4);
+        poly([b, at(b, 22, -10, sd * 34), at(b, 4, -12, sd * 44), at(b, -14, -10, sd * 30)], '#f5f3ff', -16);
+        poly([b, at(b, 4, -12, sd * 44), at(b, -14, -10, sd * 30)], '#ddd6fe', -15.5); }
+    }
+    if (g.back === 'backpack') {
+      const c0 = at(sM.map((x, i) => x + (pM[i] - x) * 0.4), 0, -12);
+      const B = (u, f, sd) => at(c0, u, f, sd), w = 12, h = 16, d = 7;
+      const v = [B(-h, 0, -w), B(-h, 0, w), B(h, 0, w), B(h, 0, -w), B(-h, -d, -w), B(-h, -d, w), B(h, -d, w), B(h, -d, -w)];
+      [[4, 5, 6, 7, '#475569'], [0, 1, 5, 4, '#1e293b'], [3, 2, 6, 7, '#64748b'], [0, 3, 7, 4, '#334155'], [1, 2, 6, 5, '#334155']].forEach(([a, b2, c2, d2, cl]) => poly([v[a], v[b2], v[c2], v[d2]], cl, -12));
+      line(at(q.s1, 0, -2), B(h, 0, w * .6), 3, '#a78bfa', -10); line(at(q['s-1'], 0, -2), B(h, 0, -w * .6), 3, '#a78bfa', -10);
+    }
     if (g.back === 'cape') {
       const sL = q.s1, sR = q['s-1'], pL = q.p1, pR = q['p-1'];
       poly([at(sL, 0, -5), at(sR, 0, -5), at(pR, -26, -16, -6), at(pL, -26, -16, 6)], '#6d28d9', -14);
@@ -229,14 +253,30 @@ function draw(st, t) {
       line(at(q.s1, 2, 4), chest, 2.5, '#ef4444', 2); line(at(q['s-1'], 2, 4), chest, 2.5, '#3b82f6', 2);
       const rose = g.medal === 'rose'; ball(chest, 6.5, rose ? '#f472b6' : '#fbbf24', 3); ball(at(chest, 1, 0.5), 3.2, rose ? '#fbcfe8' : '#fde68a', 3.2);
     }
+    if (g.neck === 'chain') { ring(at(neck, -4, 1), 9, 2.2, '#fbbf24', 16, 1.2); ball(at(neck, -14, 9), 3.4, '#fde68a', 2.5); }
+    if (g.neck === 'towel') { poly([at(q.s1, 2, -6, 2), at(q.s1, 2, 6, 2), at(q.s1, -22, 8, 4), at(q.s1, -22, -6, 4)], '#e2e8f0', 1.5); line(at(q.s1, 2, -6, 2), at(q.s1, 2, 6, 2), 4, '#f472b6', 1.6); }
     if (g.head === 'cap') {
-      line(at(head, 6, -1), at(head, 6, 2), 23, '#2e1065', 1);
-      line(at(head, 3, 6), at(head, 3, 19), 5, '#a78bfa', 2);
+      const c = at(head, 3);
+      dome(c, 13.2, 13, '#7c3aed', 1.5, true);
+      ball(at(c, 13.3), 2, '#c4b5fd', 2);
+      // Schirm: flache, leicht gebogene Fläche nach vorne
+      const inner = [], outer = []; for (let k = 0; k <= 10; k++) { const a = -Math.PI / 2 + k / 10 * Math.PI, ca = Math.cos(a), sa = Math.sin(a);
+        inner.push(at(c, 0, ca * 13, sa * 13)); outer.push(at(c, -1.5 * ca, ca * 24, sa * 14)); }
+      poly([...inner, ...outer.reverse()], '#4c1d95', 2.2);
+    } else if (g.head === 'beanie') {
+      const c = at(head, 2); dome(c, 13.4, 16, '#ec4899', 1.5, true);
+      ring(c, 13.6, 4.5, '#be185d', 18, 1.7); ball(at(c, 17.5), 4.6, '#fbcfe8', 2);
+    } else if (g.head === 'phones') {
+      for (let i = 0; i <= 8; i++) { const a0 = i / 8 * Math.PI, a1 = (i + 1) / 8 * Math.PI; if (i < 8) line(at(head, Math.sin(a0) * 15, -1, Math.cos(a0) * 14), at(head, Math.sin(a1) * 15, -1, Math.cos(a1) * 14), 3, '#111827', 1); }
+      for (const sd of [1, -1]) { ball(at(head, 0, 0, sd * 13), 6, '#111827', 1.5); ball(at(head, 0, 0, sd * 14.5), 3.6, '#a78bfa', 1.7); }
     } else if (g.head === 'band') {
       ring(at(head, 4), 12.4, 3.6, '#f0abfc');
     } else if (g.head === 'crown') {
       const c = at(head, 10); ring(c, 9, 3.4, '#fbbf24', 12);
       for (let i = 0; i < 5; i++) { const a = i / 5 * 2 * Math.PI, b = at(c, 0, Math.cos(a) * 9, Math.sin(a) * 9); line(b, at(b, 8), 2.6, '#fbbf24', 0.6); ball(at(b, 8.5), 2, '#fde68a', 0.7); }
+    }
+    if (g.face === 'visor') {
+      for (let i = 0; i < 8; i++) { const a0 = -0.9 + i / 8 * 1.8, a1 = -0.9 + (i + 1) / 8 * 1.8; line(at(head, 2, Math.cos(a0) * 12.4, Math.sin(a0) * 12.4), at(head, 2, Math.cos(a1) * 12.4, Math.sin(a1) * 12.4), 6, '#f472b6', 2); }
     }
     if (g.face === 'shades') {
       for (const sd of [5, -5]) ball(at(head, 2, 11, sd), 3.6, '#0f0d17', 2);
@@ -282,9 +322,10 @@ const TWERK = {
   b: { s: [124, 98], p: [80, 120], k: [112, 160, 24], f: [104, 200, 26], e: [128, 126, 22], w: [118, 156, 22] }
 };
 export const GEAR = {
-  head: { cap: 'Cap', band: 'Stirnband', crown: 'Krone' },
-  face: { shades: 'Sonnenbrille' },
-  back: { cape: 'Umhang' }
+  head: { cap: 'Cap', beanie: 'Mütze', band: 'Stirnband', phones: 'Kopfhörer', crown: 'Krone' },
+  face: { shades: 'Sonnenbrille', visor: 'Sportbrille' },
+  neck: { towel: 'Handtuch', chain: 'Goldkette' },
+  back: { backpack: 'Rucksack', cape: 'Umhang', wings: 'Flügel' }
 };
 export const DANCES = { dance: 'Tanzen', twerk: 'Twerken' };
 export const PODIUM_H = { 1: 46, 2: 30, 3: 18 };
