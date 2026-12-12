@@ -177,3 +177,4 @@ svg.av3d{width:100%;height:auto;aspect-ratio:140/267;display:block;cursor:grab}
 .dancepick{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid #ffffff12}.dancepick .s{font-size:13px;color:var(--muted)}
 .seg{display:flex;background:#ffffff0d;border-radius:999px;padding:3px}.seg button{border:0;background:none;color:var(--muted);font:inherit;font-size:13px;padding:6px 12px;border-radius:999px}.seg button.on{background:var(--acc);color:var(--acc-ink);font-weight:600}
 .tsearch{margin-bottom:8px}.tgroups{max-height:38vh;overflow-y:auto;margin:0 -4px 6px;padding:0 4px}.tg{margin-bottom:8px}.tgh{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:4px 0 6px}.tg .chips{margin:0}
+.lp{color:var(--live);font-weight:600}

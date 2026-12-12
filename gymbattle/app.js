@@ -124,10 +124,24 @@ const seasonIdx = (t = Date.now()) => Math.max(0, Math.floor((weekStart(t) - sea
 const seasonWeeks = i => Array.from({ length: SEASON_WEEKS }, (_, k) => weekStart(seasonAnchor() + (i * SEASON_WEEKS + k) * WEEK + 3 * DAY));
 const seasonEnd = i => weekStart(seasonAnchor() + ((i + 1) * SEASON_WEEKS) * WEEK + 3 * DAY);
 const seasonScore = (u, i) => seasonWeeks(i).filter(w0 => w0 <= weekStart()).reduce((a, w0) => a + score(u, w0), 0);
-const seasonRank = i => Object.keys(D.members).map(u => ({ u, p: seasonScore(u, i) })).sort((a, b) => b.p - a.p || (D.members[a.u].joined || 0) - (D.members[b.u].joined || 0));
+// Live-Punkte: laufendes Workout zählt schon mit (Intensität „Normal“ angenommen, endgültig beim Beenden)
+const livePts = u => { const s = live(D.status[u]?.session); const min = s ? Math.floor((Date.now() - s.start) / 6e4) : 0; return min >= 1 ? pts({ type: s.type, min, int: 1.3 }) : 0; };
+const seasonRank = i => Object.keys(D.members).map(u => ({ u, lp: i === seasonIdx() ? livePts(u) : 0 })).map(r => ({ ...r, p: seasonScore(r.u, i) + r.lp })).sort((a, b) => b.p - a.p || (D.members[a.u].joined || 0) - (D.members[b.u].joined || 0));
 const seasonWinner = i => { const r = seasonRank(i); return r[0]?.p > 0 && r[0].p > (r[1]?.p ?? -1) ? r[0].u : null; };
 const reward = i => { let h = 7; for (const ch of (L.crew || '') + i) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return REWARDS[h % REWARDS.length]; };
 const crown = u => { const i = seasonIdx(); return i > 0 && seasonWinner(i - 1) === u ? ` <span class="crownmark" title="Siegerin der letzten Saison">${ic('crown')}</span>` : ''; };
+let lastOrder = null;
+function overtakes(rank) {
+  const order = rank.map(r => r.u), pos = u => order.indexOf(u);
+  if (lastOrder && lastOrder.join() !== order.join()) {
+    const was = u => lastOrder.indexOf(u), mine = pos(me());
+    for (const u of order) if (u !== me() && was(u) >= 0 && was(me()) >= 0) {
+      if (was(u) < was(me()) && pos(u) > mine) toast(`Du hast ${mem(u).name} überholt!`);
+      else if (was(u) > was(me()) && pos(u) < mine) toast(`${mem(u).name} hat dich überholt!`);
+    }
+  }
+  lastOrder = order;
+}
 let podiumKey = '', podiumStops = [];
 function renderPodium(el, rows) {
   const top = rows.slice(0, 3), dancing = u => live(D.status[u]?.session) ? (DANCES[mem(u).dance] ? mem(u).dance : 'dance') : false, key = top.map(r => r.u + mem(r.u).color + dancing(r.u)).join('|');
@@ -222,7 +236,8 @@ function render() {
     $('h-reward').innerHTML = `${ic('trophy')}<div><div class="s">Preis für die Siegerin</div><div class="t">${esc(reward(si))}</div></div>`;
     const rank = seasonRank(si), max = Math.max(1, ...rank.map(r => r.p));
     renderPodium($('h-podium'), rank);
-    $('h-rank').innerHTML = rank.map((r, i) => `<div class="item"><span class="rank">${i + 1}</span>${av(r.u, 1)}<div class="grow"><div class="t">${esc(mem(r.u).name)}${crown(r.u)}${r.u === me() ? ' <span class="muted">(du)</span>' : ''}</div><div class="barw"><b style="width:${r.p / max * 100}%"></b></div></div><div class="vv"><span class="v">${r.p}</span><span class="s">+${score(r.u)} diese Woche</span></div></div>`).join('');
+    overtakes(rank);
+    $('h-rank').innerHTML = rank.map((r, i) => `<div class="item"><span class="rank">${i + 1}</span>${av(r.u, 1)}<div class="grow"><div class="t">${esc(mem(r.u).name)}${crown(r.u)}${r.u === me() ? ' <span class="muted">(du)</span>' : ''}</div><div class="barw"><b style="width:${r.p / max * 100}%"></b></div></div><div class="vv"><span class="v">${r.p}</span><span class="s">${r.lp ? `<b class="lp">+${r.lp} live</b> · ` : ''}+${score(r.u) + r.lp} diese Woche</span></div></div>`).join('');
   }
 
   if (view === 'feed') {
@@ -298,6 +313,7 @@ function render() {
 
 setInterval(() => document.querySelectorAll('[data-start]').forEach(e => { const t = dur(+e.dataset.start); e.textContent = e.classList.contains('pill') ? t.replace(/:\d\d$/, '') + ' min' : t; }), 1000);
 setInterval(() => { checkForgotten(); if (view !== 'lift') render(); }, 30000);
+setInterval(() => { if (view === 'home' && $('sheet').hidden && Object.keys(D.members).some(u => live(D.status[u]?.session))) render(); }, 10000);
 
 // ---------- Sheet ----------
 let sheetStop = null;
