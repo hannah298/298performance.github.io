@@ -139,7 +139,7 @@ function palette(hex) {
 export function figure(svg, ex, opt = {}) {
   svg.setAttribute('viewBox', opt.viewBox || '5 -25 190 230');
   const pal = ex.color ? palette(ex.color) : { C: col, hi: '#e4dcff', lo: '#6d4bc4' };
-  const st = { svg, ex, yaw: opt.yaw ?? 0.65, drag: null, t0: performance.now() - (opt.phase || 0), visible: true, user: 0, pal, gid: 'hg' + (++figId), spin: opt.spin ?? 0.004 };
+  const st = { svg, ex, yaw: opt.yaw ?? 0.65, drag: null, t0: performance.now() - (opt.phase || 0), visible: true, user: 0, pal, gid: 'hg' + (++figId), spin: opt.spin ?? 0.004, period: opt.period || 1300 };
   svg.onpointerdown = e => { st.drag = { x: e.clientX, yaw: st.yaw }; svg.setPointerCapture?.(e.pointerId); e.stopPropagation(); };
   svg.onpointermove = e => { if (st.drag) { st.yaw = st.drag.yaw + (e.clientX - st.drag.x) / 60; st.user = performance.now(); } };
   svg.onpointerup = svg.onpointercancel = () => st.drag = null;
@@ -159,7 +159,7 @@ function tick(now) {
   FIGS.forEach(f => {
     if (!f.svg.isConnected) return FIGS.delete(f);
     if (!f.visible) return;
-    const ph = reduce ? 0.5 : ((now - f.t0) / 1300) % 2;
+    const ph = reduce ? 0.5 : ((now - f.t0) / f.period) % 2;
     if (!f.drag && !reduce && now - f.user > 2500) f.yaw += f.spin;   // langsam drehen, wenn niemand zieht
     draw(f, ease(ph < 1 ? ph : 2 - ph));
   });
@@ -236,9 +236,14 @@ const POSES = {
   2: { a: P({ eL: [104, 82], wL: [106, 108], eR: [100, 34, 30], wR: [110, 10, 32] }), b: P({ eL: [104, 82], wL: [106, 108], eR: [100, 34, 30], wR: [90, 12, 34] }) },
   3: { a: P({ e: [86, 80, 32], w: [98, 104, 20] }), b: { s: [100, 56], p: [100, 110], k: [100, 155], f: [100, 200], e: [86, 81, 33], w: [98, 105, 20] } }
 };
+// Tanzen (wer gerade live im Gym ist): Arme abwechselnd hoch, Hüfte wippt, Knie federn
+const DANCE = {
+  a: { s: [96, 58], p: [104, 113], kL: [112, 156], kR: [98, 158], f: [100, 200], eL: [104, 34, 30], wL: [112, 8, 36], eR: [100, 84, 26], wR: [114, 100, 30] },
+  b: { s: [104, 58], p: [96, 113], kL: [98, 158], kR: [112, 156], f: [100, 200], eL: [100, 84, 26], wL: [114, 100, 30], eR: [104, 34, 30], wR: [112, 8, 36] }
+};
 export const PODIUM_H = { 1: 46, 2: 30, 3: 18 };
-export function avatar(svg, color, place) {
-  const h = PODIUM_H[place], ps = POSES[place];
+export function avatar(svg, color, place, dancing = false) {
+  const h = PODIUM_H[place], ps = dancing ? DANCE : POSES[place];
   const ex = { color, a: up(ps.a, h), b: up(ps.b, h), box: [[66, 134, 200 - h, 200]], boxColors: ['#2b2540', '#3d3360', '#1d1930', '#241f38'] };
-  return figure(svg, ex, { viewBox: '30 -62 140 267', yaw: 0.45 + place * 0.1, spin: 0.003, phase: place * 400 });
+  return figure(svg, ex, { viewBox: '30 -62 140 267', yaw: 0.45 + place * 0.1, spin: dancing ? 0.012 : 0.003, phase: place * 400, period: dancing ? 420 : 1300 });
 }

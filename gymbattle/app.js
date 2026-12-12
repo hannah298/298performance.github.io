@@ -127,11 +127,11 @@ const reward = i => { let h = 7; for (const ch of (L.crew || '') + i) h = (h * 3
 const crown = u => { const i = seasonIdx(); return i > 0 && seasonWinner(i - 1) === u ? ` <span class="crownmark" title="Siegerin der letzten Saison">${ic('crown')}</span>` : ''; };
 let podiumKey = '', podiumStops = [];
 function renderPodium(el, rows) {
-  const top = rows.slice(0, 3), key = top.map(r => r.u + mem(r.u).color).join('|');
+  const top = rows.slice(0, 3), dancing = u => !!live(D.status[u]?.session), key = top.map(r => r.u + mem(r.u).color + dancing(r.u)).join('|');
   if (key !== podiumKey || !el.querySelector('svg')) {
     podiumStops.forEach(f => f()); podiumStops = []; podiumKey = key;
-    el.innerHTML = [1, 0, 2].map(i => top[i] ? `<div class="pd p${i + 1}"><svg class="av3d" data-u="${top[i].u}"></svg><div class="pn">${esc(mem(top[i].u).name)}</div><div class="pp" data-pp="${top[i].u}"></div></div>` : `<div class="pd"></div>`).join('');
-    el.querySelectorAll('svg.av3d').forEach(sv => { const i = top.findIndex(r => r.u === sv.dataset.u); podiumStops.push(avatar(sv, mem(sv.dataset.u).color, i + 1)); });
+    el.innerHTML = [1, 0, 2].map(i => top[i] ? `<div class="pd p${i + 1}"><svg class="av3d" data-u="${top[i].u}"></svg><div class="pn">${esc(mem(top[i].u).name)}</div><div class="pp" data-pp="${top[i].u}"></div>${dancing(top[i].u) ? '<div class="plive"><i></i>im Gym</div>' : ''}</div>` : `<div class="pd"></div>`).join('');
+    el.querySelectorAll('svg.av3d').forEach(sv => { const i = top.findIndex(r => r.u === sv.dataset.u); podiumStops.push(avatar(sv, mem(sv.dataset.u).color, i + 1, dancing(sv.dataset.u))); });
   }
   top.forEach(r => { const x = el.querySelector(`[data-pp="${r.u}"]`); if (x) x.textContent = r.p + ' P'; });
 }
