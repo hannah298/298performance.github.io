@@ -67,7 +67,7 @@ const CHAL_POOL = [
   { id: 'mon', ic: 'check', t: 'Starker Start', s: 'am Montag trainieren', f: w => w.some(x => new Date(x.d).getDay() === 1) },
   { id: 'calm', ic: 'sparkle', t: 'Achtsam', s: 'Yoga, Pilates oder Dehnen', f: w => w.some(x => ['Yoga', 'Pilates', 'Dehnen'].includes(x.type)) },
   { id: 'new', ic: 'medal', t: 'Mal was Neues', s: 'eine Sportart, die du diesen Monat noch nicht hattest', f: (w, l, u) => w.some(x => !wl(u).some(y => y.type === x.type && y.d < x.d && x.d - y.d < 30 * DAY)) },
-  { id: 'team', ic: 'users', t: 'Gym-Date', s: 'ein Workout am Tag eines Gym-Dates', f: w => w.some(x => Object.values(D.dates).some(dt => new Date(dt.when).toDateString() === new Date(x.d).toDateString() && Object.keys(dt.going || {}).length)) }
+  { id: 'team', ic: 'users', t: 'Gym-Date', s: 'zusammen trainieren – alle, die dabei waren, bekommen +25', shared: true, f: (w, l, u) => w.some(x => list(D.dates).some(dt => dayKey(dt.when) === dayKey(x.d) && dateDone(dt) && dateCrew(dt).includes(u))) }
 ];
 const CHALS_PER_WEEK = 6;
 const chalsFor = (w0 = weekStart()) => {
@@ -120,7 +120,7 @@ function pointsLog(u, i) {
   const out = [], wks = seasonWeeks(i).filter(w0 => w0 <= weekStart()), INT = { 1: 'locker', 1.3: 'normal', 1.6: 'hart' };
   for (const w0 of wks) {
     week(wl(u), w0).forEach(w => out.push({ d: w.d, ic: 'flame', t: w.type, s: `${w.min} min · ${INT[w.int] || 'normal'}${factor(w.type) !== 1 ? ` · ×${String(factor(w.type)).replace('.', ',')}` : ''}${w.note ? ' · ' + w.note : ''}`, p: pts(w) }));
-    chalsFor(w0).forEach(c => { const win = winner(c, w0); if (win?.u === u) out.push({ d: win.t, ic: c.ic, t: `Challenge: ${c.t}`, s: 'als Erste geschafft', p: 25, bonus: 1 }); });
+    chalsFor(w0).forEach(c => { if (gotChal(c, w0, u)) out.push({ d: c.shared ? firstDone(u, c, w0) : winner(c, w0).t, ic: c.ic, t: `Challenge: ${c.t}`, s: c.shared ? 'gemeinsam geschafft' : 'als Erste geschafft', p: 25, bonus: 1 }); });
     dateBonusList(u, w0).forEach(x => out.push({ d: x.when, ic: 'users', t: 'Gym-Date', s: 'zusammen mit ' + dateCrew(x).filter(v => v !== u).map(v => mem(v).name).join(', '), p: DATE_BONUS, bonus: 1 }));
   }
   const lp = i === seasonIdx() ? livePts(u) : 0; if (lp) out.push({ d: Date.now(), ic: 'bolt', t: 'Läuft gerade', s: `${D.status[u].session.type} · live, endgültig beim Beenden`, p: lp, live: 1 });
@@ -135,7 +135,8 @@ function pointsSheet(u, i = seasonIdx()) {
     ${days.map(g => `<div class="pday"><div class="pdh"><span>${dl(g.d)}</span><b>+${g.items.reduce((a, x) => a + x.p, 0)}</b></div>${g.items.map(x => `<div class="pit ${x.bonus ? 'bonus' : ''} ${x.live ? 'live' : ''}">${ic(x.ic)}<div class="grow"><div class="t">${esc(x.t)}</div><div class="s">${esc(x.s)}</div></div><span>+${x.p}</span></div>`).join('')}</div>`).join('') || '<div class="empty">In dieser Saison noch keine Punkte.</div>'}
     <button class="btn" data-close>Schließen</button></div>`);
 }
-const score = (u, w0) => dateBonus(u, w0) + week(wl(u), w0).reduce((a, w) => a + pts(w), 0) + chalsFor(w0).filter(c => winner(c, w0)?.u === u).length * 25;
+const gotChal = (c, w0, u) => c.shared ? firstDone(u, c, w0) != null : winner(c, w0)?.u === u;
+const score = (u, w0) => dateBonus(u, w0) + week(wl(u), w0).reduce((a, w) => a + pts(w), 0) + chalsFor(w0).filter(c => gotChal(c, w0, u)).length * 25;
 // ---------- Saisons: 6 Wochen, danach geht es bei 0 los ----------
 const SEASON_WEEKS = 6;
 const REWARDS = ['Die anderen spendieren dir einen Kaffee', 'Ein Protein-Shake geht auf die anderen', 'Du darfst ein Workout für alle aussuchen',
@@ -512,7 +513,8 @@ function render() {
     const left = 7 - (new Date().getDay() + 6) % 7;
     $('c-list').innerHTML = `<p class="muted" style="margin:0 0 12px;font-size:13px">Jede Woche ${CHALS_PER_WEEK} neue Challenges aus ${CHAL_POOL.length} · neue Auswahl in ${left} ${left > 1 ? 'Tagen' : 'Tag'}. Wer zuerst fertig ist, bekommt 25 Bonuspunkte.</p>` + chalsFor().map(c => {
       const win = winner(c), done = firstDone(me(), c) != null;
-      const st = win ? `<span class="pill ${win.u === me() ? 'acc' : ''}">${win.u === me() ? '+25 für dich' : esc(mem(win.u).name) + ' +25'}</span>` : `<span class="pill">offen</span>`;
+      const all = c.shared ? Object.keys(D.members).filter(u => firstDone(u, c) != null) : [];
+      const st = c.shared ? (all.length ? `<span class="pill ${done ? 'acc' : ''}">${done ? '+25 für dich' : all.map(u => esc(mem(u).name)).join(', ') + ' +25'}</span>` : `<span class="pill">alle +25</span>`) : win ? `<span class="pill ${win.u === me() ? 'acc' : ''}">${win.u === me() ? '+25 für dich' : esc(mem(win.u).name) + ' +25'}</span>` : `<span class="pill">offen</span>`;
       return `<div class="card ch ${done ? 'done' : ''}"><div class="ic">${ic(c.ic)}</div><div class="grow" style="flex:1"><div class="t"><b>${c.t}</b></div><div class="s muted">${c.s}${done ? ' · geschafft' : ''}</div></div>${st}</div>`;
     }).join('');
   }
