@@ -18,6 +18,7 @@ const COLORS = ['#a78bfa', '#f0abfc', '#93c5fd', '#fda4af', '#c4b5fd', '#99f6e4'
 const QUICK = ['Du schaffst das', 'Wer kommt heute mit?', 'Stark!', 'Keine Ausreden heute', 'Ich hol dich ein'];
 const IC = {
   flame: '<path d="M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5.5 2 1.5 3 2.5 3C11 9 11 6 12 3z"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
   play: '<path d="M8 5v14l11-7z"/>',
   bolt: '<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>',
   chat: '<path d="M4 5h16v11H9l-5 4z"/>',
@@ -494,6 +495,7 @@ function renderInner() {
     const dates = list(D.dates).filter(x => x.when > Date.now() - DATE_HOME).sort((a, b) => a.when - b.when);
     $('h-dates').innerHTML = dates.map(dateCard).join('') || `<div class="empty" style="padding:6px 0 4px">Noch kein Gym-Date geplant.</div>`;
     $('h-dates').querySelectorAll('[data-date]').forEach(b => b.onclick = () => toggleDate(b.dataset.date));
+    $('h-dates').querySelectorAll('[data-dedit]').forEach(b => b.onclick = () => dateSheet(b.dataset.dedit));
 
     renderDuels();
     const si = seasonIdx(), left = Math.max(1, Math.ceil((seasonEnd(si) - Date.now()) / DAY));
@@ -580,6 +582,7 @@ function renderInner() {
     $('p-dates-h').hidden = $('p-dates').hidden = !oldDates.length;
     $('p-dates').innerHTML = oldDates.map(dateCard).join('');
     $('p-dates').querySelectorAll('[data-date]').forEach(b => b.onclick = () => toggleDate(b.dataset.date));
+    $('p-dates').querySelectorAll('[data-dedit]').forEach(b => b.onclick = () => dateSheet(b.dataset.dedit));
     $('p-hist').innerHTML = all.sort((a, b) => b.d - a.d).slice(0, 30).map(w => `<button class="item hist" data-edit="${w.k}"><div class="grow"><div class="t">${esc(w.type)} · ${w.min} min</div><div class="s">${new Date(w.d).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })}${w.note ? ' · ' + esc(w.note) : ''}</div></div><span class="v">+${pts(w)}</span><svg class="ico chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>`).join('') || `<div class="empty">Noch keine Workouts.</div>`;
     $('p-hist').querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { const w = D.workouts[b.dataset.edit]; if (w) workoutSheet({ title: 'Workout bearbeiten', edit: { k: b.dataset.edit, ...w } }); });
     $('p-push').textContent = L.push ? 'Aktiv' : 'Aktivieren';
@@ -664,7 +667,7 @@ function dateCard(x) {
       const past = x.when < Date.now() - 2 * 36e5, d = new Date(x.when), going = Object.keys(x.going || {}).filter(u => D.members[u]), mine = going.includes(me());
       const day = dayKey(x.when) === dayKey(Date.now()) ? 'Heute' : dayKey(x.when) === dayKey(Date.now() - DAY) ? 'Gestern' : dayKey(x.when) === today ? 'Heute' : dayKey(x.when) === dayKey(Date.now() + DAY) ? 'Morgen' : d.toLocaleDateString('de-DE', { weekday: 'short' });
       return `<div class="card date${past ? ' past' : ''}"><div class="when"><span>${day}</span><b>${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</b></div>
-        <div class="grow" style="flex:1;min-width:0"><div class="t">${esc(x.place || 'Gym')}${x.note ? ` · <span class="muted">${esc(x.note)}</span>` : ''}</div>
+        <div class="grow" style="flex:1;min-width:0"><div class="t">${esc(x.place || 'Gym')}${x.note ? ` · <span class="muted">${esc(x.note)}</span>` : ''}${x.uid === me() ? ` <button class="link dedit" data-dedit="${x.k}" aria-label="Bearbeiten">${ic('edit')}</button>` : ''}</div>
         <div class="avs">${[...new Set([...going, ...(dateDone(x) ? dateCrew(x) : [])])].map(u => av(u, 1)).join('')}</div>
         ${dateDone(x) ? `<div class="dbonus">${ic('users')} Zusammen trainiert · +${DATE_BONUS} Punkte für ${dateCrew(x).map(u => esc(mem(u).name)).join(' & ')}</div>` : x.when < Date.now() && mine && !trainedOn(me(), x.when) ? `<div class="dbonus off">Trag dein Workout von dem Tag ein, dann gibt es +${DATE_BONUS}</div>` : ''}</div>
         <button class="pill ${mine ? 'btnon' : ''}" data-date="${x.k}">${x.when < Date.now() ? (mine ? 'War dabei' : 'Ich war dabei') : (mine ? 'Dabei' : 'Bin dabei')}</button></div>`;
@@ -743,26 +746,49 @@ function liftSheet(exId) {
 }
 
 // ---------- Gym-Dates ----------
-$('h-newdate').onclick = () => {
-  const d = new Date(Date.now() + 2 * 36e5); d.setMinutes(0);
-  const val = `${dayKey(d)}T${String(d.getHours()).padStart(2, '0')}:00`;
-  openSheet(`<h3>Gym-Date planen oder nachtragen</h3><p class="muted" style="margin-top:-6px;font-size:13px">Schon zusammen trainiert? Wähl einfach die vergangene Zeit. Wenn mindestens zwei zusagen und an dem Tag ein Workout eingetragen haben, gibt es für jede +${DATE_BONUS} Punkte.</p>
+function dateSheet(k) {
+  const x = k ? D.dates[k] : null;
+  const d = x ? new Date(x.when) : new Date(Date.now() + 2 * 36e5); if (!x) d.setMinutes(0);
+  const val = `${dayKey(d)}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  openSheet(`<h3>${x ? 'Gym-Date bearbeiten' : 'Gym-Date planen oder nachtragen'}</h3>${x ? '' : `<p class="muted" style="margin-top:-6px;font-size:13px">Schon zusammen trainiert? Wähl einfach die vergangene Zeit. Wenn mindestens zwei zusagen und an dem Tag ein Workout eingetragen haben, gibt es für jede +${DATE_BONUS} Punkte.</p>`}
     <label>Wann?</label><input id="s-when" type="datetime-local" value="${val}">
-    <label>Wo?</label><input id="s-place" value="${esc(L.lastPlace || '')}" placeholder="z. B. McFit Innenstadt">
-    <label>Was steht an? (optional)</label><input id="s-note" placeholder="z. B. Beine">
-    <div class="row"><button class="btn" data-close>Abbrechen</button><button class="btn primary" id="s-ok">Speichern</button></div>`, c => {
-    c.querySelector('#s-ok').onclick = () => {
+    <label>Wo?</label><input id="s-place" value="${esc(x ? x.place || '' : L.lastPlace || '')}" placeholder="z. B. McFit Innenstadt">
+    <label>Was steht an? (optional)</label><input id="s-note" value="${esc(x?.note || '')}" placeholder="z. B. Beine">
+    <div class="row"><button class="btn" data-close>Abbrechen</button><button class="btn primary" id="s-ok">Speichern</button></div>
+    ${x ? '<button class="btn danger" id="s-del" style="width:100%;margin-top:10px">Gym-Date löschen</button>' : ''}`, c => {
+    c.querySelector('#s-ok').onclick = async () => {
       const when = new Date(c.querySelector('#s-when').value).getTime();
       if (!when) return toast('Bitte eine Zeit wählen');
       if (when < Date.now() - 14 * DAY) return toast('Nachtragen geht bis 14 Tage zurück');
-      const place = c.querySelector('#s-place').value.trim(), note = c.querySelector('#s-note').value.trim(), k = id();
+      const place = c.querySelector('#s-place').value.trim(), note = c.querySelector('#s-note').value.trim();
       L.lastPlace = place; saveL();
-      db.set(P('dates/' + k), { uid: me(), when, place, note, going: { [me()]: true } });
-      db.set(P('feed/' + k), { uid: me(), kind: 'date', when, place, text: note, d: Date.now() });
-      closeSheet(); toast(when < Date.now() ? 'Gym-Date nachgetragen – die anderen können jetzt bestätigen' : 'Gym-Date verschickt');
+      try {
+        if (x) {
+          await db.update(P('dates/' + k), { when, place, note });
+          if (D.feed[k]) db.update(P('feed/' + k), { when, place, text: note });
+          const moved = Math.abs(when - x.when) > 60e3;
+          if (moved) db.set(P('feed/' + id()), { uid: me(), kind: 'msg', text: `Gym-Date verschoben auf ${new Date(when).toLocaleString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}${place ? ' · ' + place : ''}`, d: Date.now() });
+          closeSheet(); toast('Gym-Date geändert');
+        } else {
+          const nk = id();
+          await db.set(P('dates/' + nk), { uid: me(), when, place, note, going: { [me()]: true } });
+          db.set(P('feed/' + nk), { uid: me(), kind: 'date', when, place, text: note, d: Date.now() });
+          closeSheet(); toast(when < Date.now() ? 'Gym-Date nachgetragen – die anderen können jetzt bestätigen' : 'Gym-Date verschickt');
+        }
+      } catch (e) { toast('Konnte nicht gespeichert werden (' + (e.code || e.message) + ')'); }
+    };
+    const del = c.querySelector('#s-del');
+    if (del) del.onclick = async () => {
+      if (!confirm('Gym-Date wirklich löschen? Die Bonuspunkte dafür fallen dann weg.')) return;
+      try {
+        await db.set(P('dates/' + k), null);
+        if (D.feed[k]) db.set(P('feed/' + k), null);
+        closeSheet(); toast('Gym-Date gelöscht');
+      } catch (e) { toast('Konnte nicht gelöscht werden (' + (e.code || e.message) + ')'); }
     };
   });
-};
+}
+$('h-newdate').onclick = () => dateSheet(null);
 function toggleDate(k) {
   const on = D.dates[k]?.going?.[me()];
   db.set(P(`dates/${k}/going/${me()}`), on ? null : true);
