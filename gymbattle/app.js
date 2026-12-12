@@ -456,7 +456,7 @@ function render() {
       const day = dayKey(x.when) === dayKey(Date.now()) ? 'Heute' : dayKey(x.when) === dayKey(Date.now() - DAY) ? 'Gestern' : dayKey(x.when) === today ? 'Heute' : dayKey(x.when) === dayKey(Date.now() + DAY) ? 'Morgen' : d.toLocaleDateString('de-DE', { weekday: 'short' });
       return `<div class="card date${past ? ' past' : ''}"><div class="when"><span>${day}</span><b>${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</b></div>
         <div class="grow" style="flex:1;min-width:0"><div class="t">${esc(x.place || 'Gym')}${x.note ? ` · <span class="muted">${esc(x.note)}</span>` : ''}</div>
-        <div class="avs">${going.map(u => av(u, 1)).join('')}</div></div>
+        <div class="avs">${[...new Set([...going, ...(dateDone(x) ? dateCrew(x) : [])])].map(u => av(u, 1)).join('')}</div>
         ${dateDone(x) ? `<div class="dbonus">${ic('users')} Zusammen trainiert · +${DATE_BONUS} Punkte für ${dateCrew(x).map(u => esc(mem(u).name)).join(' & ')}</div>` : x.when < Date.now() && mine && !trainedOn(me(), x.when) ? `<div class="dbonus off">Trag dein Workout von dem Tag ein, dann gibt es +${DATE_BONUS}</div>` : ''}</div>
         <button class="pill ${mine ? 'btnon' : ''}" data-date="${x.k}">${x.when < Date.now() ? (mine ? 'War dabei' : 'Ich war dabei') : (mine ? 'Dabei' : 'Bin dabei')}</button></div>`;
     }).join('') || `<div class="empty" style="padding:6px 0 4px">Noch kein Gym-Date geplant.</div>`;
