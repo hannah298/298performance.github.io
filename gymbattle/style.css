@@ -311,3 +311,6 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;op
 .session.active>*{position:relative}
 .confetti{position:fixed;inset:0;pointer-events:none;z-index:60}
 @media (prefers-reduced-motion:reduce){.view.on,.view.on>*,.sheet-card,.session.active::before,.session.active .timer::after{animation:none!important}}
+body.loading .view.on>*{opacity:0}
+body.loading::after{content:"";position:fixed;left:50%;top:45%;width:34px;height:34px;margin:-17px;border-radius:50%;border:3px solid #a78bfa33;border-top-color:#a78bfa;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
