@@ -3,7 +3,7 @@ import { EXERCISES, CATS, byId, figure, avatar, actor, DANCES, GEAR } from './ex
 
 // Aktivitäten mit Punkte-Faktor: Ausdauer/Cardio ist anstrengender und zählt mehr
 const ACT_GROUPS = {
-  'Gym': { 'Kraft': 1, 'Push Day': 1, 'Pull Day': 1, 'Leg Day': 1, 'Cardio': 1.5, 'HIIT': 1.5, 'Crossfit': 1.35, 'Functional Training': 1.25, 'Kettlebell': 1.25, 'Calisthenics': 1.15, 'Bodyweight': 1.15, 'Bauch-Beine-Po': 1.15, 'Stepper': 1.5, 'Crosstrainer': 1.5, 'Laufband': 1.5, 'Rudergerät': 1.5, 'Treppensteigen': 1.5 },
+  'Gym': { 'Kraft': 1, 'Push Day': 1, 'Pull Day': 1, 'Leg Day': 1, 'Abs Day': 1, 'Cardio': 1.5, 'HIIT': 1.5, 'Crossfit': 1.35, 'Functional Training': 1.25, 'Kettlebell': 1.25, 'Calisthenics': 1.15, 'Bodyweight': 1.15, 'Bauch-Beine-Po': 1.15, 'Stepper': 1.5, 'Crosstrainer': 1.5, 'Laufband': 1.5, 'Rudergerät': 1.5, 'Treppensteigen': 1.5 },
   'Ausdauer': { 'Laufen': 1.5, 'Radfahren': 1.5, 'Spinning': 1.5, 'Schwimmen': 1.7, 'Rudern': 1.5, 'Seilspringen': 1.5, 'Walking': 0.9, 'Nordic Walking': 1, 'Inlineskaten': 1.15, 'Trampolin': 1.25 },
   'Kurse & Tanz': { 'Kurs': 1.1, 'Tanzen': 1.2, 'Zumba': 1.2, 'Aerobic': 1.2, 'Jumping Fitness': 1.3, 'Barre': 1, 'Aqua-Fitness': 1, 'Pole Dance': 1.15 },
   'Kampfsport': { 'Boxen': 1.35, 'Kickboxen': 1.35, 'Kampfsport': 1.3 },
@@ -41,7 +41,7 @@ const IC = {
 };
 const ic = (n, cls = '') => `<svg class="ico ${cls}" viewBox="0 0 24 24">${IC[n]}</svg>`;
 const REACTS = ['bolt', 'flame', 'heart'];
-const isStrength = t => t === 'Kraft' || t === 'Push Day' || t === 'Pull Day' || t === 'Leg Day';
+const isStrength = t => t === 'Kraft' || t === 'Push Day' || t === 'Pull Day' || t === 'Leg Day' || t === 'Abs Day';
 const WEEK = 6048e5, DAY = 864e5, FEED_TTL = 7 * 864e5, MAX_SESSION = 4 * 36e5, MAX_LONG = 16 * 36e5, REST_PER_WEEK = 2;
 // Challenge-Pool: jede Woche werden 6 davon ausgelost (für alle in der Gruppe gleich)
 const mins = w => w.reduce((a, x) => a + x.min, 0);
@@ -313,7 +313,7 @@ function openHall() {
 }
 
 // ---------- Jahresrückblick (wie eine Story, spielt nach Neujahr automatisch) ----------
-const MOVE_OF = t => ({ 'Kraft': 'squat', 'Push Day': 'bench', 'Pull Day': 'row', 'Leg Day': 'squat', 'Kettlebell': 'goblet', 'Calisthenics': 'pullup', 'Bodyweight': 'pushup', 'Bauch-Beine-Po': 'hipthrust', 'HIIT': 'climber', 'Crossfit': 'climber', 'Functional Training': 'lunge',
+const MOVE_OF = t => ({ 'Kraft': 'squat', 'Push Day': 'bench', 'Pull Day': 'row', 'Leg Day': 'squat', 'Abs Day': 'crunch', 'Kettlebell': 'goblet', 'Calisthenics': 'pullup', 'Bodyweight': 'pushup', 'Bauch-Beine-Po': 'hipthrust', 'HIIT': 'climber', 'Crossfit': 'climber', 'Functional Training': 'lunge',
   'Seilspringen': 'jack', 'Jumping Fitness': 'jack', 'Aerobic': 'jack', 'Zumba': 'dance', 'Tanzen': 'dance', 'Pole Dance': 'dance', 'Barre': 'calf', 'Kurs': 'jack',
   'Boxen': 'punch', 'Kickboxen': 'punch', 'Kampfsport': 'punch', 'Yoga': 'tree', 'Pilates': 'plank', 'Dehnen': 'tree', 'Mobility': 'tree', 'Physio': 'bridge',
   'Schwimmen': 'swim', 'Aqua-Fitness': 'swim', 'Rudern': 'row', 'Rudergerät': 'row', 'Kajak': 'swim', 'Stand-Up-Paddling': 'swim' }[t] || 'run');
