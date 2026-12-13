@@ -145,7 +145,8 @@ const DATE_BONUS = 15;
 // Zählt als „dabei“: zugesagt ODER ein Workout in der Nähe der Date-Zeit (±4 h). „Trainiert“: Workout am selben Tag bzw. ±12 h oder gerade live im Gym.
 const near = (t, x, h) => Math.abs(t - x) <= h * 36e5;
 const trainedOn = (u, t) => wl(u).some(w => dayKey(w.d) === dayKey(t) || near(w.d, t, 12)) || (!!live(D.status[u]?.session) && near(Date.now(), t, 12));
-const dateCrew = x => Object.keys(D.members).filter(u => x.going?.[u] !== false && (x.going?.[u] || wl(u).some(w => near(w.d - w.min * 6e4, x.when, 4) || near(w.d, x.when, 4))) && trainedOn(u, x.when));
+// Nur wer selbst zugesagt hat ("Bin dabei" / "Ich war dabei") und an dem Tag trainiert hat, zählt – keine automatische Zuordnung mehr
+const dateCrew = x => Object.keys(D.members).filter(u => x.going?.[u] === true && trainedOn(u, x.when));
 const dateDone = x => dateCrew(x).length >= 2;
 const dateBonusList = (u, w0 = weekStart()) => { const seen = new Set(); return list(D.dates).filter(x => weekStart(x.when) === w0 && dateDone(x) && dateCrew(x).includes(u) && !seen.has(dayKey(x.when)) && seen.add(dayKey(x.when))); };
 const dateBonus = (u, w0 = weekStart()) => dateBonusList(u, w0).length * DATE_BONUS;
@@ -690,7 +691,7 @@ function startSession() {
 const DATE_HOME = 4 * 36e5;
 function dateCard(x) {
       const today = dayKey(Date.now());
-      const past = x.when < Date.now() - 2 * 36e5, d = new Date(x.when), going = Object.keys(x.going || {}).filter(u => D.members[u] && x.going[u] === true), mine = going.includes(me()) || (x.when < Date.now() && dateDone(x) && dateCrew(x).includes(me()));
+      const past = x.when < Date.now() - 2 * 36e5, d = new Date(x.when), going = Object.keys(x.going || {}).filter(u => D.members[u] && x.going[u] === true), mine = going.includes(me());
       const day = dayKey(x.when) === dayKey(Date.now()) ? 'Heute' : dayKey(x.when) === dayKey(Date.now() - DAY) ? 'Gestern' : dayKey(x.when) === today ? 'Heute' : dayKey(x.when) === dayKey(Date.now() + DAY) ? 'Morgen' : d.toLocaleDateString('de-DE', { weekday: 'short' });
       return `<div class="card date${past ? ' past' : ''}"><div class="when"><span>${day}</span><b>${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</b></div>
         <div class="grow" style="flex:1;min-width:0"><div class="t">${esc(x.place || 'Gym')}${x.note ? ` · <span class="muted">${esc(x.note)}</span>` : ''}${x.uid === me() ? ` <button class="link dedit" data-dedit="${x.k}" aria-label="Bearbeiten">${ic('edit')}</button>` : ''}</div>
@@ -817,9 +818,8 @@ function dateSheet(k) {
 $('h-newdate').onclick = () => dateSheet(null);
 function toggleDate(k) {
   const x = D.dates[k]; if (!x) return;
-  const past = x.when < Date.now(), on = x.going?.[me()] === true || (past && x.going?.[me()] !== false && dateDone(x) && dateCrew(x).includes(me()));
-  // Austreten speichert "false", damit man auch nicht automatisch (über ein Workout zur Date-Zeit) dazugezählt wird
-  db.set(P(`dates/${k}/going/${me()}`), on ? false : true).catch(e => toast('Konnte nicht gespeichert werden (' + (e.code || e.message) + ')'));
+  const past = x.when < Date.now(), on = x.going?.[me()] === true;
+  db.set(P(`dates/${k}/going/${me()}`), on ? null : true).catch(e => toast('Konnte nicht gespeichert werden (' + (e.code || e.message) + ')'));
   // Ein fester Feed-Eintrag pro Person und Date: beim Austreten wieder entfernen statt neue Nachrichten zu stapeln
   const fk = `dg-${k}-${me()}`;
   if (on) { if (D.feed[fk]) db.set(P('feed/' + fk), null).catch(() => {}); }
