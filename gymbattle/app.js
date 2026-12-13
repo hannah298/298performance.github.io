@@ -3,7 +3,7 @@ import { EXERCISES, CATS, byId, figure, avatar, actor, DANCES, GEAR } from './ex
 
 // Aktivitäten mit Punkte-Faktor: Ausdauer/Cardio ist anstrengender und zählt mehr
 const ACT_GROUPS = {
-  'Gym': { 'Kraft': 1, 'Cardio': 1.5, 'HIIT': 1.5, 'Crossfit': 1.35, 'Functional Training': 1.25, 'Kettlebell': 1.25, 'Calisthenics': 1.15, 'Bodyweight': 1.15, 'Bauch-Beine-Po': 1.15, 'Stepper': 1.5, 'Crosstrainer': 1.5, 'Laufband': 1.5, 'Rudergerät': 1.5, 'Treppensteigen': 1.5 },
+  'Gym': { 'Kraft': 1, 'Push Day': 1, 'Pull Day': 1, 'Leg Day': 1, 'Cardio': 1.5, 'HIIT': 1.5, 'Crossfit': 1.35, 'Functional Training': 1.25, 'Kettlebell': 1.25, 'Calisthenics': 1.15, 'Bodyweight': 1.15, 'Bauch-Beine-Po': 1.15, 'Stepper': 1.5, 'Crosstrainer': 1.5, 'Laufband': 1.5, 'Rudergerät': 1.5, 'Treppensteigen': 1.5 },
   'Ausdauer': { 'Laufen': 1.5, 'Radfahren': 1.5, 'Spinning': 1.5, 'Schwimmen': 1.7, 'Rudern': 1.5, 'Seilspringen': 1.5, 'Walking': 0.9, 'Nordic Walking': 1, 'Inlineskaten': 1.15, 'Trampolin': 1.25 },
   'Kurse & Tanz': { 'Kurs': 1.1, 'Tanzen': 1.2, 'Zumba': 1.2, 'Aerobic': 1.2, 'Jumping Fitness': 1.3, 'Barre': 1, 'Aqua-Fitness': 1, 'Pole Dance': 1.15 },
   'Kampfsport': { 'Boxen': 1.35, 'Kickboxen': 1.35, 'Kampfsport': 1.3 },
@@ -41,6 +41,7 @@ const IC = {
 };
 const ic = (n, cls = '') => `<svg class="ico ${cls}" viewBox="0 0 24 24">${IC[n]}</svg>`;
 const REACTS = ['bolt', 'flame', 'heart'];
+const isStrength = t => t === 'Kraft' || t === 'Push Day' || t === 'Pull Day' || t === 'Leg Day';
 const WEEK = 6048e5, DAY = 864e5, FEED_TTL = 7 * 864e5, MAX_SESSION = 4 * 36e5, MAX_LONG = 16 * 36e5, REST_PER_WEEK = 2;
 // Challenge-Pool: jede Woche werden 6 davon ausgelost (für alle in der Gruppe gleich)
 const mins = w => w.reduce((a, x) => a + x.min, 0);
@@ -59,7 +60,7 @@ const CHAL_POOL = [
   { id: 'lift3x', ic: 'dumbbell', t: '3 Übungen', s: 'verschiedene Kraftübungen', f: (w, lifts) => new Set(lifts.map(l => l.ex)).size >= 3 },
   { id: 'cardio2', ic: 'heart', t: '2× Cardio', s: 'Laufen, Rad, HIIT & Co.', f: w => w.filter(isCardio).length >= 2 },
   { id: 'cardio90', ic: 'heart', t: '90 Minuten Cardio', s: 'zusammengerechnet', f: w => mins(w.filter(isCardio)) >= 90 },
-  { id: 'kraft3', ic: 'dumbbell', t: '3× Kraft', s: 'Krafttraining diese Woche', f: w => w.filter(x => x.type === 'Kraft').length >= 3 },
+  { id: 'kraft3', ic: 'dumbbell', t: '3× Kraft', s: 'Krafttraining diese Woche', f: w => w.filter(x => isStrength(x.type)).length >= 3 },
   { id: 'long', ic: 'mountain', t: 'Langer Atem', s: 'ein Workout über 75 Minuten', f: w => w.some(x => x.min >= 75) },
   { id: 'early', ic: 'sun', t: 'Frühsport', s: 'ein Workout vor 8 Uhr', f: w => w.some(x => hourOf(x) < 8) },
   { id: 'late', ic: 'moon', t: 'Nachtschicht', s: 'ein Workout nach 20 Uhr', f: w => w.some(x => hourOf(x) >= 20) },
@@ -87,8 +88,8 @@ const CHAL_POOL = [
   { id: 'outdoor', ic: 'mountain', t: 'Raus an die Luft', s: 'eine Outdoor-Aktivität', f: w => w.some(x => Object.keys(ACT_GROUPS['Outdoor']).includes(x.type) || ['Laufen', 'Radfahren', 'Walking', 'Nordic Walking', 'Spaziergang'].includes(x.type)) },
   { id: 'ball', ic: 'users', t: 'Ballgefühl', s: 'eine Ballsportart', f: w => w.some(x => Object.keys(ACT_GROUPS['Ballsport']).includes(x.type)) },
   { id: 'fight', ic: 'bolt', t: 'Fighter', s: 'Boxen, Kickboxen oder Kampfsport', f: w => w.some(x => Object.keys(ACT_GROUPS['Kampfsport']).includes(x.type)) },
-  { id: 'legday', ic: 'dumbbell', t: 'Leg Day', s: 'einen Satz Beine & Po im Kraft-Bereich', f: (w, lifts) => lifts.some(l => byId(l.ex)?.cat === 'Beine & Po') },
-  { id: 'upper', ic: 'dumbbell', t: 'Oberkörper-Tag', s: 'einen Satz Oberkörper im Kraft-Bereich', f: (w, lifts) => lifts.some(l => byId(l.ex)?.cat === 'Oberkörper') },
+  { id: 'legday', ic: 'dumbbell', t: 'Leg Day', s: 'Leg Day eintragen oder einen Satz Beine & Po', f: (w, lifts) => w.some(x => x.type === 'Leg Day') || lifts.some(l => byId(l.ex)?.cat === 'Beine & Po') },
+  { id: 'upper', ic: 'dumbbell', t: 'Oberkörper-Tag', s: 'Push/Pull Day oder einen Satz Oberkörper', f: (w, lifts) => w.some(x => x.type === 'Push Day' || x.type === 'Pull Day') || lifts.some(l => byId(l.ex)?.cat === 'Oberkörper') },
   { id: 'pr2', ic: 'trophy', t: 'Doppelrekord', s: '2 neue Rekorde', f: (w, lifts) => lifts.filter(l => l.pr).length >= 2 },
 ];
 const CHALS_PER_WEEK = 6;
@@ -312,7 +313,7 @@ function openHall() {
 }
 
 // ---------- Jahresrückblick (wie eine Story, spielt nach Neujahr automatisch) ----------
-const MOVE_OF = t => ({ 'Kraft': 'squat', 'Kettlebell': 'goblet', 'Calisthenics': 'pullup', 'Bodyweight': 'pushup', 'Bauch-Beine-Po': 'hipthrust', 'HIIT': 'climber', 'Crossfit': 'climber', 'Functional Training': 'lunge',
+const MOVE_OF = t => ({ 'Kraft': 'squat', 'Push Day': 'bench', 'Pull Day': 'row', 'Leg Day': 'squat', 'Kettlebell': 'goblet', 'Calisthenics': 'pullup', 'Bodyweight': 'pushup', 'Bauch-Beine-Po': 'hipthrust', 'HIIT': 'climber', 'Crossfit': 'climber', 'Functional Training': 'lunge',
   'Seilspringen': 'jack', 'Jumping Fitness': 'jack', 'Aerobic': 'jack', 'Zumba': 'dance', 'Tanzen': 'dance', 'Pole Dance': 'dance', 'Barre': 'calf', 'Kurs': 'jack',
   'Boxen': 'punch', 'Kickboxen': 'punch', 'Kampfsport': 'punch', 'Yoga': 'tree', 'Pilates': 'plank', 'Dehnen': 'tree', 'Mobility': 'tree', 'Physio': 'bridge',
   'Schwimmen': 'swim', 'Aqua-Fitness': 'swim', 'Rudern': 'row', 'Rudergerät': 'row', 'Kajak': 'swim', 'Stand-Up-Paddling': 'swim' }[t] || 'run');
@@ -341,7 +342,7 @@ const vibe = st => {
   if (share(st.early) > 0.4) return ['Early Bird', 'Während andere schlafen, bist du schon fertig.'];
   if (share(st.night) > 0.4) return ['Night Owl', 'Wenn es dunkel wird, wirst du stark.'];
   if (st.types.length >= 6) return ['Allround-Talent', `${st.types.length} Sportarten – du kannst einfach alles.`];
-  if (st.types[0]?.[0] === 'Kraft') return ['Kraftpaket', 'Gewichte haben vor dir Respekt.'];
+  if (isStrength(st.types[0]?.[0])) return ['Kraftpaket', 'Gewichte haben vor dir Respekt.'];
   if (share(cardio) > 0.5) return ['Ausdauer-Maschine', 'Dein Puls kennt keinen Feierabend.'];
   return ['Durchstarter-Energie', 'Das war erst der Anfang.'];
 };
