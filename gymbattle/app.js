@@ -819,10 +819,18 @@ $('h-newdate').onclick = () => dateSheet(null);
 function toggleDate(k) {
   const x = D.dates[k]; if (!x) return;
   const past = x.when < Date.now(), on = x.going?.[me()] === true;
-  db.set(P(`dates/${k}/going/${me()}`), on ? null : true).catch(e => toast('Konnte nicht gespeichert werden (' + (e.code || e.message) + ')'));
+  // Sofort lokal anzeigen, dann speichern (falls Speichern scheitert, wird zurückgesetzt)
+  const before = { ...(x.going || {}) };
+  x.going = { ...before }; if (on) delete x.going[me()]; else x.going[me()] = true; render();
+  db.set(P(`dates/${k}/going/${me()}`), on ? null : true).catch(e => { x.going = before; render(); toast('Konnte nicht gespeichert werden (' + (e.code || e.message) + ')'); });
   // Ein fester Feed-Eintrag pro Person und Date: beim Austreten wieder entfernen statt neue Nachrichten zu stapeln
   const fk = `dg-${k}-${me()}`;
-  if (on) { if (D.feed[fk]) db.set(P('feed/' + fk), null).catch(() => {}); }
+  if (on) {
+    // auch ältere „Bin dabei“-Nachrichten zu diesem Date entfernen
+    const when = new Date(x.when).toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+    list(D.feed).filter(f => f.uid === me() && f.kind === 'msg' && (f.k === fk || (/dabei beim Gym-Date/.test(f.text || '') && (f.text || '').includes(when))))
+      .forEach(f => db.set(P('feed/' + f.k), null).catch(() => {}));
+  }
   else db.set(P('feed/' + fk), { uid: me(), kind: 'msg', text: `${past ? 'War dabei beim Gym-Date' : 'Bin dabei beim Gym-Date'} ${new Date(x.when).toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}${x.place ? ' · ' + x.place : ''}`, d: Date.now() }).catch(() => {});
 }
 
