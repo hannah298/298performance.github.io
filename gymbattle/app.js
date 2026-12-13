@@ -109,7 +109,8 @@ const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6
 const toast = m => { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(t._); t._ = setTimeout(() => t.classList.remove('on'), 2800); };
 const weekStart = (d = Date.now()) => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return x.getTime(); };
 const dayKey = d => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
-const pts = w => Math.round(10 + w.min / 3 * w.int * factor(w.type));
+// Punkte wachsen gleichmäßig mit der Dauer (kein Sockel pro Workout mehr): 45 min Kraft normal ≈ 29 P
+const pts = w => Math.max(1, Math.round(w.min / 2 * w.int * factor(w.type)));
 const e1rm = l => l.kg * (1 + l.reps / 30);
 const fmtKg = n => (Math.round(n * 2) / 2).toLocaleString('de-DE');
 const ago = t => { const m = Math.round((Date.now() - t) / 6e4); return m < 1 ? 'gerade eben' : m < 60 ? `vor ${m} min` : m < 1440 ? `vor ${Math.round(m / 60)} h` : `vor ${Math.round(m / 1440)} T`; };
@@ -671,7 +672,7 @@ function workoutSheet({ title, type = L.lastType || 'Kraft', min = 45, onSave, e
       if (!d) return toast('Bitte Datum und Uhrzeit angeben');
       if (d > Date.now() + 6e4) return toast('Das liegt in der Zukunft');
       if (d < Date.now() - 60 * DAY) return toast('Höchstens 60 Tage zurück');
-      const w = { uid: me(), type: chosen(c), min: Math.min(300, Math.max(1, +c.querySelector('#s-min').value || 0)), int: +c.querySelector('#s-int').value, note: c.querySelector('#s-note').value.trim(), d };
+      const w = { uid: me(), type: chosen(c), min: Math.min(LONG_ACTS.has(chosen(c)) ? 960 : 300, Math.max(1, +c.querySelector('#s-min').value || 0)), int: +c.querySelector('#s-int').value, note: c.querySelector('#s-note').value.trim(), d };
       if (edit?.src) w.src = edit.src;
       closeSheet();
       if (edit) updateWorkout(edit.k, w); else logWorkout(w, onSave);
@@ -731,7 +732,7 @@ function logWorkout(w, after) {
   // Im Feed erscheint es jetzt; „late“ merkt sich, wann es eigentlich war
   db.set(P('feed/' + k), { uid: me(), kind: 'workout', d: Date.now(), w: { type: w.type, min: w.min, int: w.int, note: w.note, ...(late ? { at: w.d } : {}) } });
   after?.();
-  setTimeout(() => toast(`+${score(me()) - before} Punkte`), 300);
+  setTimeout(() => { const diff = score(me()) - before; toast(`+${diff > 0 ? diff : pts(w)} Punkte`); }, 300);
 }
 function updateWorkout(k, w) {
   db.set(P('workouts/' + k), w);
