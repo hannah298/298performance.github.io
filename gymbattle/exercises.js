@@ -46,6 +46,14 @@ export const EXERCISES = [
     a: { ...QUAD, kL: [88, 196], fL: [58, 196] },
     b: { ...QUAD, kL: [70, 124], fL: [44, 98] },
     tips: ['Vierfüßlerstand, Rücken gerade', 'Ferse Richtung Decke drücken', 'Hüfte bleibt gerade, kein Hohlkreuz'] },
+  { id: 'abduction', yaw: 1.15, name: 'Hip Abduction', muscle: 'Po · äußere Hüfte', cat: 'Beine & Po', box: [[72, 126, 152, 200], [60, 72, 92, 152]],
+    a: { s: [76, 98], e: [94, 122, 22], w: [112, 140, 22], p: [96, 146], k: [140, 146, 10], f: [142, 192, 11] },
+    b: { s: [76, 98], e: [94, 122, 22], w: [112, 140, 22], p: [96, 146], k: [136, 146, 46], f: [138, 192, 42] },
+    tips: ['Rücken an die Lehne, Griffe festhalten', 'Knie kontrolliert nach außen drücken', 'Langsam zurück, Gewicht nicht aufschlagen lassen'] },
+  { id: 'adduction', yaw: 1.15, name: 'Hip Adduction', muscle: 'Innenschenkel', cat: 'Beine & Po', box: [[72, 126, 152, 200], [60, 72, 92, 152]],
+    a: { s: [76, 98], e: [94, 122, 22], w: [112, 140, 22], p: [96, 146], k: [136, 146, 46], f: [138, 192, 42] },
+    b: { s: [76, 98], e: [94, 122, 22], w: [112, 140, 22], p: [96, 146], k: [140, 146, 10], f: [142, 192, 11] },
+    tips: ['Aufrecht sitzen, Rücken an der Lehne', 'Beine kraftvoll zusammendrücken', 'Langsam öffnen, Spannung halten'] },
   { id: 'calf', name: 'Wadenheben', muscle: 'Waden', cat: 'Beine & Po', load: 'dumbbell',
     a: P({}),
     b: { s: [100, 43], e: [104, 70], w: [106, 96], p: [100, 98], k: [100, 143], f: [104, 192] },
@@ -139,7 +147,7 @@ function palette(hex) {
 export function figure(svg, ex, opt = {}) {
   svg.setAttribute('viewBox', opt.viewBox || '5 -25 190 230');
   const pal = ex.color ? palette(ex.color) : { C: col, hi: '#e4dcff', lo: '#6d4bc4' };
-  const st = { svg, ex, yaw: opt.yaw ?? 0.65, drag: null, t0: performance.now() - (opt.phase || 0), visible: true, user: 0, pal, gid: 'hg' + (++figId), spin: opt.spin ?? 0.004, period: opt.period || 1300 };
+  const st = { svg, ex, yaw: opt.yaw ?? ex.yaw ?? 0.65, drag: null, t0: performance.now() - (opt.phase || 0), visible: true, user: 0, pal, gid: 'hg' + (++figId), spin: opt.spin ?? 0.004, period: opt.period || 1300 };
   svg.onpointerdown = e => { st.drag = { x: e.clientX, yaw: st.yaw }; svg.setPointerCapture?.(e.pointerId); e.stopPropagation(); };
   svg.onpointermove = e => { if (st.drag) { st.yaw = st.drag.yaw + (e.clientX - st.drag.x) / 60; st.user = performance.now(); } };
   svg.onpointerup = svg.onpointercancel = () => st.drag = null;
