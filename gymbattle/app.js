@@ -109,7 +109,8 @@ const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6
 const toast = m => { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(t._); t._ = setTimeout(() => t.classList.remove('on'), 2800); };
 const weekStart = (d = Date.now()) => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return x.getTime(); };
 const dayKey = d => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
-const pts = w => Math.round(10 + w.min / 3 * w.int * factor(w.type));
+// Punkte wachsen gleichmäßig mit der Dauer (kein Sockel pro Workout mehr): 45 min Kraft normal ≈ 29 P
+const pts = w => Math.max(1, Math.round(w.min / 2 * w.int * factor(w.type)));
 const e1rm = l => l.kg * (1 + l.reps / 30);
 const fmtKg = n => (Math.round(n * 2) / 2).toLocaleString('de-DE');
 const ago = t => { const m = Math.round((Date.now() - t) / 6e4); return m < 1 ? 'gerade eben' : m < 60 ? `vor ${m} min` : m < 1440 ? `vor ${Math.round(m / 60)} h` : `vor ${Math.round(m / 1440)} T`; };
