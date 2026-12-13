@@ -483,8 +483,14 @@ function render() {
     else toast('Fehler beim Anzeigen: ' + e.message);
   }
 }
+// Erst rechnen, wenn alle Daten einmal angekommen sind – sonst stimmen Saison und Punkte kurz nicht
+const NEED = ['members', 'status', 'workouts', 'lifts', 'dates', 'rest', 'girls', 'duels', 'meta', 'admin', 'feed'];
+const loaded = new Set(); let loadTimeout = false;
+const ready = () => loadTimeout || NEED.every(k => loaded.has(k));
 function renderInner() {
   if (view === 'start' || !L.crew) return;
+  document.body.classList.toggle('loading', !ready());
+  if (!ready()) return;
   const my = D.status[me()] || {};
   const feedArr = list(D.feed).filter(f => D.members[f.uid] && Date.now() - f.d < FEED_TTL).sort((a, b) => b.d - a.d);
   $('n-dot').hidden = view === 'feed' || !feedArr.some(f => f.d > seenFeed && f.uid !== me());
@@ -1117,22 +1123,23 @@ async function kick(u) {
 // ---------- Live-Verbindung ----------
 function connect() {
   db.presence(P('status/' + me()));
-  const on = (path, key, cb) => db.listen(P(path), v => { const prev = D[key]; D[key] = v || {}; if (booted) cb?.(prev); if (!$('sheet').hidden && key !== 'feed') return; render(); });
+  const on = (path, key, cb) => db.listen(P(path), v => { const prev = D[key]; D[key] = v || {}; loaded.add(key); if (booted) cb?.(prev); if (!$('sheet').hidden && key !== 'feed') return; render(); });
   const stillMember = () => { if (!D.members[me()]) { localStorage.removeItem(LK); alert('Du bist nicht mehr Mitglied dieser Gruppe.'); location.replace(location.pathname); } };
   on('members', 'members', stillMember);
   on('status', 'status', prev => { for (const u in D.status) if (u !== me() && live(D.status[u]?.session) && !live(prev[u]?.session)) toast(`${mem(u).name} ist jetzt im Gym`); checkForgotten(); });
-  db.listen(P('admin'), v => { D.admin = v; render(); });
-  db.listen(P('meta'), v => { D.meta = v || {}; render(); });
+  db.listen(P('admin'), v => { D.admin = v; loaded.add('admin'); render(); });
+  db.listen(P('meta'), v => { D.meta = v || {}; loaded.add('meta'); render(); });
   on('workouts', 'workouts', checkBadges); on('lifts', 'lifts', checkBadges); on('dates', 'dates', checkBadges); on('rest', 'rest'); on('girls', 'girls'); on('duels', 'duels', prev => { for (const k in D.duels) { const x = D.duels[k]; if (!prev[k] && x.to === me()) toast(`${mem(x.from).name} fordert dich zum Duell heraus!`); if (prev[k] && !prev[k].acc && x.acc && x.from === me()) toast(`${mem(x.to).name} hat dein Duell angenommen`); } }); on('strava', 'strava');
   db.listenLast(P('feed'), 100, v => {
-    const prev = D.feed; D.feed = v || {};
+    const prev = D.feed; D.feed = v || {}; loaded.add('feed');
     if (booted) for (const k in D.feed) { const f = D.feed[k];
       const before = new Set(Object.keys(prev[k]?.c || {}));
       if (prev[k]) for (const [id, cm] of Object.entries(f.c || {})) if (!before.has(id) && cm.uid !== me() && (f.uid === me() || comments(prev[k]).some(x => x.uid === me()))) toast(`${mem(cm.uid).name}${f.uid === me() ? ' kommentiert' : ' antwortet'}: ${cm.text}`); if (!prev[k] && f.uid !== me() && f.kind === 'msg') toast(`${mem(f.uid).name}: ${f.text}`); if (!prev[k] && f.uid !== me() && f.kind === 'date') toast(`${mem(f.uid).name} schlägt ein Gym-Date vor`); }
     if ($('sheet').hidden) render(); else cmtRedraw?.();
   });
+  setTimeout(() => { if (!ready()) { loadTimeout = true; render(); } }, 8000);
   setTimeout(cleanFeed, 4000);
-  setTimeout(() => { booted = true; stillMember(); checkForgotten(); checkBadges(); if (!maybeWrapped()) maybeRecap(); }, 1500);
+  const boot = () => { if (!ready()) return setTimeout(boot, 300); booted = true; stillMember(); checkForgotten(); checkBadges(); if (!maybeWrapped()) maybeRecap(); }; setTimeout(boot, 1500);
   go('home');
   finishStrava();
 }
