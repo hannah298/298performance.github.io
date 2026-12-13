@@ -672,7 +672,7 @@ function workoutSheet({ title, type = L.lastType || 'Kraft', min = 45, onSave, e
       if (!d) return toast('Bitte Datum und Uhrzeit angeben');
       if (d > Date.now() + 6e4) return toast('Das liegt in der Zukunft');
       if (d < Date.now() - 60 * DAY) return toast('Höchstens 60 Tage zurück');
-      const w = { uid: me(), type: chosen(c), min: Math.min(300, Math.max(1, +c.querySelector('#s-min').value || 0)), int: +c.querySelector('#s-int').value, note: c.querySelector('#s-note').value.trim(), d };
+      const w = { uid: me(), type: chosen(c), min: Math.min(LONG_ACTS.has(chosen(c)) ? 960 : 300, Math.max(1, +c.querySelector('#s-min').value || 0)), int: +c.querySelector('#s-int').value, note: c.querySelector('#s-note').value.trim(), d };
       if (edit?.src) w.src = edit.src;
       closeSheet();
       if (edit) updateWorkout(edit.k, w); else logWorkout(w, onSave);
@@ -732,7 +732,7 @@ function logWorkout(w, after) {
   // Im Feed erscheint es jetzt; „late“ merkt sich, wann es eigentlich war
   db.set(P('feed/' + k), { uid: me(), kind: 'workout', d: Date.now(), w: { type: w.type, min: w.min, int: w.int, note: w.note, ...(late ? { at: w.d } : {}) } });
   after?.();
-  setTimeout(() => toast(`+${score(me()) - before} Punkte`), 300);
+  setTimeout(() => { const diff = score(me()) - before; toast(`+${diff > 0 ? diff : pts(w)} Punkte`); }, 300);
 }
 function updateWorkout(k, w) {
   db.set(P('workouts/' + k), w);
