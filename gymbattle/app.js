@@ -41,7 +41,7 @@ const IC = {
 };
 const ic = (n, cls = '') => `<svg class="ico ${cls}" viewBox="0 0 24 24">${IC[n]}</svg>`;
 const REACTS = ['bolt', 'flame', 'heart'];
-const WEEK = 6048e5, DAY = 864e5, FEED_TTL = 7 * 864e5, MAX_SESSION = 3 * 36e5, REST_PER_WEEK = 2;
+const WEEK = 6048e5, DAY = 864e5, FEED_TTL = 7 * 864e5, MAX_SESSION = 4 * 36e5, MAX_LONG = 16 * 36e5, REST_PER_WEEK = 2;
 // Challenge-Pool: jede Woche werden 6 davon ausgelost (für alle in der Gruppe gleich)
 const mins = w => w.reduce((a, x) => a + x.min, 0);
 const hourOf = x => new Date(x.d - x.min * 6e4).getHours();
@@ -112,9 +112,12 @@ const e1rm = l => l.kg * (1 + l.reps / 30);
 const fmtKg = n => (Math.round(n * 2) / 2).toLocaleString('de-DE');
 const ago = t => { const m = Math.round((Date.now() - t) / 6e4); return m < 1 ? 'gerade eben' : m < 60 ? `vor ${m} min` : m < 1440 ? `vor ${Math.round(m / 60)} h` : `vor ${Math.round(m / 1440)} T`; };
 const dur = (t, end = Date.now()) => { const s = Math.max(0, Math.floor((end - t) / 1000)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
-// Eine Session zählt nur bis 3 Stunden als „live“ – danach gilt sie als vergessen.
+// Eine Session zählt nur bis 4 Stunden als „live“ – danach gilt sie als vergessen.
 const elapsed = s => (s.paused || Date.now()) - s.start;
-const live = s => s && elapsed(s) < MAX_SESSION && (!s.paused || Date.now() - s.paused < MAX_SESSION) ? s : null;
+// Lange Outdoor-Aktivitäten (Wandern, Skifahren …) laufen ohne 4-Stunden-Grenze; 16 h nur als Sicherheitsnetz.
+const LONG_ACTS = new Set(['Wandern', 'Spaziergang', 'Skifahren', 'Snowboarden', 'Langlauf', 'Golf', 'Kajak', 'Stand-Up-Paddling', 'Reiten']);
+const maxFor = s => LONG_ACTS.has(s.type) ? MAX_LONG : MAX_SESSION;
+const live = s => s && elapsed(s) < maxFor(s) && (!s.paused || Date.now() - s.paused < maxFor(s)) ? s : null;
 
 let D = { members: {}, status: {}, workouts: {}, feed: {}, lifts: {}, dates: {}, duels: {}, girls: {}, rest: {}, strava: {}, admin: null, meta: {} };
 let view = 'home', seenFeed = +localStorage.getItem('gb2-seen') || Date.now(), booted = false;
@@ -697,7 +700,7 @@ function stopSession() {
   const s = D.status[me()]?.session; if (!s) return;
   workoutSheet({ title: 'Workout beenden', type: s.type, min: Math.max(1, Math.round(elapsed(s) / 6e4)), onSave: () => db.update(P('status/' + me()), { session: null }) });
 }
-// Nach 3 Stunden automatisch abmelden und nachfragen, wie lange es wirklich war.
+// Nach 4 Stunden automatisch abmelden und nachfragen, wie lange es wirklich war.
 let askedForgot = false;
 function checkForgotten() {
   const s = D.status[me()]?.session;
@@ -705,7 +708,7 @@ function checkForgotten() {
   askedForgot = true;
   db.update(P('status/' + me()), { session: null });
   workoutSheet({ title: 'Workout vergessen zu beenden?', type: s.type, min: 60, onSave: () => {} });
-  toast('Du wurdest nach 3 Stunden automatisch abgemeldet');
+  toast(`Du wurdest nach ${maxFor(s) / 36e5} Stunden automatisch abgemeldet`);
 }
 function logWorkout(w, after) {
   const k = id(), before = score(me()), late = Date.now() - w.d > 2 * 36e5;
