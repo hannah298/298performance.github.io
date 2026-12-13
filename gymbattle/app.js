@@ -14,7 +14,8 @@ const ACT_GROUPS = {
 const ACTS = Object.assign({}, ...Object.values(ACT_GROUPS));
 const TYPES = Object.keys(ACTS);
 const factor = t => ACTS[t] ?? 1;
-const COLORS = ['#a78bfa', '#f0abfc', '#93c5fd', '#fda4af', '#c4b5fd', '#99f6e4'];
+// Pastell-Palette: jede Person bekommt eine eigene Farbe (nach Beitrittsreihenfolge)
+const COLORS = ['#a78bfa', '#f9a8d4', '#93c5fd', '#fdba74', '#86efac', '#fde68a', '#67e8f9', '#fca5a5', '#d8b4fe', '#bef264', '#a5b4fc', '#5eead4'];
 const QUICK = ['Du schaffst das', 'Wer kommt heute mit?', 'Stark!', 'Keine Ausreden heute', 'Ich hol dich ein'];
 const IC = {
   flame: '<path d="M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5.5 2 1.5 3 2.5 3C11 9 11 6 12 3z"/>',
@@ -124,7 +125,13 @@ let D = { members: {}, status: {}, workouts: {}, feed: {}, lifts: {}, dates: {},
 let view = 'home', seenFeed = +localStorage.getItem('gb2-seen') || Date.now(), booted = false;
 const P = p => `crews/${L.crew}/${p}`;
 const me = () => L.pid;
-const mem = u => D.members[u] || { name: '?', color: '#555' };
+let colorKey = '', colorMap = {};
+const colorOf = u => {
+  const ids = Object.keys(D.members).sort((a, b) => (D.members[a].joined || 0) - (D.members[b].joined || 0) || (a < b ? -1 : 1));
+  const k = ids.join(','); if (k !== colorKey) { colorKey = k; colorMap = {}; ids.forEach((id, i) => { colorMap[id] = COLORS[i % COLORS.length]; }); }
+  return colorMap[u];
+};
+const mem = u => D.members[u] ? { ...D.members[u], color: colorOf(u) } : { name: '?', color: '#555' };
 const av = (u, sm) => { const m = mem(u), s = D.status[u] || {}; return `<div class="av ${sm ? 'sm' : ''}" style="background:${m.color}">${esc(m.name[0]?.toUpperCase())}${sm ? '' : `<i class="${live(s.session) ? 'gym' : s.online ? 'on' : ''}"></i>`}</div>`; };
 const list = (o, u) => Object.entries(o).map(([k, x]) => ({ k, ...x })).filter(x => !u || x.uid === u);
 const wl = u => list(D.workouts, u);
