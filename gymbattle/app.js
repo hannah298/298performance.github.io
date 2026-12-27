@@ -156,7 +156,7 @@ function pointsLog(u, i) {
   const out = [], wks = seasonWeeks(i).filter(w0 => w0 <= weekStart()), INT = { 1: 'locker', 1.3: 'normal', 1.6: 'hart' };
   for (const w0 of wks) {
     week(wl(u), w0).forEach(w => out.push({ d: w.d, ic: 'flame', t: w.type, s: `${w.min} min · ${INT[w.int] || 'normal'}${factor(w.type) !== 1 ? ` · ×${String(factor(w.type)).replace('.', ',')}` : ''}${w.note ? ' · ' + w.note : ''}`, p: pts(w) }));
-    chalsFor(w0).forEach(c => { if (gotChal(c, w0, u)) out.push({ d: c.shared ? firstDone(u, c, w0) : winner(c, w0).t, ic: c.ic, t: `Challenge: ${c.t}`, s: c.shared ? 'gemeinsam geschafft' : 'als Erste geschafft', p: 25, bonus: 1 }); });
+    chalsFor(w0).forEach(c => { if (gotChal(c, w0, u)) out.push({ d: c.shared ? firstDone(u, c, w0) : winner(c, w0).t, ic: c.ic, t: `Challenge: ${c.t}`, s: c.shared ? 'gemeinsam geschafft' : 'zuerst geschafft', p: 25, bonus: 1 }); });
     dateBonusList(u, w0).forEach(x => out.push({ d: x.when, ic: 'users', t: 'Gym-Date', s: 'zusammen mit ' + dateCrew(x).filter(v => v !== u).map(v => mem(v).name).join(', '), p: DATE_BONUS, bonus: 1 }));
   }
   const lp = i === seasonIdx() ? livePts(u) : 0; if (lp) out.push({ d: Date.now(), ic: 'bolt', t: 'Läuft gerade', s: `${D.status[u].session.type} · live, endgültig beim Beenden`, p: lp, live: 1 });
@@ -176,8 +176,8 @@ const score = (u, w0) => dateBonus(u, w0) + week(wl(u), w0).reduce((a, w) => a +
 // ---------- Saisons: 6 Wochen, danach geht es bei 0 los ----------
 const SEASON_WEEKS = 6;
 const REWARDS = ['Die anderen spendieren dir einen Kaffee', 'Ein Protein-Shake geht auf die anderen', 'Du darfst ein Workout für alle aussuchen',
-  'Die Letzte macht 50 Burpees – mit Beweisvideo', 'Jede schickt dir ihren besten Gym-Song', 'Ein Snack deiner Wahl geht auf die anderen',
-  'Die anderen schreiben dir eine Lobeshymne in den Feed', 'Du bestimmst das Motto für die nächste Saison', 'Die Letzte macht 3 Minuten Plank für dich',
+  'Letzter Platz macht 50 Burpees – mit Beweisvideo', 'Alle schicken dir ihren besten Gym-Song', 'Ein Snack deiner Wahl geht auf die anderen',
+  'Die anderen schreiben dir eine Lobeshymne in den Feed', 'Du bestimmst das Motto für die nächste Saison', 'Letzter Platz macht 3 Minuten Plank für dich',
   'Ein Smoothie geht auf die anderen'];
 const seasonAnchor = () => weekStart(D.meta.created || Math.min(Date.now(), ...Object.values(D.members).map(m => m.joined || Date.now())));
 const seasonIdx = (t = Date.now()) => Math.max(0, Math.floor((weekStart(t) - seasonAnchor() + 12 * 36e5) / (SEASON_WEEKS * WEEK)));
@@ -190,7 +190,7 @@ const isGirl = u => !!D.girls[u];
 const seasonRank = (i, only) => Object.keys(D.members).filter(u => !only || only(u)).map(u => ({ u, lp: i === seasonIdx() ? livePts(u) : 0 })).map(r => ({ ...r, p: seasonScore(r.u, i) + r.lp })).sort((a, b) => b.p - a.p || (D.members[a.u].joined || 0) - (D.members[b.u].joined || 0));
 const seasonWinner = (i, only) => { const r = seasonRank(i, only); return r[0]?.p > 0 && r[0].p > (r[1]?.p ?? -1) ? r[0].u : null; };
 const reward = i => { let h = 7; for (const ch of (L.crew || '') + i) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return REWARDS[h % REWARDS.length]; };
-const crown = u => { const i = seasonIdx(); return i > 0 && seasonWinner(i - 1) === u ? ` <span class="crownmark" title="Siegerin der letzten Saison">${ic('crown')}</span>` : ''; };
+const crown = u => { const i = seasonIdx(); return i > 0 && seasonWinner(i - 1) === u ? ` <span class="crownmark" title="Sieg in der letzten Saison">${ic('crown')}</span>` : ''; };
 // ---------- Figuren gestalten & Medaille ----------
 const girlsChamp = u => { const i = seasonIdx(); return i > 0 && isGirl(u) && seasonWinner(i - 1, isGirl) === u; };
 const champion = u => { const i = seasonIdx(); return i > 0 && seasonWinner(i - 1) === u; };
@@ -210,7 +210,7 @@ function gearSheet() {
     const ok = gearOk(me(), k); return `<button data-item="${k}" class="${cur[slot] === k ? 'on' : ''} ${ok ? '' : 'locked'}" ${ok ? '' : `data-why="${GEAR_REQ[k].t}"`}>${ok ? '' : ic('lock')}${t}</button>`; }).join('')}</div>`;
   openSheet(`<h3>Figur gestalten</h3><div class="gearprev"><svg class="av3d" id="s-prev"></svg></div>
     ${row('head', 'Kopf')}${row('face', 'Gesicht')}${row('neck', 'Hals')}${row('back', 'Rücken')}
-    <p class="muted" style="font-size:12px;margin:10px 0">Die Saisonsiegerin trägt automatisch die goldene Medaille – bis zur nächsten Siegerehrung.</p>
+    <p class="muted" style="font-size:12px;margin:10px 0">Wer die Saison gewinnt, trägt automatisch die goldene Medaille – bis zur nächsten Siegerehrung.</p>
     <div class="row"><button class="btn" data-close>Abbrechen</button><button class="btn primary" id="s-ok">Speichern</button></div>`, c => {
     let stop = null; const draw = () => { stop?.(); stop = avatar(c.querySelector('#s-prev'), mem(me()).color, 1, false, { ...cur, medal: champion(me()) }); };
     draw(); sheetStop = () => stop?.();
@@ -229,7 +229,7 @@ const DUEL_M = {
   pts: { t: 'Punkte', f: (ws, u) => ws.reduce((a, w) => a + pts(w), 0) + livePts(u) },
   n: { t: 'Workouts', f: ws => ws.length }
 };
-const STAKES = ['Verliererin zahlt einen Kaffee', '20 Burpees mit Beweisvideo', 'Gewinnerin wählt den nächsten Gym-Song', 'Ein Protein-Riegel', 'Ehre und Ruhm'];
+const STAKES = ['Wer verliert, zahlt einen Kaffee', '20 Burpees mit Beweisvideo', 'Wer gewinnt, wählt den nächsten Gym-Song', 'Ein Protein-Riegel', 'Ehre und Ruhm'];
 const duelVal = (x, u) => (DUEL_M[x.metric] || DUEL_M.min).f(wl(u).filter(w => w.d >= new Date(x.start).setHours(0, 0, 0, 0) && w.d < x.end), u);
 const duelState = x => !x.acc ? (x.end > Date.now() ? 'pending' : 'expired') : Date.now() < x.end ? 'active' : 'done';
 const duelWinner = x => { const a = duelVal(x, x.from), b = duelVal(x, x.to); return a === b ? null : a > b ? x.from : x.to; };
@@ -243,7 +243,7 @@ function renderDuels() {
       : st === 'active' ? `<p class="muted dnote">noch ${left} ${left === 1 ? 'Tag' : 'Tage'}</p>` : `<p class="dnote"><b>${win ? esc(mem(win).name) + ' gewinnt!' : 'Unentschieden!'}</b></p>`;
     return `<div class="card duel ${st}"><div class="dhead"><span class="pill">${ic('bolt')} Duell · ${unit}</span>${x.stake ? `<span class="stake">Einsatz: ${esc(x.stake)}</span>` : ''}</div>${side(x.from, a)}${side(x.to, b)}${status}</div>`;
   }).join('') || `<div class="empty" style="padding:6px 0 4px">Kein Duell am Laufen. Fordere jemanden heraus!</div>`;
-  $('h-duels').querySelectorAll('[data-dyes]').forEach(b => b.onclick = async () => { const x = D.duels[b.dataset.dyes]; await db.set(P(`duels/${b.dataset.dyes}/acc`), true); db.set(P('feed/' + id()), { uid: me(), kind: 'msg', text: `Duell gegen ${mem(x.from).name} angenommen – ${(DUEL_M[x.metric] || DUEL_M.min).t}${x.stake ? ', Einsatz: ' + x.stake : ''}. Möge die Bessere gewinnen!`, d: Date.now() }); toast('Duell angenommen'); });
+  $('h-duels').querySelectorAll('[data-dyes]').forEach(b => b.onclick = async () => { const x = D.duels[b.dataset.dyes]; await db.set(P(`duels/${b.dataset.dyes}/acc`), true); db.set(P('feed/' + id()), { uid: me(), kind: 'msg', text: `Duell gegen ${mem(x.from).name} angenommen – ${(DUEL_M[x.metric] || DUEL_M.min).t}${x.stake ? ', Einsatz: ' + x.stake : ''}. Viel Erfolg euch beiden!`, d: Date.now() }); toast('Duell angenommen'); });
   $('h-duels').querySelectorAll('[data-dno]').forEach(b => b.onclick = () => db.set(P(`duels/${b.dataset.dno}`), null));
 }
 function duelSheet() {
@@ -253,7 +253,7 @@ function duelSheet() {
     <label>Gegen wen?</label><div class="chips" id="s-opp">${others.map((u, i) => `<button type="button" class="chip ${i ? '' : 'on'}" data-u="${u}">${esc(mem(u).name)}</button>`).join('')}</div>
     <label>Wer hat mehr …</label><div class="seg multi" id="s-met">${Object.entries(DUEL_M).map(([k, m], i) => `<button data-m="${k}" class="${i ? '' : 'on'}">${m.t}</button>`).join('')}</div>
     <label>Wie lange?</label><div class="seg multi" id="s-len"><button data-l="week" class="on">Bis Sonntag</button><button data-l="3">3 Tage</button><button data-l="7">7 Tage</button></div>
-    <label>Einsatz (optional)</label><input id="s-stake" maxlength="80" placeholder="z. B. Verliererin zahlt einen Kaffee">
+    <label>Einsatz (optional)</label><input id="s-stake" maxlength="80" placeholder="z. B. Wer verliert, zahlt einen Kaffee">
     <div class="chips" id="s-sugg">${STAKES.map(t => `<button type="button" class="chip">${t}</button>`).join('')}</div>
     <div class="row"><button class="btn" data-close>Abbrechen</button><button class="btn primary" id="s-ok">Herausfordern</button></div>`, c => {
     const pick = sel => c.querySelectorAll(sel + ' button').forEach(b => b.onclick = () => c.querySelectorAll(sel + ' button').forEach(x => x.classList.toggle('on', x === b)));
@@ -292,7 +292,7 @@ function openHall() {
     return `<section class="exhibit" data-i="${i}">
       <div class="ex-head"><span class="ex-tag">${cur ? 'Aktuelle Saison' : 'Saison ' + (i + 1)}</span>
         <h4>${cur ? `Saison ${i + 1} läuft` : win ? `${nm(win)}` : 'Unentschieden'}</h4>
-        <p>${fmt(seasonWeeks(i)[0])} – ${fmt(seasonEnd(i) - DAY)}${cur ? ` · noch ${Math.max(1, Math.ceil((seasonEnd(i) - Date.now()) / DAY))} Tage` : win ? ' · Saisonsiegerin' : ''}</p></div>
+        <p>${fmt(seasonWeeks(i)[0])} – ${fmt(seasonEnd(i) - DAY)}${cur ? ` · noch ${Math.max(1, Math.ceil((seasonEnd(i) - Date.now()) / DAY))} Tage` : win ? ' · Saisonsieg' : ''}</p></div>
       <div class="spot"><div class="podium big hallpod">${[1, 0, 2].map(k => top[k] ? `<div class="pd p${k + 1}"><svg class="av3d" data-u="${top[k].u}" data-place="${k + 1}" data-medal="${top[k].u === win ? 1 : ''}"></svg><div class="pn">${nm(top[k].u)}</div><div class="pp">${top[k].p} P</div></div>` : '<div class="pd"></div>').join('')}</div><div class="plinth"></div></div>
       <div class="plaque">${ic('trophy')}<div><span>${cur ? 'Preis dieser Saison' : 'Preis'}</span><b>${esc(reward(i))}</b></div></div>
       ${isGirl(me()) ? (() => { const g = seasonRank(i, isGirl), gw = cur ? null : seasonWinner(i, isGirl), gt = g.slice(0, 3); return `<div class="girlshall"><p class="gh-tag">Girls-Wertung · privat</p><h5>${cur ? 'Wer führt?' : gw ? nm(gw) : 'Unentschieden'}</h5>
@@ -303,7 +303,7 @@ function openHall() {
         ${tile('Top-Sport', esc(st.top || '–'))}${tile('Fleißigste', nm(st.most?.[0]), st.most ? st.most[1] + (st.most[1] === 1 ? ' Workout' : ' Workouts') : '')}
         ${tile('Längstes Workout', st.longest ? st.longest.min + ' min' : '–', st.longest ? nm(st.longest.uid) + ' · ' + esc(st.longest.type) : '')}${tile('Beste Woche', st.bestWeek?.p ? st.bestWeek.p + ' P' : '–', st.bestWeek?.p ? nm(st.bestWeek.u) : '')}
         ${tile('Meiste Minuten', st.mins ? st.mins[1] + ' min' : '–', st.mins ? nm(st.mins[0]) : '')}${tile('Rekorde', st.prs)}
-        ${tile('Zusammen trainiert', st.together + '×')}${tile('Teilnehmerinnen', rows.length)}
+        ${tile('Zusammen trainiert', st.together + '×')}${tile('Teilnehmende', rows.length)}
       </div>
       <div class="hrank">${rows.map((r, k) => `<div class="item"><span class="rank">${k + 1}</span>${av(r.u, 1)}<div class="grow"><div class="t">${nm(r.u)}</div></div><span class="v">${r.p}</span></div>`).join('')}</div>
     </section>`;
@@ -524,7 +524,7 @@ function renderInner() {
       const txt = ss ? `Im Gym · ${esc(ss.type)}${ss.paused ? ' · Pause' : ''}` : D.rest[u]?.[today] ? 'Ruhetag' : st.online ? 'Online' : st.seen ? 'Zuletzt aktiv ' + ago(st.seen) : 'Noch nicht aktiv';
       const pill = ss ? `<span class="pill ${ss.paused ? '' : 'live'}" ${ss.paused ? '' : `data-start="${ss.start}"`}>${dur(ss.start, ss.paused || Date.now()).replace(/:\d\d$/, '')} min</span>` : `<span class="pill">${ic('flame')}${streak(u)}</span>`;
       return `<div class="item tap" data-pts="${u}">${av(u)}<div class="grow"><div class="t">${esc(mem(u).name)}</div><div class="s">${txt}</div></div>${pill}</div>`;
-    }).join('') || `<div class="empty">Noch niemand da. Lade deine Freundinnen über das Profil ein.</div>`;
+    }).join('') || `<div class="empty">Noch niemand da. Lade deine Freunde über das Profil ein.</div>`;
 
     const dates = list(D.dates).filter(x => x.when > Date.now() - DATE_HOME).sort((a, b) => a.when - b.when);
     $('h-dates').innerHTML = dates.map(dateCard).join('') || `<div class="empty" style="padding:6px 0 4px">Noch kein Gym-Date geplant.</div>`;
@@ -538,7 +538,7 @@ function renderInner() {
     const girls = isGirl(me()) && L.rankMode === 'girls';
     $('h-mode').hidden = !isGirl(me());
     $('h-mode').querySelectorAll('button').forEach(b => { b.classList.toggle('on', (b.dataset.m === 'girls') === girls); b.onclick = () => { L.rankMode = b.dataset.m; saveL(); lastOrder = null; render(); }; });
-    $('h-reward').innerHTML = `${ic('trophy')}<div><div class="s">${girls ? 'Preis für die Girls-Siegerin' : 'Preis für die Siegerin'}</div><div class="t">${esc(reward(girls ? 'g' + si : si))}</div></div>`;
+    $('h-reward').innerHTML = `${ic('trophy')}<div><div class="s">${girls ? 'Preis für die Girls-Siegerin' : 'Preis für den Saisonsieg'}</div><div class="t">${esc(reward(girls ? 'g' + si : si))}</div></div>`;
     const rank = seasonRank(si, girls ? isGirl : null), max = Math.max(1, ...rank.map(r => r.p));
     renderPodium($('h-podium'), rank, girls);
     if (!girls) overtakes(rank);
@@ -896,24 +896,24 @@ const startHour = w => new Date(w.d - w.min * 6e4).getHours();
 const pastWeeks = n => Array.from({ length: n }, (_, i) => weekStart(weekStart() - (i * 7 + 3) * DAY));
 const BADGES = [
   { id: 'first', ic: 'sparkle', t: 'Erster Schritt', s: 'Erstes Workout eingetragen', p: u => [wl(u).length, 1] },
-  { id: 'w10', ic: 'dumbbell', t: 'Dranbleiberin', s: '10 Workouts', p: u => [wl(u).length, 10] },
+  { id: 'w10', ic: 'dumbbell', t: 'Dranbleiben', s: '10 Workouts', p: u => [wl(u).length, 10] },
   { id: 'w50', ic: 'dumbbell', t: 'Gym-Stammgast', s: '50 Workouts', p: u => [wl(u).length, 50] },
   { id: 'w100', ic: 'crown', t: 'Hundert', s: '100 Workouts', p: u => [wl(u).length, 100] },
   { id: 'h10', ic: 'clock', t: '10 Stunden', s: '10 Stunden Training gesamt', p: u => [Math.floor(wl(u).reduce((a, w) => a + w.min, 0) / 60), 10] },
   { id: 'h50', ic: 'clock', t: '50 Stunden', s: '50 Stunden Training gesamt', p: u => [Math.floor(wl(u).reduce((a, w) => a + w.min, 0) / 60), 50] },
-  { id: 'early', ic: 'sun', t: 'Frühaufsteherin', s: 'Workout vor 8 Uhr begonnen', p: u => [+wl(u).some(w => startHour(w) >= 4 && startHour(w) < 8), 1] },
+  { id: 'early', ic: 'sun', t: 'Early Bird', s: 'Workout vor 8 Uhr begonnen', p: u => [+wl(u).some(w => startHour(w) >= 4 && startHour(w) < 8), 1] },
   { id: 'night', ic: 'moon', t: 'Nachteule', s: 'Workout nach 21 Uhr begonnen', p: u => [+wl(u).some(w => startHour(w) >= 21), 1] },
   { id: 'streak7', ic: 'flame', t: '7-Tage-Streak', s: '7 Tage am Stück dabei', p: u => [streak(u), 7] },
   { id: 'streak30', ic: 'flame', t: '30-Tage-Streak', s: '30 Tage am Stück dabei', p: u => [streak(u), 30] },
   { id: 'marathon', ic: 'mountain', t: 'Ausdauer', s: 'Ein Workout über 2 Stunden', p: u => [+wl(u).some(w => w.min >= 120), 1] },
-  { id: 'allround', ic: 'layers', t: 'Allrounderin', s: '5 verschiedene Sportarten', p: u => [new Set(wl(u).map(w => w.type)).size, 5] },
+  { id: 'allround', ic: 'layers', t: 'Allround-Talent', s: '5 verschiedene Sportarten', p: u => [new Set(wl(u).map(w => w.type)).size, 5] },
   { id: 'perfect', ic: 'star', t: 'Perfekte Woche', s: '5 Workouts in einer Woche', p: u => [Math.max(0, ...[weekStart(), ...pastWeeks(12)].map(w0 => week(wl(u), w0).length)), 5] },
   { id: 'pr1', ic: 'trophy', t: 'Erster Rekord', s: 'Einen Kraft-Rekord aufgestellt', p: u => [ll(u).filter(l => l.pr).length, 1] },
-  { id: 'pr10', ic: 'trophy', t: 'Rekordjägerin', s: '10 Kraft-Rekorde', p: u => [ll(u).filter(l => l.pr).length, 10] },
-  { id: 'win1', ic: 'medal', t: 'Wochensiegerin', s: 'Eine Woche gewonnen', p: u => [pastWeeks(26).filter(w0 => weekWinner(w0) === u).length, 1] },
-  { id: 'win5', ic: 'crown', t: 'Seriensiegerin', s: '5 Wochen gewonnen', p: u => [pastWeeks(26).filter(w0 => weekWinner(w0) === u).length, 5] },
-  { id: 'season', ic: 'crown', t: 'Saisonsiegerin', s: 'Eine Saison gewonnen', p: u => [Array.from({ length: seasonIdx() }, (_, i) => i).filter(i => seasonWinner(i) === u).length, 1] },
-  { id: 'team', ic: 'users', t: 'Teamplayerin', s: '3 Gym-Dates zugesagt', p: u => [list(D.dates).filter(x => x.going?.[u] === true).length, 3] }
+  { id: 'pr10', ic: 'trophy', t: 'Rekordjagd', s: '10 Kraft-Rekorde', p: u => [ll(u).filter(l => l.pr).length, 10] },
+  { id: 'win1', ic: 'medal', t: 'Wochensieg', s: 'Eine Woche gewonnen', p: u => [pastWeeks(26).filter(w0 => weekWinner(w0) === u).length, 1] },
+  { id: 'win5', ic: 'crown', t: 'Siegesserie', s: '5 Wochen gewonnen', p: u => [pastWeeks(26).filter(w0 => weekWinner(w0) === u).length, 5] },
+  { id: 'season', ic: 'crown', t: 'Saisonsieg', s: 'Eine Saison gewonnen', p: u => [Array.from({ length: seasonIdx() }, (_, i) => i).filter(i => seasonWinner(i) === u).length, 1] },
+  { id: 'team', ic: 'users', t: 'Teamplayer', s: '3 Gym-Dates zugesagt', p: u => [list(D.dates).filter(x => x.going?.[u] === true).length, 3] }
 ];
 const badgeById = id => BADGES.find(b => b.id === id);
 const owned = u => D.members[u]?.badges || {};
@@ -974,7 +974,7 @@ function showSeason(i) {
     <p class="eyebrow">Saison ${i + 1} ist vorbei · ${fmt(seasonWeeks(i)[0])} – ${fmt(seasonEnd(i) - DAY)}</p>
     <div class="podium big" id="s-podium"></div>
     <h3 class="rc-title">${win ? `${esc(mem(win).name)} gewinnt die Saison!` : 'Unentschieden!'}</h3>
-    <p class="muted rc-sub">${win ? `mit ${rows[0].p} Punkten` : 'Diesmal gibt es keine alleinige Siegerin.'}</p>
+    <p class="muted rc-sub">${win ? `mit ${rows[0].p} Punkten` : 'Diesmal gibt es keinen alleinigen Sieg.'}</p>
     ${win ? `<div class="card reward">${ic('trophy')}<div><div class="s">Ihr Preis</div><div class="t">${esc(reward(i))}</div></div></div>` : ''}
     ${isGirl(me()) && seasonWinner(i, isGirl) ? `<div class="card reward girls">${ic('crown')}<div><div class="s">Girls-Wertung · ${esc(mem(seasonWinner(i, isGirl)).name)} gewinnt</div><div class="t">${esc(reward('g' + i))}</div></div></div>` : ''}
     <div class="card list">${rows.map((r, k) => `<div class="item"><span class="rank">${k + 1}</span>${av(r.u, 1)}<div class="grow"><div class="t">${esc(mem(r.u).name)}</div></div><span class="v">${r.p}</span></div>`).join('')}</div>
@@ -1111,12 +1111,12 @@ function changePinSheet() {
   });
 }
 async function resetPin(u) {
-  if (!confirm(`PIN von ${mem(u).name} zurücksetzen? Sie meldet sich danach mit einer neuen PIN ihrer Wahl an.`)) return;
+  if (!confirm(`PIN von ${mem(u).name} zurücksetzen? Danach meldet sich die Person mit einer neuen PIN an.`)) return;
   try { await db.remove(`secrets/${L.crew}/${u}`); toast(`${mem(u).name} kann jetzt eine neue PIN festlegen`); }
   catch (e) { toast('Zurücksetzen fehlgeschlagen'); }
 }
 async function kick(u) {
-  if (!confirm(`${mem(u).name} wirklich aus der Gruppe entfernen? Sie kann dann nicht mehr beitreten.`)) return;
+  if (!confirm(`${mem(u).name} wirklich aus der Gruppe entfernen? Die Person kann dann nicht mehr beitreten.`)) return;
   try { await db.update(P(''), { ['members/' + u]: null, ['status/' + u]: null, ['banned/' + u]: true }); await db.remove(`secrets/${L.crew}/${u}`).catch(() => {}); toast(`${mem(u).name} wurde entfernt`); }
   catch (e) { toast('Entfernen fehlgeschlagen'); }
 }
