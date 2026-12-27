@@ -690,7 +690,7 @@ function step(){
   if(!T){$("#btnStart").textContent="Start";$("#phase").textContent="Bereit";clearInterval(tick);return}
   const now=T.paused||Date.now(), el=(now-T.phaseStart)/1000;
   $("#btnStart").textContent=T.paused?"Weiter":"Pause";
-  if(T.cls&&T.w){const P=classPhase({w:T.w,b:T.b,start:T.cls});if(P.phase!==T.phase){if(P.phase==="break"){beep();toast("Runde geschafft!");notify("Runde geschafft!",`${T.w} Min gelernt – jetzt ${T.b} Min Pause.`)}else{beep();toast("Pause vorbei – weiter geht's!")}
+  if(T.cls&&T.w){const P=classPhase({w:T.w,b:T.b,start:T.cls});if(P.phase!==T.phase){if(P.phase==="break"){beep(true);toast("Runde geschafft!");notify("Runde geschafft!",`${T.w} Min gelernt – jetzt ${T.b} Min Pause.`)}else{beep();toast("Pause vorbei – weiter geht's!")}
     T.phase=P.phase;T.phaseStart=P.phaseStart;T.rounds=P.round+(P.phase==="break"?1:0);persistT();setLive()}
     $("#phase").textContent=(T.phase==="work"?"Seminar · Lernphase":"Seminar · Pause")+` · Runde ${P.round+1}`;$("#timer").textContent=fmt(P.left/1000);document.title=fmt(P.left/1000)+" – Huss";return}
   if(T.w===0){$("#timer").textContent=fmt(el);$("#phase").textContent="Freies Lernen"+(T.paused?" (pausiert)":"");return}
@@ -698,7 +698,7 @@ function step(){
   $("#phase").textContent=(T.phase==="work"?"Lernphase":"Pause")+` · Runde ${T.rounds+1}`+(T.paused?" (pausiert)":"");
   $("#timer").textContent=fmt(left); document.title=fmt(left)+" – Huss";
   if(left<=0){
-    if(T.phase==="work"){T.studied+=T.w;T.rounds++;T.phase="break";beep();toast("Runde geschafft! +"+T.w+" Min ");notify("Runde geschafft!",`${T.w} Min gelernt – jetzt ${T.b} Min Pause.`)}
+    if(T.phase==="work"){T.studied+=T.w;T.rounds++;T.phase="break";beep(true);toast("Runde geschafft! +"+T.w+" Min ");notify("Runde geschafft!",`${T.w} Min gelernt – jetzt ${T.b} Min Pause.`)}
     else{T.phase="work";beep();toast("Pause vorbei – weiter geht's!");notify("Pause vorbei","Weiter geht's mit der nächsten Runde!")}
     T.phaseStart=Date.now();persistT();setLive();
   }
@@ -807,8 +807,9 @@ window.onEnv=e=>{
   const ph={night:"Nacht",dawn:"Morgen",day:"Tag",dusk:"Abend"}[e.phase],sz={winter:"Winter",spring:"Frühling",summer:"Sommer",autumn:"Herbst"}[e.season];
   $("#wx").textContent=(e.weather?`Graz · ${e.weather.temp}° · ${e.weather.label} · `:"")+`${ph} · ${sz}`;
 };
-function beep(){sfx("chime");
-  if(navigator.vibrate)navigator.vibrate(300)}
+function bing(n){for(let i=0;i<n;i++){const w=i*.45;tone(1568,1.4,"sine",.4,w);tone(3136,.9,"sine",.12,w);tone(2350,.6,"triangle",.06,w)}}
+function beep(toBreak){bing(toBreak?1:2);
+  if(navigator.vibrate)navigator.vibrate(toBreak?300:[200,120,200])}
 
 // ---------- Abzeichen (Wappen) ----------
 const TIERS={bronze:["#f0b27a","#b5743f"],silver:["#eef2f7","#9aa7b5"],gold:["#ffe27a","#d49a1a"],diamond:["#b8ecff","#5f9cff"],rainbow:null};
@@ -1051,6 +1052,8 @@ function allUsers(){const o={...others};o[myId()]=me;return o}
 let duels={}, unsubD=null;
 async function putDuel(d){duels[d.id]=d;
   if(db)await db.collection("lernstadt_duels").doc(d.id).set(d);else localStorage.setItem("ls_d_"+d.id,JSON.stringify(d));render()}
+async function patchDuel(id,f){const d=duels[id];if(!d)return;Object.assign(d,f);
+  if(db)await db.collection("lernstadt_duels").doc(id).set(f,{merge:true});else localStorage.setItem("ls_d_"+id,JSON.stringify(d));}
 // ---------- Besuche ----------
 // Pro Besucher/Gastgeber-Paar ein Dokument: {visitor, host, at, x, z, island, avatar}
 let visits={}, unsubV=null, greeted={};
@@ -1117,29 +1120,34 @@ function listenDuels(){
   else{duels={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith("ls_d_")){const d=JSON.parse(localStorage.getItem(k));if(d.group===me.group)duels[d.id]=d}}settle()}
 }
 const myId=()=>me.id||key(me.group,me.name);
-function duelMin(uid,d){const u=allUsers()[uid];if(!u||!d.start)return 0;const end=Math.min(d.end,Date.now());
+const duelOver=d=>d.status==="done"||(d.status==="active"&&Date.now()>=d.end);
+function duelMin(uid,d){if(d.final)return uid===d.a?d.final.a:d.final.b;const u=allUsers()[uid];if(!u||!d.start)return 0;const end=Math.min(d.end,Date.now());
   return(u.sessions||[]).filter(s=>s.at>=d.start&&s.at<=end).reduce((a,s)=>a+s.min,0)}
 // Jede Person zahlt sich ihren Gewinn selbst aus (man schreibt nur ins eigene Profil)
 function settle(){
   const mid=myId();let changed=false;
   Object.values(duels).forEach(d=>{
-    const side=d.a===mid?"a":d.b===mid?"b":null;if(!side||d[side+"Paid"])return;
+    const side=d.a===mid?"a":d.b===mid?"b":null;if(!side)return;
+    if(duelOver(d)&&!d.final&&d.status==="active"){d.final={a:duelMin(d.a,d),b:duelMin(d.b,d)};d.status="done";patchDuel(d.id,{final:d.final,status:"done"})}
+  });
+  Object.values(duels).forEach(d=>{
+    const side=d.a===mid?"a":d.b===mid?"b":null;if(!side||d[side+"Paid"]||(me.duelPaid||[]).includes(d.id))return;
     let gain=null;
     if(d.status==="declined"&&side==="a")gain=d.stake;
-    if(d.status==="active"&&Date.now()>=d.end){const am=duelMin(d.a,d),bm=duelMin(d.b,d);
+    if(duelOver(d)){const am=duelMin(d.a,d),bm=duelMin(d.b,d);
       const mine=side==="a"?am:bm,theirs=side==="a"?bm:am;
       gain=mine>theirs?d.stake*2:mine===theirs?d.stake:0;
       toast(mine>theirs?`Duell gegen ${esc(side==="a"?d.bName:d.aName)} gewonnen! +${d.stake*2} Münzen`:mine===theirs?"Duell unentschieden":"Duell verloren – nächstes Mal!");
       if(mine>theirs){me.duelWins=(me.duelWins||0)+1;setTimeout(()=>afterProgress(me.totalMin),1500)}}
     if(gain===null)return;
-    me.coins+=gain;d[side+"Paid"]=true;changed=true;putDuel(d);
+    me.coins+=gain;me.duelPaid=[...(me.duelPaid||[]),d.id].slice(-50);changed=true;patchDuel(d.id,{[side+"Paid"]:true});
   });
   if(changed)save();
 }
 $("#btnDuel").onclick=()=>{
   const opp=$("#dOpp").value,stake=+$("#dStake").value,days=+$("#dDays").value;
   if(!opp)return toast("Noch keine anderen in deiner Gruppe");
-  if(Object.values(duels).some(d=>(d.status==="pending"||d.status==="active")&&[d.a,d.b].includes(opp)&&[d.a,d.b].includes(myId())))return toast("Mit dieser Person läuft schon ein Duell");
+  if(Object.values(duels).some(d=>(d.status==="pending"||(d.status==="active"&&!duelOver(d)))&&[d.a,d.b].includes(opp)&&[d.a,d.b].includes(myId())))return toast("Mit dieser Person läuft schon ein Duell");
   if(me.coins<stake)return toast("Nicht genug Münzen für diesen Einsatz");
   me.coins-=stake;save();
   putDuel({id:myId()+"_"+Date.now(),group:me.group,a:myId(),aName:me.name,b:opp,bName:allUsers()[opp].name,stake,days,status:"pending",created:Date.now()});
@@ -1155,16 +1163,16 @@ function drawDuels(){
   const u=allUsers(),mid=myId(),prev=$("#dOpp").value;
   $("#dOpp").innerHTML=Object.entries(u).filter(([id])=>id!==mid).map(([id,x])=>`<option value="${id}">${esc(x.name)}</option>`).join("")||"<option value=''>– niemand –</option>";
   if(prev&&u[prev])$("#dOpp").value=prev;
-  const list=Object.values(duels).filter(d=>d.status!=="declined").sort((a,b)=>b.created-a.created).slice(0,12);
+  const list=Object.values(duels).filter(d=>d.status!=="declined"&&!(duelOver(d)&&Date.now()-d.end>2*864e5)).sort((a,b)=>b.created-a.created).slice(0,12);
   $("#duels").innerHTML=list.map(d=>{
-    const am=duelMin(d.a,d),bm=duelMin(d.b,d),tot=Math.max(1,am+bm),done=d.status==="active"&&Date.now()>=d.end;
+    const am=duelMin(d.a,d),bm=duelMin(d.b,d),tot=Math.max(1,am+bm),done=duelOver(d);
     let head=`<b>${esc(d.aName)}</b> vs <b>${esc(d.bName)}</b> · ${d.stake} Münzen Einsatz · ${d.days===7?"1 Woche":d.days+(d.days>1?" Tage":" Tag")}`,body="";
     if(d.status==="pending"){
       body=d.b===mid?`<div class="row" style="margin-top:6px"><button class="btn" data-a="accept" data-id="${d.id}">Annehmen</button><button class="btn ghost" data-a="decline" data-id="${d.id}">Ablehnen</button></div>`
         :d.a===mid?`<div class="muted">Wartet auf ${esc(d.bName)} … <a href="#" data-a="cancel" data-id="${d.id}">zurückziehen</a></div>`:`<div class="muted">Wartet auf Antwort</div>`;
     }else{
       body=`<div class="row" style="margin-top:6px;gap:6px;flex-wrap:nowrap"><span>${hm(am)}</span><div class="bar" style="flex:1;display:flex"><div style="width:${am/tot*100}%;background:var(--acc)"></div><div style="width:${bm/tot*100}%;background:var(--acc2)"></div></div><span>${hm(bm)}</span></div>
-        <div class="muted">${done?(am===bm?"Unentschieden":""+esc(am>bm?d.aName:d.bName)+" hat gewonnen"):"noch "+timeLeft(d.end-Date.now())}</div>`;
+        <div class="muted">${done?(am===bm?"Unentschieden":""+esc(am>bm?d.aName:d.bName)+" hat gewonnen"):"noch "+timeLeft(d.end-Date.now())}${done?' · beendet – ihr könnt ein neues Duell starten':""}</div>`;
     }
     return `<div style="padding:14px;border-radius:20px;margin-bottom:10px;background:var(--glass2)">${head}${body}</div>`}).join("")||'<p class="muted">Noch keine Duelle.</p>';
   $$("#duels [data-a]").forEach(b=>b.onclick=e=>{e.preventDefault();duelAction(b.dataset.id,b.dataset.a)});
