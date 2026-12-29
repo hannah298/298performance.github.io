@@ -687,8 +687,11 @@ function runTick(){clearInterval(tick);tick=setInterval(step,500);step()}
 function step(){
   $("#timerCard").classList.toggle("running",!!T);
   $("#runInfo").textContent=T?[T.course,(TECH.find(x=>x.id===T.tech)||{}).n||(T.cls?"Seminar":""),T.subject,T.focus?(T.breaks?`Fokus · ${T.breaks}x verlassen`:"Fokus makellos"):""].filter(Boolean).join(" · "):"";
-  if(!T){$("#btnStart").textContent="Start";$("#phase").textContent="Bereit";clearInterval(tick);return}
+  if(!T){$("#btnStart").textContent="Start";$("#phase").textContent="Bereit";clearInterval(tick);if(bellKey){bellKey="";cancelBell();setKeepAlive(false)}return}
   const now=T.paused||Date.now(), el=(now-T.phaseStart)/1000;
+  {const P=T.cls&&T.w?classPhase({w:T.w,b:T.b,start:T.cls}):null,k=[T.phase,T.phaseStart,T.paused,P&&P.phase,muted,!!AC&&AC.state].join("|");
+   if(k!==bellKey){bellKey=k;setKeepAlive(!T.paused&&T.w>0);
+     if(T.paused||!T.w)cancelBell();else if(P)planBell(P.left,P.phase==="work");else planBell(((T.phase==="work"?T.w:T.b)*60-el)*1000,T.phase==="work")}}
   $("#btnStart").textContent=T.paused?"Weiter":"Pause";
   if(T.cls&&T.w){const P=classPhase({w:T.w,b:T.b,start:T.cls});if(P.phase!==T.phase){if(P.phase==="break"){beep(true);toast("Runde geschafft!");notify("Runde geschafft!",`${T.w} Min gelernt – jetzt ${T.b} Min Pause.`)}else{beep();toast("Pause vorbei – weiter geht's!")}
     T.phase=P.phase;T.phaseStart=P.phaseStart;T.rounds=P.round+(P.phase==="break"?1:0);persistT();setLive()}
@@ -729,7 +732,8 @@ function finish(){
 // ---------- Töne ----------
 let AC=null,muted=localStorage.getItem("ls_mute")==="1";
 function ac(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==="suspended")AC.resume();return AC}
-addEventListener("pointerdown",()=>{if(!muted)ac()},{once:true});
+addEventListener("pointerdown",()=>{if(!muted)ac()});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&AC&&!muted&&AC.state!=="running")AC.resume()});
 function tone(f,d=.15,type="sine",vol=.15,when=0,slide=0){const a=ac();if(!a||muted)return;const t=a.currentTime+when,o=a.createOscillator(),g=a.createGain();
   o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(a.destination);o.start(t);o.stop(t+d+.05)}
@@ -807,9 +811,20 @@ window.onEnv=e=>{
   const ph={night:"Nacht",dawn:"Morgen",day:"Tag",dusk:"Abend"}[e.phase],sz={winter:"Winter",spring:"Frühling",summer:"Sommer",autumn:"Herbst"}[e.season];
   $("#wx").textContent=(e.weather?`Graz · ${e.weather.temp}° · ${e.weather.label} · `:"")+`${ph} · ${sz}`;
 };
-function bing(n){for(let i=0;i<n;i++){const w=i*.45;tone(1568,1.4,"sine",.4,w);tone(3136,.9,"sine",.12,w);tone(2350,.6,"triangle",.06,w)}}
-function beep(toBreak){bing(toBreak?1:2);
-  if(navigator.vibrate)navigator.vibrate(toBreak?300:[200,120,200])}
+// Glocke: laut, über einen Kompressor; wird schon beim Start der Phase genau auf ihr Ende geplant,
+// damit sie auch klingt, wenn der Browser den Timer im Hintergrund drosselt.
+let bellOut=null,bellNodes=[],bellAt=0,bellKey="",keepAlive=null;
+function bellBus(a){if(!bellOut){const c=a.createDynamicsCompressor();c.threshold.value=-18;c.ratio.value=6;const g=a.createGain();g.gain.value=1.6;c.connect(g).connect(a.destination);bellOut=c}return bellOut}
+function bellAtTime(n,delay,keep){const a=ac();if(!a||muted)return;const out=bellBus(a);
+  for(let i=0;i<n;i++){const t=a.currentTime+Math.max(0,delay)+i*.55;
+    [[1568,1,1.8],[3136,.35,1.2],[4700,.12,.7],[784,.25,1.4]].forEach(([f,v,d])=>{const o=a.createOscillator(),g=a.createGain();o.type="sine";o.frequency.setValueAtTime(f,t);
+      g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(out);o.start(t);o.stop(t+d+.05);if(keep)bellNodes.push(o)})}}
+function cancelBell(){bellNodes.forEach(o=>{try{o.stop()}catch(e){}});bellNodes=[];bellAt=0}
+function setKeepAlive(on){const a=AC;if(on&&a&&!keepAlive&&!muted){const o=a.createOscillator(),g=a.createGain();g.gain.value=.0001;o.connect(g).connect(a.destination);o.start();keepAlive=o}
+  if(!on&&keepAlive){try{keepAlive.stop()}catch(e){}keepAlive=null}}
+function planBell(msLeft,toBreak){cancelBell();if(msLeft==null||msLeft<=0||msLeft>4*36e5)return;bellAtTime(toBreak?1:2,msLeft/1000,true);bellAt=Date.now()+msLeft}
+function beep(toBreak){if(!(bellAt&&Math.abs(Date.now()-bellAt)<4000))bellAtTime(toBreak?1:2,0);bellAt=0;
+  if(navigator.vibrate)navigator.vibrate(toBreak?400:[250,150,250])}
 
 // ---------- Abzeichen (Wappen) ----------
 const TIERS={bronze:["#f0b27a","#b5743f"],silver:["#eef2f7","#9aa7b5"],gold:["#ffe27a","#d49a1a"],diamond:["#b8ecff","#5f9cff"],rainbow:null};
