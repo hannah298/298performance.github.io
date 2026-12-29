@@ -600,6 +600,8 @@ function fillCity(g, city, isl = 0, user = {}, full = true) {
     m.userData.i = i; m.userData.id = id; g.add(m);
     if (SEASON === "winter" && !NOCAP.has(id)) snowCap(g, m);
   });
+  let nl = 0; Object.entries(user.lamps || {}).forEach(([key, o]) => { const [li, ci] = key.split(":").map(Number); if (li !== isl || !(ci >= 0 && ci < SIZE * SIZE)) return;
+    const [cx, cz] = cell(ci), x = cx + o[0] * CS, z = cz + o[1] * CS, y = TOP + hl(ci) * HH; g.add(makeLamp(x, y, z, nl++ < 6)); });
   const occ = covered(city);
   if (full) for (let i = 0; i < SIZE * SIZE; i++) { // Gras-Büschel und Kiesel auf leeren Feldern
     if (occ.has(i) || gOf(i) || rnd(i * 3.7 + isl) > .14) continue;
@@ -614,8 +616,20 @@ function fillCity(g, city, isl = 0, user = {}, full = true) {
   return g;
 }
 let curTheme = -1;
+let lampTex = null;
+function glowTexture() { if (lampTex) return lampTex; const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, "rgba(255,226,150,1)"); gr.addColorStop(.35, "rgba(255,200,110,.45)"); gr.addColorStop(1, "rgba(255,190,90,0)"); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return lampTex = new THREE.CanvasTexture(c); }
+function makeLamp(x, y, z, real) {
+  const m = MODELS.lantern(); m.scale.setScalar(.75); m.position.set(x, y, z); m.traverse(o => { if (o.isMesh) o.castShadow = true; }); m.userData.lamp = 1;
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffd98a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
+  halo.scale.setScalar(.7); halo.position.y = .62; halo.userData.lampGlow = .95; m.add(halo);
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(.95, 24), new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0xffcf7a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
+  pool.rotation.x = -Math.PI / 2; pool.position.y = .02 / .75; pool.userData.lampGlow = .55; m.add(pool);
+  if (real) { const l = new THREE.PointLight(0xffc870, 0, 2.6, 1.6); l.position.y = .7; l.userData.lampLight = 1; m.add(l); }
+  return m;
+}
 function buildCity(city, theme, user = {}) {
-  const k = JSON.stringify([city || [], theme, user.rot || {}, user.ground || {}, user.wishText || "", user.height || {}, user.paint || {}, user.off || {}, user.crops || {}, user.totalMin || 0]);
+  const k = JSON.stringify([city || [], theme, user.rot || {}, user.ground || {}, user.wishText || "", user.height || {}, user.paint || {}, user.off || {}, user.crops || {}, user.totalMin || 0, user.lamps || {}]);
   if (k === cityKey) return; cityKey = k;
   waterCells = new Set(); covered(city).forEach((a, i) => { const id = city[a]; if (id === "water" || id === "lilypond") waterCells.add(i); });
   hMap = heightsOf(user, theme); stairInfo = {}; riverCells = new Set(); curCity = city || [];
@@ -630,7 +644,7 @@ function buildCity(city, theme, user = {}) {
 let ghostKey = "";
 function slot(d) { const s = Math.sign(d), n = Math.abs(d); return [s * (13 + (n - 1) * 11), -1.2 * n, -3 - n * 4]; }
 function buildGhosts(list, active, user = {}) {
-  const k = JSON.stringify([list, active, user.rot || {}, user.ground || {}, user.height || {}, user.paint || {}, user.off || {}]);
+  const k = JSON.stringify([list, active, user.rot || {}, user.ground || {}, user.height || {}, user.paint || {}, user.off || {}, user.lamps || {}]);
   if (k === ghostKey) return; ghostKey = k;
   ghostG.clear();
   list.forEach((city, j) => {
@@ -1101,7 +1115,9 @@ function animateFx(dt, t) {
     if (f.type === "beam") { f.g.visible = night > .3; f.g.rotation.y = t * .8; }
   });
   cityG.traverse(o => { if (o.userData.glow && o.material && o.material.emissive) o.material.emissiveIntensity = .25 + night * 1.4 + (o.userData.flame ? Math.sin(t * 15) * .3 : 0);
-    if (o.userData.flame) o.scale.y = 1 + Math.sin(t * 12) * .12; });
+    if (o.userData.flame) o.scale.y = 1 + Math.sin(t * 12) * .12;
+    if (o.userData.lampGlow) o.material.opacity = o.userData.lampGlow * Math.min(1, Math.max(0, (night - .15) / .5)) * (.92 + Math.sin(t * 3 + o.id) * .08);
+    if (o.userData.lampLight) o.intensity = 1.6 * Math.min(1, Math.max(0, (night - .15) / .5)); });
 }
 
 // ---------- Animation ----------
