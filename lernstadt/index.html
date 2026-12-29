@@ -526,12 +526,15 @@ function stairDir(i){const H=me.height||{},h=H[curIsland+":"+i]||0,x=i%SIZE,z=Ma
   const D=[[0,-1],[-1,0],[0,1],[1,0]];for(let r=0;r<4;r++){const nx=x+D[r][0],nz=z+D[r][1];if(nx<0||nz<0||nx>=SIZE||nz>=SIZE)continue;if((H[curIsland+":"+(nz*SIZE+nx)]||0)===h+1)return r}return -1}
 function anchorFor(c,id,i,ignore){if(fpOf(id)===1)return fits(c,id,i,ignore)?i:-1;for(const d of [0,-1,-SIZE,-SIZE-1]){const j=i+d;if(d===-1||d===-SIZE-1){if(i%SIZE===0)continue}if(fits(c,id,j,ignore))return j}return -1}
 // alte Welten (8x8) auf das feinere Raster (16x16) umrechnen
-function upgradeGrid(u){if(!u||u.gridV>=2)return u;
+function upgradeLamps(u){if(!u||u.lampV)return u;u.lamps=u.lamps||{};
+  const each=(c,k)=>(c||[]).forEach((id,i)=>{if(id==="lantern"){c[i]=null;u.lamps[k+":"+i]=[.42,.42]}});
+  each(u.city,0);Object.entries(u.islands||{}).forEach(([k,c])=>each(c,k));u.lampV=1;u._up=1;return u}
+function upgradeGrid(u){if(u&&u.gridV>=2)return upgradeLamps(u);if(!u)return u;
   const blk=i=>{const x=i%8,z=Math.floor(i/8);return 2*z*16+2*x};
   const conv=c=>{if(!Array.isArray(c))return c;const n=Array(256).fill(null);c.forEach((id,i)=>{if(!id)return;const a=blk(i);if(id==="road")[0,1,16,17].forEach(d=>n[a+d]="road");else n[a]=id});return n};
   const keys=(o,all)=>{if(!o)return o;const r={};for(const k in o){const [isl,i]=k.split(":");const a=blk(+i);(all?[0,1,16,17]:[0]).forEach(d=>r[isl+":"+(a+d)]=o[k])}return r};
   u.city=conv(u.city);if(u.islands){const o={};for(const k in u.islands)o[k]=conv(u.islands[k]);u.islands=o}
-  u.ground=keys(u.ground,true);u.rot=keys(u.rot,false);u.gridV=2;u._up=1;return u}
+  u.ground=keys(u.ground,true);u.rot=keys(u.rot,false);u.gridV=2;u._up=1;return upgradeLamps(u)}
 
 // ---------- Speicherung ----------
 const db = (FIREBASE_CONFIG && window.firebase) ?(firebase.initializeApp(FIREBASE_CONFIG), firebase.firestore()) : null;
@@ -938,6 +941,9 @@ function tileClick(i,fx,fz){
   const c=getCity(me,curIsland);if(!c)return;
   me.ground=me.ground||{};me.rot=me.rot||{};
   const oc=occMap(c),A=oc[i],k=curIsland+":"+i,ka=A!==undefined?curIsland+":"+A:null;
+  me.lamps=me.lamps||{};
+  const lp=me.lamps[k],nearLamp=lp&&Math.hypot((fx??.5)-.5-lp[0],(fz??.5)-.5-lp[1])<.3;
+  if(mode==="sell"&&lp&&(nearLamp||A===undefined)){delete me.lamps[k];me.coins+=Math.floor(shopById.lantern.p/2);sfx("pop");save();return}
   if(mode==="sell"){
     if(A!==undefined){const s=shopById[c[A]];me.coins+=Math.floor((s?s.p:0)/2);c[A]=null;delete me.rot[ka];if(me.off)delete me.off[ka];if(me.paint)delete me.paint[ka];sfx("pop");save()}
     else if(me.ground[k]){const s=shopById["g_"+me.ground[k]];me.coins+=Math.floor((s?s.p:0)/2);delete me.ground[k];sfx("pop");save()}
@@ -958,6 +964,11 @@ function tileClick(i,fx,fz){
   if(!sel)return toast("Wähle zuerst etwas im Laden aus");
   const s=shopById[sel]; if(lockReason(s))return;
   if(me.coins<s.p)return toast("Nicht genug Münzen – ab ans Lernen!");
+  if(sel==="lantern"){if(me.ground[k]==="river")return toast("Auf dem Fluss geht das nicht");
+    const dx=(fx??.5)-.5,dz=(fz??.5)-.5,E=.42,cl=v=>Math.max(-E,Math.min(E,Math.round(v*10)/10));
+    const pos=Math.abs(dx)>=Math.abs(dz)?[dx<0?-E:E,cl(dz)]:[cl(dx),dz<0?-E:E];
+    if(lp){me.lamps[k]=pos;sfx("click");save();return}
+    me.lamps[k]=pos;me.coins-=s.p;sfx("place");save();return}
   if(s.layer==="terrain"){me.height=me.height||{};const h=me.height[k]||0;
     if(A!==undefined)return toast("Räum dieses Feld zuerst ab");
     if(me.ground[k]==="river")return toast("Auf dem Fluss geht das nicht");
