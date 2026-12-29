@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { OrbitControls } from "./vendor/OrbitControls.js";
 
 const SIZE = 16, HALF = 4, CS = .5, TOP = 0;
+const WS = .55; // Größe der Figuren in der Welt
 const C = {
   grass: 0x8fcf6b, grass2: 0x7cbf5c, dirt: 0xc99a62, dirt2: 0xa87a4a, rock: 0xb9b2a6,
   wood: 0x9b6b43, leaf: 0x6fbf5a, leaf2: 0x8fd46a, cream: 0xfff1dc, coral: 0xf08a7a,
@@ -38,7 +39,10 @@ Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8 });
 scene.add(sun);
 
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true; controls.enablePan = false;
+controls.enableDamping = true; controls.enablePan = true; controls.screenSpacePanning = false; controls.panSpeed = 1.1;
+controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN }; // ein Finger dreht, zwei Finger schieben und zoomen
+controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
+controls.addEventListener("change", () => { const t = controls.target, r = Math.hypot(t.x, t.z), max = HALF * 1.1; if (r > max) { const k = max / r, dx = t.x * (1 - k), dz = t.z * (1 - k); t.x -= dx; t.z -= dz; camera.position.x -= dx; camera.position.z -= dz; } });
 controls.minDistance = 6; controls.maxDistance = 45;
 controls.maxPolarAngle = Math.PI * .47;
 
@@ -281,6 +285,12 @@ const MODELS = {
   },
   crop_carrot: () => cropModel("crop_carrot", 2), crop_tomato: () => cropModel("crop_tomato", 2), crop_strawberry: () => cropModel("crop_strawberry", 2), crop_pumpkin: () => cropModel("crop_pumpkin", 2),
   // ---------- Gelände ----------
+  goldtree: () => { const gm = new THREE.MeshStandardMaterial({ color: 0xf2c84b, metalness: .7, roughness: .3, emissive: 0x5a4010, emissiveIntensity: .3 }); const g = grp(cyl(.06, .09, .4, 0xb8902a, 6), ball(.3, 0xf2c84b, 0, .58, 0, 1), ball(.2, 0xffd66b, .12, .8, .05, 1)); g.children[1].material = gm; g.children[2].material = gm;
+    for (let k = 0; k < 5; k++) { const sp = new THREE.Mesh(new THREE.OctahedronGeometry(.03), glowMat(0xfff2b0)); sp.userData.glow = 1; sp.position.set(Math.cos(k * 1.3) * .3, .5 + k * .08, Math.sin(k * 1.3) * .3); g.add(sp); } return g; },
+  crystaltree: () => { const g = grp(cyl(.05, .08, .35, 0x8a7aa8, 6)); [[0, .55, 0, .18], [-.12, .45, .05, .12], [.13, .48, -.04, .13], [.03, .72, .02, .1]].forEach(([x, y, z, r], k) => { const c = new THREE.Mesh(new THREE.OctahedronGeometry(r), glowMat([0x9ae8f0, 0xc8a8ff, 0x9ae8f0, 0xf0b8e8][k])); c.material.transparent = true; c.material.opacity = .85; c.scale.y = 1.5; c.position.set(x, y, z); c.userData.glow = 1; g.add(c); }); return g; },
+  starlamp: () => { const st = new THREE.Mesh(new THREE.OctahedronGeometry(.1), glowMat(0xffd66b)); st.position.y = .72; st.userData.glow = 1; st.userData.spinY = 1; return grp(cyl(.025, .04, .65, 0x3b3f78, 6), at(new THREE.Mesh(new THREE.TorusGeometry(.12, .012, 5, 16), M(0x3b3f78)), 0, .72, 0), st); },
+  wall: () => linkModel("wall", []),
+  gate: () => linkModel("gate", []),
   stairs: () => { const g = new THREE.Group(); for (let k = 0; k < 4; k++) g.add(at(box(.8, .225 * (k + 1), .25, k % 2 ? 0xd9cfc2 : C.stone, 0), 0, .1125 * (k + 1), .375 - k * .25)); g.add(at(box(.06, .5, 1, 0xc49a6c, 0), -.43, .25, 0), at(box(.06, .5, 1, 0xc49a6c, 0), .43, .25, 0)); g.children.forEach(m => m.position.y = m.geometry.parameters.height / 2); return g; },
   ladder: () => { const g = new THREE.Group(); [-.2, .2].forEach(x => { const r = box(.05, 1.1, .05, C.wood, 0); r.position.set(x, .5, -.3); r.rotation.x = -.35; g.add(r); });
     for (let k = 0; k < 5; k++) { const r = box(.42, .035, .04, 0xb08a5a, 0); r.position.set(0, .12 + k * .19, -.18 - k * .065); g.add(r); } return g; },
@@ -529,7 +539,7 @@ function dress(holder, av, keyName) {
   const k = JSON.stringify(av || {});
   if ((keyName === "w" ? walkerKey : residentKey) === k) return;
   if (keyName === "w") walkerKey = k; else residentKey = k;
-  holder.clear(); const a = makeAvatar(av || {}); holder.add(a); holder.userData.body = a.userData.body;
+  holder.clear(); const a = makeAvatar(av || {}); a.scale.setScalar(WS); holder.add(a); holder.userData.body = a.userData.body;
   if (keyName === "w") { rideId = (av || {}).ride || ""; boatId = (av || {}).boat || ""; holder.add(rideG); setVehicle(); }
 }
 dress(walker, {}, "w"); dress(resident, {}, "r");
@@ -543,7 +553,9 @@ const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
 
 const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 function nbr(i, d) { const x = i % SIZE + d[0], z = Math.floor(i / SIZE) + d[1]; return x < 0 || z < 0 || x >= SIZE || z >= SIZE ? -1 : z * SIZE + x; }
-const GROUND_COL = { sand: 0xf0d9a0, meadow: 0xa6dc7a, soil: 0x8f6440, path: C.path, cobble: 0xcac3b8 };
+const GROUND_COL = { sand: 0xf0d9a0, meadow: 0xa6dc7a, soil: 0x8f6440, path: C.path, cobble: 0xcac3b8, sidewalk: 0xdcdad6, boardwalk: 0xb07a4a, flowerpath: 0xe8d6b0, street: 0x5a5c66 };
+const WALKG = new Set(["path", "cobble", "sidewalk", "boardwalk", "flowerpath", "steps"]);
+const groupOf = t => t === "street" ? "street" : WALKG.has(t) ? "walk" : t;
 function makeGround(type, i, isRoad) {
   const g = new THREE.Group(); const [x, z] = cell(i); g.position.set(x, TOP, z);
   const col = GROUND_COL[type] || C.path;
@@ -555,10 +567,20 @@ function makeGround(type, i, isRoad) {
       const b = new THREE.Mesh(new THREE.BoxGeometry(d[0] ? .52 : w + .14, .03, d[0] ? w + .14 : .52), M(0xd9c79a)); b.position.set(d[0] * .25, .012, d[1] * .25); g.add(b);
       const a = new THREE.Mesh(new THREE.BoxGeometry(d[0] ? .52 : w, .045, d[0] ? w : .52), M(C.sky)); a.position.set(d[0] * .25, .022, d[1] * .25); g.add(a); } });
     for (let k = 0; k < 2; k++) { const f = ball(.03, C.white, (rnd(i + k) - .5) * .4, .05, (rnd(i * 3 + k) - .5) * .4); f.scale.y = .3; g.add(f); }
-  } else if (type === "path" || type === "cobble") {
+  } else if (type === "street") { // Autostraße mit Mittelstreifen
+    g.add(box(1, .03, 1, col, .015)); const conn = DIRS.filter(d => isRoad(nbr(i, d)));
+    if (!conn.length || conn.length > 2 || (conn.length === 2 && conn[0][0] !== -conn[1][0])) { if (conn.length > 2) g.add(at(box(.5, .002, .5, 0x666874, 0), 0, .032, 0)); }
+    conn.forEach(d => { for (let k = 0; k < 2; k++) { const dash = box(d[0] ? .14 : .04, .004, d[0] ? .04 : .14, 0xffe27a, 0); dash.position.set(d[0] * (.12 + k * .24), .033, d[1] * (.12 + k * .24)); g.add(dash); } });
+    DIRS.forEach(d => { if (conn.some(c => c[0] === d[0] && c[1] === d[1])) return; const kb = box(d[0] ? .06 : 1, .05, d[0] ? 1 : .06, 0xc8c6c2, 0); kb.position.set(d[0] * .47, .025, d[1] * .47); g.add(kb); });
+  } else if (type === "steps") { // Trittsteine
+    [[-.2, -.22], [.18, -.05], [-.12, .2], [.22, .28]].forEach(([a, b], k) => { const st = new THREE.Mesh(new THREE.CylinderGeometry(.15 + rnd(i + k) * .04, .17, .04, 9), M(0xbdb6aa)); st.position.set(a, .02, b); g.add(st); });
+  } else if (type === "path" || type === "cobble" || type === "sidewalk" || type === "boardwalk" || type === "flowerpath") {
     const w = .62, c = new THREE.Mesh(new THREE.CylinderGeometry(w / 2, w / 2, .03, 12), M(col)); c.position.y = .015; g.add(c);
     DIRS.forEach(d => { if (isRoad(nbr(i, d))) { const arm = new THREE.Mesh(new THREE.BoxGeometry(d[0] ? .52 : w, .03, d[0] ? w : .52), M(col)); arm.position.set(d[0] * .25, .015, d[1] * .25); g.add(arm); } });
     if (type === "cobble") for (let k = 0; k < 6; k++) { const st = ball(.06, 0xb3aa9c, (rnd(i * 7 + k) - .5) * .4, .03, (rnd(i * 11 + k) - .5) * .4); st.scale.y = .3; g.add(st); }
+    if (type === "sidewalk") for (let k = -1; k <= 1; k++) { g.add(at(box(.64, .004, .012, 0xb8b6b2, 0), 0, .032, k * .2)); }
+    if (type === "boardwalk") g.children.forEach(o => { o.material = M(0xb07a4a); }), [-.2, 0, .2].forEach(k => g.add(at(box(.012, .004, .64, 0x7a5232, 0), k, .032, 0)));
+    if (type === "flowerpath") for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; g.add(ball(.035, [C.pink, C.yellow, C.white, C.purple][k % 4], Math.cos(a) * .42, .05, Math.sin(a) * .42)); }
   } else {
     g.add(box(.98, .025, .98, col, .0125));
     if (type === "meadow") for (let k = 0; k < 7; k++) g.add(ball(.035, [C.pink, C.yellow, C.white, C.purple][k % 4], (rnd(i + k * 3) - .5) * .8, .05, (rnd(i * 5 + k) - .5) * .8));
@@ -663,6 +685,15 @@ function cropModel(id, st) {
 const CROP_MIN = { crop_carrot: 30, crop_tomato: 60, crop_strawberry: 90, crop_pumpkin: 150 };
 function linkModel(id, links) { // Zaun/Hecke: verbinden sich mit Nachbarn (in Weltmaßen)
   const g = new THREE.Group(), fence = id === "fence", dirs = links.length ? links : [[1, 0], [-1, 0]], h = CS / 2;
+  if (id === "wall" || id === "gate") { const ax = dirs.some(d => d[0]) && !dirs.some(d => d[1]) ? 1 : dirs.some(d => d[1]) && !dirs.some(d => d[0]) ? 2 : 0;
+    if (id === "gate") { const along = ax === 2 ? [0, 1] : [1, 0]; [-1, 1].forEach(sd => g.add(at(box(.07, .32, .07, 0xb8afa2, 0), along[0] * sd * .2, .16, along[1] * sd * .2)));
+      const top = box(along[0] ? .5 : .08, .05, along[0] ? .08 : .5, 0xb8afa2, 0); top.position.y = .34; g.add(top); const arch = new THREE.Mesh(new THREE.TorusGeometry(.16, .025, 5, 12, Math.PI), M(0xb8afa2)); arch.position.y = .3; if (along[1]) arch.rotation.y = Math.PI / 2; g.add(arch);
+      [-1, 1].forEach(sd => { const dr = box(along[0] ? .15 : .02, .22, along[0] ? .02 : .15, C.wood, 0); dr.position.set(along[0] * sd * .09, .12, along[1] * sd * .09); g.add(dr); });
+      dirs.forEach(d => { if (Math.abs(d[0]) === along[0] && Math.abs(d[1]) === along[1]) { const w = box(d[0] ? .03 : .1, .2, d[0] ? .1 : .03, 0xd2c8b8, 0); w.position.set(d[0] * .235, .1, d[1] * .235); g.add(w); } }); }
+    else { g.add(at(box(.12, .24, .12, 0xd2c8b8, 0), 0, .12, 0), at(box(.14, .03, .14, 0xb8afa2, 0), 0, .255, 0));
+      dirs.forEach(d => { const w = box(d[0] ? h : .1, .2, d[0] ? .1 : h, 0xd2c8b8, 0); w.position.set(d[0] * h / 2, .1, d[1] * h / 2); g.add(w); const cp = box(d[0] ? h : .12, .025, d[0] ? .12 : h, 0xb8afa2, 0); cp.position.set(d[0] * h / 2, .21, d[1] * h / 2); g.add(cp);
+        for (let k = 0; k < 2; k++) { const st = box(.05, .03, .002, 0xbcb2a2, 0); st.position.set(d[0] * (.07 + k * .1) + (d[1] ? .051 : 0), .07 + k * .06, d[1] * (.07 + k * .1) + (d[0] ? .051 : 0)); if (d[1]) st.rotation.y = Math.PI / 2; g.add(st); } }); }
+    return g; }
   if (fence) { g.add(at(box(.05, .2, .05, C.white, 0), 0, .1, 0));
     dirs.forEach(d => { const len = h; [.07, .14].forEach(y => { const r = box(d[0] ? len : .025, .025, d[0] ? .025 : len, C.white, 0); r.position.set(d[0] * len / 2, y, d[1] * len / 2); g.add(r); });
       const p = box(.04, .17, .04, C.white, 0); p.position.set(d[0] * len * .55, .085, d[1] * len * .55); g.add(p); }); }
@@ -682,7 +713,7 @@ function paintModel(m, pt) { // Wand- und Dachfarbe
 function fillCity(g, city, isl = 0, user = {}, full = true) {
   const rot = user.rot || {}, ground = user.ground || {}; city = city || [];
   const gOf = i => ground[isl + ":" + i] || (city[i] === "road" ? "path" : null);
-  const isRoad = i => { if (i < 0) return false; const t = gOf(i); return t === "path" || t === "cobble"; };
+  const isRoadFor = t0 => i => { if (i < 0) return false; const t = gOf(i); return !!t && t !== "steps" && groupOf(t) === groupOf(t0); }, isRoad = isRoadFor("path");
   const occ0 = covered(city), hs = heightsOf(user, isl), hl = i => hs[i] || 0;
   const isRiv = j => j === -1 || (j >= 0 && (gOf(j) === "river" || ["water", "lilypond"].includes(city[occ0.get(j)])));
   const T = THEMES[isl] || THEMES[0], topM = M(T.top), sideM = M(0xc49a6c), sideTopM = SIDE_TOP;
@@ -692,18 +723,20 @@ function fillCity(g, city, isl = 0, user = {}, full = true) {
       const N = nh(0, -1) < L, S = nh(0, 1) < L, E = nh(1, 0) < L, Wd = nh(-1, 0) < L;
       const b = new THREE.Mesh(slabGeo(Wd && S, E && S, E && N, Wd && N, N, S, E, Wd, L === h), [topM, L === h ? sideTopM : sideM]); b.position.set(x, TOP + (L - 1) * HH, z); b.castShadow = b.receiveShadow = true; g.add(b); }
     if (rnd(i * 2.3 + isl) < .25) { const st = new THREE.Mesh(new THREE.DodecahedronGeometry(.05, 0), M(C.rock)); st.position.set(x + (rnd(i) - .5) * CS * .9, TOP + h * HH * .4, z + CS / 2); g.add(st); } }
-  for (let i = 0; i < SIZE * SIZE; i++) { const t = gOf(i); if (!t) continue; const gr = makeGround(t, i, t === "river" ? isRiv : isRoad); gr.position.y += hl(i) * HH; g.add(gr);
+  for (let i = 0; i < SIZE * SIZE; i++) { const t = gOf(i); if (!t) continue; const gr = makeGround(t, i, t === "river" ? isRiv : isRoadFor(t)); gr.position.y += hl(i) * HH; g.add(gr);
     if (t === "river") { const rn = DIRS.filter(d => { const j = nbr(i, d); return j >= 0 && isRiv(j); }).length;
       DIRS.forEach(d => { if (nbr(i, d) !== -1) return; const inw = nbr(i, [-d[0], -d[1]]); if (rn <= 1 || (inw >= 0 && isRiv(inw))) addRiverFall(g, i, d); }); } }
   city.forEach((id, i) => {
     if (!id || id === "road" || !MODELS[id]) return;
-    const key = isl + ":" + i, links = (id === "fence" || id === "hedge") ? DIRS.filter(d => { const j = nbr(i, d); return j >= 0 && city[occ0.get(j)] === id; }) : null;
+    const LINKS = { fence: ["fence"], hedge: ["hedge"], wall: ["wall", "gate"], gate: ["wall", "gate"] };
+    const key = isl + ":" + i, links = LINKS[id] ? DIRS.filter(d => { const j = nbr(i, d); return j >= 0 && LINKS[id].includes(city[occ0.get(j)]); }) : null;
     const cr = id.startsWith("crop_") ? Math.max(0, (user.totalMin || 0) - ((user.crops || {})[key] ?? (user.totalMin || 0))) : 0;
     const m = links ? linkModel(id, links) : id.startsWith("crop_") ? cropModel(id, cr >= CROP_MIN[id] ? 2 : cr >= CROP_MIN[id] / 2 ? 1 : 0) : MODELS[id](); seasonize(m, id); if ((user.paint || {})[key]) paintModel(m, user.paint[key]); lightWindows(m, i);
     const off = (user.off || {})[key] || [0, 0]; const [x0, z0] = cen(i, id), x = x0 + off[0] * CS, z = z0 + off[1] * CS; const r = links ? 0 : rot[key];
     m.position.set(x, TOP + hl(i) * HH, z); m.scale.setScalar(links ? 1 : VSF(id)); m.rotation.y = r != null ? r * Math.PI / 2 : (id === "water" || id === "lilypond" ? 0 : ((i * 13) % 3 - 1) * .15);
     m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     m.userData.i = i; m.userData.id = id; g.add(m);
+    if (catOf(id) === "shop" && full) { const cs = closedSign(); cs.visible = !isOpen(id); m.add(cs); }
     if (SEASON === "winter" && !NOCAP.has(id)) snowCap(g, m);
   });
   let nl = 0; Object.entries(user.lamps || {}).forEach(([key, o]) => { const [li, ci] = key.split(":").map(Number); if (li !== isl || !(ci >= 0 && ci < SIZE * SIZE)) return;
@@ -743,7 +776,7 @@ function buildCity(city, theme, user = {}) {
   (city || []).forEach((id, i) => { if (id === "riverbridge") waterCells.delete(i); });
   (city || []).forEach((id, i) => { if (id === "stairs" || id === "ladder") stairInfo[i] = { d: ROT_DIR[((user.rot || {})[theme + ":" + i] || 0) % 4], h: hOf(i) }; });
   gridG.children.forEach(t => { t.position.y = TOP + .012 + hOf(t.userData.i) * HH; });
-  cityG.clear(); fillCity(cityG, city, theme, user); spawnLife(city || [], theme, user); collectFx(); spawnRiverFlies();
+  navSetup(city || [], theme, user); cityG.clear(); fillCity(cityG, city, theme, user); spawnLife(city || [], theme, user); collectFx(); spawnRiverFlies(); buildFest(theme);
   if (theme !== curTheme) { curTheme = theme; baseG.clear(); makeBase(baseG, theme); }
 }
 // andere Inseln rund um die aktive verteilen
@@ -761,6 +794,21 @@ function buildGhosts(list, active, user = {}) {
   });
 }
 
+
+// ---------- Nachbarinseln der Freunde am Himmel ----------
+const nbG = new THREE.Group(); scene.add(nbG); let nbKey = "";
+function buildNeighbors(list) { const k = JSON.stringify((list || []).map(u => [u.id, u.name, u.city])); if (k === nbKey) return; nbKey = k; nbG.clear();
+  (list || []).slice(0, 3).forEach((u, j, a) => { const g = new THREE.Group(); makeBase(g, 0); fillCity(g, u.city || [], 0, u, false);
+    const x = (j - (a.length - 1) / 2) * 10, y = -2.6 + (j % 2) * .8, z = -17 - (j % 2) * 3; g.position.set(x, y, z); g.scale.setScalar(.55); g.userData.nb = u.id; g.userData.phase = j * 2.1 + 1;
+    const tag = nameTag(u.name, false); tag.scale.multiplyScalar(3.2); tag.position.set(0, TOP + 3.4, 0); g.add(tag); nbG.add(g);
+    // lange Hängebrücke von der eigenen Insel zur Nachbarinsel
+    const A = new THREE.Vector3(x * .12, TOP - .05, -HALF * 1.3), B = new THREE.Vector3(x, y + TOP * .55, z + HALF * 1.3 * .55), n = 40, dir = B.clone().sub(A);
+    const rope = [], plank = new THREE.BoxGeometry(.5, .04, .16), pm = M(0xb08458);
+    for (let i = 0; i <= n; i++) { const t = i / n, p = A.clone().addScaledVector(dir, t); p.y -= Math.sin(t * Math.PI) * 1.6; rope.push(p);
+      if (i % 2 === 0) { const pl = new THREE.Mesh(plank, pm); pl.position.copy(p); pl.lookAt(p.x + dir.x, p.y, p.z + dir.z); nbG.add(pl); } }
+    [-.25, .25].forEach(o => { const side = new THREE.Vector3(-dir.z, 0, dir.x).normalize().multiplyScalar(o), pts = rope.map(p => p.clone().add(side).add(new THREE.Vector3(0, .3, 0)));
+      nbG.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x7a5a40 }))); }); });
+}
 function resize() {
   if (!mountEl) return;
   const w = mountEl.clientWidth, h = mountEl.clientHeight || w;
@@ -830,7 +878,7 @@ let goalIsland = null;
 function startBridge(br) {
   const fwd = br.a === curAct, start = fwd ? br.pts[0] : br.pts[br.pts.length - 1];
   pendingBridge = { pts: fwd ? br.pts : [...br.pts].reverse(), to: fwd ? br.b : br.a };
-  walkTarget.set(start.x * .97, TOP, start.z * .97); walking = true; if (walker.userData.sitting) { standUp(walker); setSitBtn(); }
+  walkPath = []; walkTarget.set(start.x * .97, TOP, start.z * .97); walking = true; if (walker.userData.sitting) { standUp(walker); setSitBtn(); }
 }
 function walkToIsland(j) {
   if (!walkMode || crossing || j === curAct) return false;
@@ -866,13 +914,14 @@ function show(user, o = {}) {
   if (shiftBy) { // nach Brückenüberquerung: Welt neu angeordnet, Kamera und Figur nahtlos mitnehmen
     camera.position.sub(shiftBy); controls.target.sub(shiftBy);
     walker.position.set(endLocal.x, TOP, endLocal.z);
-    walkTarget.set(endLocal.x * .8, TOP, endLocal.z * .8); walking = true; if (walker.userData.sitting) { standUp(walker); setSitBtn(); }
+    walkPath = []; walkTarget.set(endLocal.x * .8, TOP, endLocal.z * .8); walking = true; if (walker.userData.sitting) { standUp(walker); setSitBtn(); }
     shiftBy = null; endLocal = null;
     if (goalIsland !== null) { if (goalIsland === act) goalIsland = null; else { const g = goalIsland; setTimeout(() => walkToIsland(g), 300); } }
   }
   dress(walker, o.myAvatar, "w"); dress(resident, user.avatar, "r"); setPet(o.pet);
   resident.visible = !isMini && !(walkMode && o.editable);
   ghostG.visible = !isMini; if (!isMini) buildGhosts(list, act, user);
+  nbG.visible = !isMini; if (!isMini) buildNeighbors(o.neighbors);
   gridG.visible = !!(o.editable && o.highlight) && !walkMode;
   gridG.children.forEach(t => { t.material.opacity = t.userData.i === o.moveFrom ? .55 : .14; });
 }
@@ -901,7 +950,9 @@ renderer.domElement.addEventListener("pointerup", e => {
   ray.setFromCamera(ptr, camera);
   const hit = new THREE.Vector3();
   { const gh = ray.intersectObjects(giftG.children, true)[0]; if (gh) { let o = gh.object; while (o && !o.userData.gift) o = o.parent; if (o && window.onGiftTap) { window.onGiftTap(o.userData.gift); return; } } }
-  { const rh = ray.intersectObjects(lifeG.children, true)[0]; if (rh) { let o = rh.object; while (o && !o.userData.res) o = o.parent; if (o && talkTo(o)) return; } }
+  { const rh = ray.intersectObjects(lifeG.children, true)[0]; if (rh) { let o = rh.object; while (o && !o.userData.res && !o.userData.visitor) o = o.parent; if (o && o.userData.visitor) { visitorTalk(o); return; } if (o && talkTo(o)) return; } }
+  if (nbG.visible) { const nh = ray.intersectObjects(nbG.children.filter(g => g.userData.nb), true)[0]; if (nh) { let o = nh.object; while (o && !o.userData.nb) o = o.parent; if (o && window.onNeighborTap) { window.onNeighborTap(o.userData.nb); return; } } }
+  { const sh = ray.intersectObjects(cityG.children, true)[0]; if (sh && window.onShopTap) { let o = sh.object; while (o && o.parent !== cityG && o.parent) o = o.parent; const id = o && o.userData.id; if (id && catOf(id) === "shop" && window.onShopTap(id, o.userData.i)) return; } }
   if (walkMode && !crossing && bridgeG.visible) {
     const bh = ray.intersectObjects(bridgeG.children, false).find(x => x.object.userData.br !== undefined);
     if (bh) { const br = bridges[bh.object.userData.br]; if (br && (br.a === curAct || br.b === curAct)) { goalIsland = null; startBridge(br); return; } }
@@ -924,7 +975,7 @@ renderer.domElement.addEventListener("pointerup", e => {
         if (sv.angleTo(hv) < .6) { goalIsland = null; startBridge(br); return; }
       }
     }
-    const lim = HALF - .15; walkTarget.set(Math.max(-lim, Math.min(lim, lx)), TOP, Math.max(-lim, Math.min(lim, lz))); walking = true; if (walker.userData.sitting) { standUp(walker); setSitBtn(); } return;
+    const lim = HALF - .15; walkPath = findPath(walker.position.x, walker.position.z, Math.max(-lim, Math.min(lim, lx)), Math.max(-lim, Math.min(lim, lz)), !!boatId); const p0 = walkPath.shift(); walkTarget.set(p0[0], TOP, p0[1]); walking = true; if (walker.userData.sitting) { standUp(walker); setSitBtn(); } return;
   }
   if (walkMode) return;
   const cx = Math.floor((lx + HALF) / CS), cz = Math.floor((lz + HALF) / CS);
@@ -933,7 +984,7 @@ renderer.domElement.addEventListener("pointerup", e => {
 });
 
 // ---------- Boden-Vorschaubilder für den Laden ----------
-["path", "cobble", "sand", "meadow", "soil", "river"].forEach(t => { MODELS["g_" + t] = () => { const g = makeGround(t, 27, () => false); g.position.set(0, 0, 0); return g; }; });
+["path", "cobble", "sand", "meadow", "soil", "river", "street", "sidewalk", "boardwalk", "steps", "flowerpath"].forEach(t => { MODELS["g_" + t] = () => { const g = makeGround(t, 27, () => false); g.position.set(0, 0, 0); return g; }; });
 MODELS.g_grass = () => grp(box(.98, .02, .98, C.grass, .01));
 
 // ---------- Tageszeit, Jahreszeit & Wetter (Graz) ----------
@@ -1074,11 +1125,41 @@ function resLine(city) {
   if (env.dark > .6) L.push("Gähn … schon spät, oder?"); if (SEASON === "winter") L.push("Brr, ist das kalt!"); if (SEASON === "spring") L.push("Alles blüht so schön!");
   return L[Math.floor(Math.random() * L.length)];
 }
+function visitorTalk(o) { const k = o.userData.visitor, txt = { merchant: "Seltene Schätze! Schau mal rein", musician: "Ein Lied für deine Insel!", balloon: "Was für eine schöne Aussicht!" }[k];
+  o.children.filter(c => c.userData.talk).forEach(c => o.remove(c)); const b = bubble(txt, 1.4); b.position.y = .8; b.userData.talk = 1; o.add(b); setTimeout(() => o.remove(b), 4000);
+  if (window.onVisitorTap) window.onVisitorTap(k, !!opts.editable); }
 function talkTo(o) {
   const r = o.userData.res; if (!r) return false; o.children.filter(c => c.userData.talk).forEach(c => o.remove(c));
-  const b = bubble(resLine(curCity), 1.3); b.position.y = 1.05; b.userData.talk = Date.now(); o.add(b);
+  const b = bubble(resLine(curCity), 1.3); b.scale.setScalar(1 / o.scale.x); b.position.y = 1.3; b.userData.talk = Date.now(); o.add(b);
   setTimeout(() => o.remove(b), 4500); if (window.onResidentTalk) window.onResidentTalk(r, !!opts.editable); return true;
 }
+
+
+// ---------- Wegsuche: Fluss nur über Brücken, Wege bevorzugt, Gebäude umgehen ----------
+
+let navBlock = new Set(), navWalk = new Set();
+function navSetup(city, isl, user) { navBlock = new Set(); navWalk = new Set(); const occ = covered(city), gr = user.ground || {};
+  occ.forEach((a, i) => { const id = city[a]; if (FPF(id) === 2 && id !== "water" && id !== "lilypond") navBlock.add(i); if (id === "riverbridge") navWalk.add(i); });
+  for (const k in gr) { const [a, i] = k.split(":"); if (+a === isl && ["path", "cobble", "sidewalk", "boardwalk", "flowerpath", "steps"].includes(gr[k])) navWalk.add(+i); } }
+function navOk(i, boat) { return i >= 0 && !navBlock.has(i) && (boat || !waterCells.has(i)); }
+function navStep(a, b) { const ha = hOf(a), hb = hOf(b); return ha === hb || !!stairInfo[a] || !!stairInfo[b]; }
+function findPath(sx, sz, tx, tz, boat = false) {
+  const s0 = cellAt(sx, sz), t0 = cellAt(tx, tz); if (s0 < 0 || t0 < 0) return [[tx, tz]];
+  const N = SIZE * SIZE, dist = new Float32Array(N).fill(1e9), prev = new Int16Array(N).fill(-1), done = new Uint8Array(N); dist[s0] = 0;
+  for (;;) { let u = -1, best = 1e9; for (let i = 0; i < N; i++) if (!done[i] && dist[i] < best) { best = dist[i]; u = i; } if (u < 0 || u === t0) break; done[u] = 1;
+    for (const d of DIRS) { const v = nbr(u, d); if (v < 0 || done[v] || !(navOk(v, boat) || v === t0) || !navStep(u, v)) continue; if (v === t0 && !navOk(v, boat) && waterCells.has(v) && !boat) continue;
+      const c = dist[u] + (navWalk.has(v) ? 1 : 2.6); if (c < dist[v]) { dist[v] = c; prev[v] = u; } } }
+  let end = t0; if (dist[t0] >= 1e9) { let bd = 1e9; const [tx0, tz0] = cell(t0); for (let i = 0; i < N; i++) if (dist[i] < 1e9) { const [x, z] = cell(i), dd = Math.hypot(x - tx0, z - tz0); if (dd < bd) { bd = dd; end = i; } } }
+  const pts = []; for (let i = end; i >= 0 && i !== s0; i = prev[i]) pts.unshift(cell(i)); if (end === t0) { if (pts.length) pts.pop(); pts.push([tx, tz]); } return pts.length ? pts : [cell(s0)]; }
+let walkPath = [];
+// ---------- Öffnungszeiten, Tagesablauf ----------
+const HOURS = { bakery: [6, 18], cafe: [7, 19], market: [7, 14], cinema: [14, 23], pizza: [11, 22], icecream: [11, 20], foodtruck: [11, 20], school: [7, 16], uni: [8, 18], library: [9, 19], teahouse: [10, 20] };
+const catOf = id => (window.HUSS_CAT ? window.HUSS_CAT(id) : null);
+const hourNow = () => { const d = new Date(); return d.getHours() + d.getMinutes() / 60; };
+function isOpen(id, hr = hourNow()) { const [a, b] = HOURS[id] || [8, 20]; return hr >= a && hr < b; }
+function closedSign(fp) { const m = sign("GESCHLOSSEN", 0x8a3a3a, "#ffffff", .3); m.position.set(0, .2, .375); m.userData.closed = 1; return m; }
+const MORNING = ["bakery", "cafe", "market"], LUNCH = ["pizza", "foodtruck", "cafe", "market", "teahouse"], EVENING = ["cinema", "pizza", "icecream", "teahouse"];
+function routineGoal(hr) { return hr < 6 || hr >= 22 ? "home" : hr < 10 ? MORNING : hr < 14 ? LUNCH : hr < 18 ? null : EVENING; }
 // ---------- mehr Tiere ----------
 function makeBunny(col) { const g = new THREE.Group(); const b = ball(.07, col, 0, .07, 0, 1); b.scale.set(.9, .85, 1.2); g.add(b, ball(.05, col, 0, .13, .07, 1), ball(.02, C.white, 0, .07, -.09));
   [-1, 1].forEach(s => { const e = box(.018, .09, .012, col, 0); e.position.set(s * .02, .2, .06); e.rotation.z = s * .15; g.add(e); }); return g; }
@@ -1100,6 +1181,75 @@ function addAnimals(city, isl, free) {
   pos(["barn"]).forEach(([x, z], j) => { for (let k = 0; k < 2; k++) { const o = makeChicken(); o.position.set(x + (k - .5) * .3, TOP, z + .65); lifeG.add(o);
     critters.push({ type: "hop", o, pick: () => [x + (Math.random() - .5) * .9, z + .55 + Math.random() * .4], tx: x, tz: z + .65, wait: k, sp: .5, hh: .02, peck: 1 }); } });
 }
+
+// ---------- Verkehr ----------
+function makeCar(col) { const g = new THREE.Group(); g.add(rbox(.16, .07, .28, col, 0, .07, 0), rbox(.14, .07, .14, col, 0, .135, -.02), rbox(.142, .05, .1, C.win, 0, .14, .035), rbox(.142, .05, .06, C.win, 0, .14, -.075));
+  [[-.08, .09], [.08, .09], [-.08, -.09], [.08, -.09]].forEach(([x, z]) => { const w = cyl(.035, .035, .03, 0x2a2a35, 10, 0); w.rotation.z = Math.PI / 2; w.position.set(x, .035, z); g.add(w); });
+  const lights = []; [-.05, .05].forEach(x => { const l = new THREE.Mesh(new THREE.IcosahedronGeometry(.015, 0), new THREE.MeshStandardMaterial({ color: 0xfff6d0, emissive: 0xffe9a0, emissiveIntensity: .2 })); l.position.set(x, .08, .142); g.add(l); lights.push(l); });
+  g.userData.lights = lights; g.traverse(o => { if (o.isMesh) o.castShadow = true; }); return g; }
+function makeRider(seed) { const g = new THREE.Group(); const b = bike(C.mint, 1.4); b.rotation.y = Math.PI / 2; g.add(b); const a = makeAvatar(randAvatar(seed)); a.scale.setScalar(.32); sitPose(a); a.position.set(0, .05, 0); g.add(a); return g; }
+function spawnTraffic(city, isl, user) {
+  const gr = user.ground || {}, gAt = i => gr[isl + ":" + i], streets = [], walks = [];
+  for (let i = 0; i < SIZE * SIZE; i++) { const t = gAt(i); if (t === "street") streets.push(i); if (t === "sidewalk") walks.push(i); }
+  const lane = (cells, n, make, sp, off) => { if (cells.length < 2) return; const set = new Set(cells);
+    for (let k = 0; k < n; k++) { const i0 = cells[Math.floor(rnd(isl * 13 + k * 5.1 + cells.length) * cells.length)], o = make(k); lifeG.add(o); const c = { type: "veh", o, set, cur: i0, prev: -1, next: i0, prog: 0, sp, off }; vehNext(c); critters.push(c); } };
+  const cols = [C.red, C.blue, C.yellow, C.mint, 0xffffff, C.purple, 0xf09a3a];
+  lane(streets, Math.min(5, Math.floor(streets.length / 3)), k => makeCar(cols[(k + isl) % cols.length]), .55, .11);
+  lane(walks, Math.min(3, Math.floor(walks.length / 3)), k => makeRider(isl * 17 + k * 3.7), .35, .1);
+  if (city.includes("station")) { const R = HALF * 1.22; const track = new THREE.Mesh(new THREE.TorusGeometry(R, .025, 4, 96), M(0x8a8a98)); track.rotation.x = Math.PI / 2; track.position.y = TOP + .02; lifeG.add(track);
+    const sl = new THREE.Mesh(new THREE.TorusGeometry(R, .07, 3, 96), M(0x7a5a40)); sl.rotation.x = Math.PI / 2; sl.scale.z = .2; sl.position.y = TOP + .005; lifeG.add(sl);
+    const train = new THREE.Group(); [[C.red, 1], [C.yellow, 0], [C.blue, 0]].forEach(([col, loco], k) => { const car = new THREE.Group(); car.add(rbox(.16, .14, .3, col, 0, .1, 0), rbox(.162, .05, .2, C.win, 0, .14, 0)); if (loco) car.add(at(cyl(.03, .03, .08, 0x3a3a48, 8, 0), 0, .2, .08)); car.userData.k = k; train.add(car); });
+    lifeG.add(train); critters.push({ type: "train", o: train, R }); }
+}
+function vehNext(c) { const nb = DIRS.map(d => nbr(c.cur, d)).filter(j => j >= 0 && c.set.has(j)); let opt = nb.filter(j => j !== c.prev); if (!opt.length) opt = nb; c.next = opt.length ? opt[Math.floor(Math.random() * opt.length)] : c.cur; }
+function animVeh(c, dt, night) { const o = c.o; if (o.userData.lights) o.userData.lights.forEach(l => l.material.emissiveIntensity = .2 + env.dark * 2.2);
+  if (c.next === c.cur) { const [x, z] = cell(c.cur); o.position.set(x, TOP + yAt(x, z), z); return; }
+  c.prog += dt * c.sp / CS; if (c.prog >= 1) { c.prog -= 1; c.prev = c.cur; c.cur = c.next; vehNext(c); if (c.next === c.cur) return; }
+  const [ax, az] = cell(c.cur), [bx, bz] = cell(c.next), dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L;
+  const x = ax + dx * c.prog - uz * c.off, z = az + dz * c.prog + ux * c.off, want = Math.atan2(ux, uz);
+  let dr = want - o.rotation.y; while (dr > Math.PI) dr -= Math.PI * 2; while (dr < -Math.PI) dr += Math.PI * 2; o.rotation.y += dr * Math.min(1, dt * 8);
+  o.position.set(x, TOP + yAt(x, z), z); }
+
+
+// ---------- Insel-Feste ----------
+function festToday(d = new Date()) { const m = d.getMonth() + 1, day = d.getDate(), md = m * 100 + day;
+  if (md === 101) return { id: "newyear", n: "Neujahr", fw: 1 }; if (md === 1231) return { id: "silvester", n: "Silvester", fw: 1 };
+  if (md >= 1224 && md <= 1230) return { id: "lights", n: "Lichterfest" }; if (md >= 320 && md <= 322) return { id: "spring", n: "Frühlingsfest" };
+  if (md >= 621 && md <= 623) return { id: "summer", n: "Sommerfest" }; if (md >= 1003 && md <= 1005) return { id: "harvest", n: "Erntefest" }; if (md === 1031) return { id: "halloween", n: "Gruselnacht" }; return null; }
+const festG = new THREE.Group(); root.add(festG); let fwT = 0, fwBursts = [];
+function buildFest(isl) { festG.clear(); const f = festToday(); if (!f || isMini) return;
+  const cols = { lights: [0xffd66b, 0xff9a6a, 0xffffff], spring: [C.pink, C.yellow, C.mint], summer: [C.coral, C.yellow, C.blue], harvest: [0xe8903a, 0xd9603a, 0xf2b84b], halloween: [0xf09a3a, 0x6a4a8a, 0x3a3a48], newyear: [0xffd66b, C.purple, C.blue], silvester: [0xffd66b, C.purple, C.blue] }[f.id];
+  for (let r = 0; r < 4; r++) { const a0 = r * Math.PI / 2 + .4, a1 = a0 + Math.PI * .9, p0 = new THREE.Vector3(Math.cos(a0) * HALF * 1.1, TOP + 1.1, Math.sin(a0) * HALF * 1.1), p1 = new THREE.Vector3(Math.cos(a1) * HALF * 1.1, TOP + 1.1, Math.sin(a1) * HALF * 1.1);
+    [p0, p1].forEach(p => festG.add(at(cyl(.025, .03, 1.1, C.wood, 6, 0), p.x, TOP + .55, p.z)));
+    for (let k = 1; k < 18; k++) { const u = k / 18, q = p0.clone().lerp(p1, u); q.y -= Math.sin(u * Math.PI) * .45; const fl = f.id === "lights" ? new THREE.Mesh(new THREE.IcosahedronGeometry(.035, 0), glowMat(cols[k % 3])) : new THREE.Mesh(new THREE.ConeGeometry(.05, .1, 3), M(cols[k % 3]));
+      if (f.id !== "lights") { fl.rotation.x = Math.PI; } else fl.userData.glow = 1; fl.position.copy(q); fl.position.y -= .05; festG.add(fl); } }
+  festG.userData.fw = !!f.fw; }
+function animFest(dt, t) { festG.visible = !inRoom && !isMini; festG.children.forEach(o => { if (o.userData.glow) o.material.emissiveIntensity = .4 + env.dark * 1.4; });
+  if (!festG.userData.fw || env.dark < .5 || inRoom) { fwBursts.forEach(b => festG.remove(b.g)); fwBursts = []; return; }
+  fwT -= dt; if (fwT <= 0) { fwT = .7 + Math.random() * 1.2; const g = new THREE.Group(), c = [0xffd66b, C.pink, C.mint, C.blue, 0xff7a5a][Math.floor(Math.random() * 5)]; g.position.set((Math.random() - .5) * 6, TOP + 3 + Math.random() * 1.5, (Math.random() - .5) * 4 - 1);
+    for (let k = 0; k < 18; k++) { const p = new THREE.Mesh(new THREE.IcosahedronGeometry(.04, 0), new THREE.MeshBasicMaterial({ color: c, transparent: true })); const a = k / 18 * Math.PI * 2, e = (rnd(k) - .5) * 1.4; p.userData.v = new THREE.Vector3(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)); g.add(p); }
+    festG.add(g); fwBursts.push({ g, age: 0 }); }
+  fwBursts = fwBursts.filter(b => { b.age += dt; b.g.children.forEach(p => { p.position.copy(p.userData.v).multiplyScalar(b.age * 1.4); p.position.y -= b.age * b.age * .4; p.material.opacity = Math.max(0, 1 - b.age / 1.6); }); if (b.age > 1.6) { festG.remove(b.g); return false; } return true; }); }
+// ---------- Besondere Besucher ----------
+const VISITORS = ["merchant", "musician", "balloon"];
+function todaysVisitor() { const d = new Date(), k = d.getFullYear() * 400 + d.getMonth() * 32 + d.getDate(); return VISITORS[Math.floor(rnd(k * 1.7) * VISITORS.length)]; }
+function spawnVisitor(city, isl, user, free) {
+  const hr = hourNow(); if (hr < 9 || hr >= 21 || isl !== 0 || !free.length) return;
+  const kind = todaysVisitor(), [x, z] = cell(free[Math.floor(rnd(new Date().getDate() * 3.1) * free.length)]);
+  const g = new THREE.Group(); g.position.set(x, TOP + yAt(x, z), z); g.userData.visitor = kind;
+  if (kind === "merchant") { const cart = grp(rbox(.36, .12, .22, 0x9b6b43, 0, .14, 0), at(tyre(-.14, .08, .12, .07, 0x6a4a30), 0, 0, 0), at(tyre(.14, .08, -.12, .07, 0x6a4a30), 0, 0, 0)); cart.children[1].position.set(-.12, .07, .12); cart.children[2].position.set(.12, .07, .12);
+    const roofC = rbox(.42, .02, .28, C.purple, 0, .42, 0); cart.add(roofC, rbox(.02, .28, .02, C.wood, -.18, .28, -.1), rbox(.02, .28, .02, C.wood, .18, .28, -.1)); [C.yellow, C.pink, C.mint].forEach((c2, k) => cart.add(ball(.035, c2, -.1 + k * .1, .23, .03, 1)));
+    const star = new THREE.Mesh(new THREE.OctahedronGeometry(.05), glowMat(0xffd66b)); star.position.y = .55; star.userData.spinY = 1; cart.add(star); g.add(cart);
+    const p = makeAvatar({ skin: "s2", hair: "white", style: "bun", top: "purple", topStyle: "sweater", bottom: "skirt", bottomCol: "navy", hat: "wizard" }); p.scale.setScalar(WS); p.position.set(.28, 0, .1); g.add(p); }
+  if (kind === "musician") { const p = makeAvatar(randAvatar(77 + new Date().getDate())); p.scale.setScalar(WS); g.add(p); const gt = grp(ball(.05, 0xc87a3a, 0, 0, 0, 1), ball(.038, 0xc87a3a, 0, .06, 0, 1), at(box(.015, .14, .01, 0x5a3a20, 0), 0, .14, 0)); gt.position.set(.05, .18, .08); gt.scale.setScalar(.7); gt.rotation.z = -.9; g.add(gt);
+    const notes = new THREE.Group(); for (let k = 0; k < 3; k++) { const n = grp(ball(.025, 0x3b3f78, 0, 0, 0), at(box(.006, .07, .006, 0x3b3f78, 0), .02, .035, 0)); n.userData.k = k; notes.add(n); } g.add(notes); g.userData.notes = notes; }
+  if (kind === "balloon") { const b = MODELS.balloon ? MODELS.balloon() : ball(.3, C.coral, 0, 1, 0); b.scale.setScalar(1.2); g.add(b); g.userData.land = 1; }
+  lifeG.add(g); critters.push({ type: "visitor", o: g, kind, y0: g.position.y, born: performance.now() });
+}
+function animVisitor(c, dt, t) { const o = c.o;
+  if (c.kind === "musician") { o.userData.notes.children.forEach(n => { const p = (t * .4 + n.userData.k / 3) % 1; n.position.set(.15 + p * .2, .5 + p * .5, Math.sin(p * 8) * .06); n.scale.setScalar(1 - p * .6); }); o.children[0].rotation.y = Math.sin(t * 2) * .15; }
+  if (c.kind === "balloon") { const age = (performance.now() - c.born) / 1000, land = Math.max(0, 1 - age / 8); o.position.y = c.y0 + land * 2.5 + Math.sin(t) * .03; }
+}
 function spawnLife(city, isl, user) {
   lifeG.clear(); critters = [];
   const free = freeCells(city, user, isl);
@@ -1109,20 +1259,22 @@ function spawnLife(city, isl, user) {
   const cat = makeCat([0xf0a050, 0x8a8a96, 0x3a3a48, 0xf4f0ea][isl % 4]); const c0 = free.length ? cell(free[Math.floor(rnd(isl + 4) * free.length)]) : [0, 0];
   cat.position.set(c0[0], TOP, c0[1]); lifeG.add(cat); critters.push({ type: "cat", o: cat, free, tx: c0[0], tz: c0[1], wait: 2 });
   // Einwohner: laufen zwischen Läden und Häusern hin und her und gehen hinein
-  const SHOPS = ["cafe", "bakery", "market", "flowershop", "icecream", "pizza", "books", "teahouse", "toys", "greenhouse", "cinema", "school", "castle", "ferris"];
-  const HOMES = ["house", "cottage", "barn", "villa", "treehouse", "windmill", "apartment", "igloo", "tent", "lighthouse"];
-  const doors = [], nS = city.filter(id => SHOPS.includes(id)).length, nH = city.filter(id => HOMES.includes(id)).length;
-  city.forEach((id, i) => { if (SHOPS.includes(id) || HOMES.includes(id)) { const [x, z] = cen(i, id); doors.push([x, z + FPF(id) * CS / 2 + .05]); } });
+  const isShop = id => catOf(id) === "shop", isHome = id => catOf(id) === "house";
+  const doors = [], shopDoors = [], homeDoors = [], nS = city.filter(id => id && isShop(id)).length, nH = city.filter(id => id && isHome(id)).length;
+  city.forEach((id, i) => { if (!id || !(isShop(id) || isHome(id) || ["castle", "ferris", "carousel", "gazebo", "fountain"].includes(id))) return; const [x, z] = cen(i, id), d = [x, z + FPF(id) * CS / 2 + .05, id]; doors.push(d); if (isShop(id)) shopDoors.push(d); if (isHome(id)) homeDoors.push(d); });
   const nRes = Math.min(10, nS + Math.ceil(nH / 2));
   if (doors.length) for (let k = 0; k < nRes; k++) {
     const seed = isl * 31 + k * 7.3, pick = (arr) => arr[Math.floor(rnd(seed + arr.length) * arr.length)];
     const av = randAvatar(seed);
-    const o = makeAvatar(av); o.scale.setScalar(.8 + rnd(seed + 9) * .2); const [x, z] = doors[k % doors.length];
-    o.position.set(x, TOP, z); lifeG.add(o); if (k === 0 && user.wishText) { const b = bubble(user.wishText, 1.1); b.position.y = 1.0; o.add(b); }
+    const o = makeAvatar(av); o.scale.setScalar(WS * (.88 + rnd(seed + 9) * .2)); const [x, z] = doors[k % doors.length];
+    o.position.set(x, TOP, z); lifeG.add(o); if (k === 0 && user.wishText) { const b = bubble(user.wishText, 1.1); b.scale.setScalar(1 / o.scale.x); b.position.y = 1.3; o.add(b); }
     o.userData.res = { isl, k, name: RES_NAMES[Math.floor(rnd(seed + 3.3) * RES_NAMES.length)] };
-    critters.push({ type: "res", o, doors, tx: x, tz: z, wait: rnd(seed) * 4, inside: 0, sc: o.scale.x });
+    const home = homeDoors.length ? homeDoors[k % homeDoors.length] : null;
+    critters.push({ type: "res", o, doors, shopDoors, home, tx: x, tz: z, wait: rnd(seed) * 4, inside: 0, sc: o.scale.x });
   }
   addAnimals(city, isl, free);
+  spawnTraffic(city, isl, user);
+  spawnVisitor(city, isl, user, free);
   // Enten & Fische auf Wasser
   city.forEach((id, i) => { if (id !== "water" && id !== "lilypond") return; const [x, z] = cen(i, id);
     const d = makeDuck(); lifeG.add(d); critters.push({ type: "duck", o: d, x, z, ph: rnd(i) * 6 });
@@ -1147,15 +1299,24 @@ function animateLife(dt, t) {
       const dx = c.tx - o.position.x, dz = c.tz - o.position.z, d = Math.hypot(dx, dz);
       if (d < .05) { c.wait = 2 + Math.random() * 4; const i = c.free.length ? c.free[Math.floor(Math.random() * c.free.length)] : 0; const [x, z] = cell(i); c.tx = x + (Math.random() - .5) * .4; c.tz = z + (Math.random() - .5) * .4; }
       else { const st = Math.min(d, dt * .55); o.position.x += dx / d * st; o.position.z += dz / d * st; o.rotation.y = Math.atan2(dx, dz); o.position.y = TOP + yAt(o.position.x, o.position.z) + Math.abs(Math.sin(t * 10)) * .015; } }
+    if (c.type === "veh") return animVeh(c, dt, night);
+    if (c.type === "train") { c.o.children.forEach(car => { const a = t * .12 - car.userData.k * .075; car.position.set(Math.cos(a) * c.R, TOP + .03, Math.sin(a) * c.R); car.rotation.y = -a + Math.PI; }); return; }
+    if (c.type === "visitor") return animVisitor(c, dt, t);
     if (c.type === "res") {
-      if (c.inside > 0) { c.inside -= dt; o.visible = false; if (c.inside <= 0) { o.visible = true; o.scale.setScalar(.01); c.pop = 0; } return; }
+      if (c.inside > 0) { c.inside -= dt; o.visible = false; if (c.atHome && routineGoal(hourNow()) === "home") c.inside = Math.max(c.inside, 1); if (c.inside <= 0) { c.atHome = false; o.visible = true; o.scale.setScalar(.01); c.pop = 0; } return; }
       if (c.pop !== undefined) { c.pop += dt * 4; o.scale.setScalar(c.sc * Math.min(1, c.pop)); if (c.pop >= 1) delete c.pop; }
       if (c.wait > 0) { c.wait -= dt; return; }
-      const dx = c.tx - o.position.x, dz = c.tz - o.position.z, d = Math.hypot(dx, dz);
-      if (d < .05) { // angekommen: hineingehen, später woanders hin
-        if (c.goIn) { c.goIn = false; c.inside = 3 + Math.random() * 6; }
-        const [x, z] = c.doors[Math.floor(Math.random() * c.doors.length)]; c.tx = x + (Math.random() - .5) * .3; c.tz = z; c.goIn = true; c.wait = .5 + Math.random();
-      } else { const st = Math.min(d, dt * (night ? .5 : .75)); o.position.x += dx / d * st; o.position.z += dz / d * st; o.rotation.y = Math.atan2(dx, dz); o.position.y = TOP + yAt(o.position.x, o.position.z);
+      if (c.path && c.path.length) { const [px, pz] = c.path[0]; if (Math.hypot(px - o.position.x, pz - o.position.z) < .05) c.path.shift(); }
+      const wp = c.path && c.path.length ? c.path[0] : [c.tx, c.tz], dx = wp[0] - o.position.x, dz = wp[1] - o.position.z, d = Math.hypot(dx, dz);
+      if (d < .05 && !(c.path && c.path.length)) { // angekommen: hineingehen, später woanders hin
+        if (c.goIn) { c.goIn = false; c.inside = c.goHome ? 30 : 3 + Math.random() * 6; c.atHome = c.goHome; }
+        const hr = hourNow(), goal = routineGoal(hr); let tgt = null; c.goHome = false;
+        if (goal === "home" && c.home) { tgt = c.home; c.goHome = true; }
+        else { const open = c.shopDoors.filter(d => isOpen(d[2], hr)), pref = Array.isArray(goal) ? open.filter(d => goal.includes(d[2])) : [];
+          const pool = pref.length && Math.random() < .7 ? pref : open.length && Math.random() < .75 ? open : c.doors.filter(d => !isShop(d[2]) || isOpen(d[2], hr));
+          tgt = pool.length ? pool[Math.floor(Math.random() * pool.length)] : c.doors[Math.floor(Math.random() * c.doors.length)]; }
+        const [x, z] = tgt; c.tx = x + (Math.random() - .5) * .2; c.tz = z; c.goIn = true; c.wait = .5 + Math.random(); c.path = findPath(o.position.x, o.position.z, c.tx, c.tz);
+      } else { const st = Math.min(d, dt * (night ? .32 : .45)); o.position.x += dx / d * st; o.position.z += dz / d * st; o.rotation.y = Math.atan2(dx, dz); o.position.y = TOP + yAt(o.position.x, o.position.z);
         if (o.userData.body) o.userData.body.position.y = .22 + Math.abs(Math.sin(t * 10 + o.id)) * .04; }
       return; }
     if (c.type === "bee") { o.visible = !night && !wet && SEASON !== "winter"; const a = t * 2.2 + c.ph; o.position.set(c.x + Math.cos(a) * (.25 + Math.sin(t + c.ph) * .08), TOP + yAt(c.x, c.z) + .35 + Math.sin(t * 5 + c.ph) * .08, c.z + Math.sin(a * 1.3) * .25); return; }
@@ -1220,6 +1381,7 @@ function animateFx(dt, t) {
     if (f.type === "fire") f.g.intensity = (.4 + night * 1.6) * (.8 + Math.sin(t * 13) * .1 + Math.sin(t * 7.3) * .1);
     if (f.type === "beam") { f.g.visible = night > .3; f.g.rotation.y = t * .8; }
   });
+  if (Math.floor(t) !== Math.floor(t - dt) && Math.floor(t) % 20 === 0) { const hr = hourNow(); cityG.traverse(o => { if (o.userData.closed && o.parent) o.visible = !isOpen(o.parent.userData.id, hr); }); }
   cityG.traverse(o => { if (o.userData.glow && o.material && o.material.emissive) o.material.emissiveIntensity = .25 + night * 1.4 + (o.userData.flame ? Math.sin(t * 15) * .3 : 0);
     if (o.userData.flame) o.scale.y = 1 + Math.sin(t * 12) * .12;
     if (o.userData.lampGlow) o.material.opacity = o.userData.lampGlow * Math.min(1, Math.max(0, (night - .15) / .5)) * (.92 + Math.sin(t * 3 + o.id) * .08);
@@ -1233,6 +1395,7 @@ function loop() {
   if (!mountEl || !mountEl.offsetParent) return;
   const dt = Math.min(clock.getDelta(), .05), t = clock.elapsedTime;
   root.position.y = Math.sin(t * .8) * .12;
+  nbG.children.forEach(g => { if (g.userData.nb) g.position.y += Math.sin(t * .5 + g.userData.phase) * .002; });
   ghostG.children.forEach(g => { g.position.y += (Math.sin(t * .7 + g.userData.phase) * .12 - (g.userData.dy || 0)); g.userData.dy = Math.sin(t * .7 + g.userData.phase) * .12; });
   clouds.forEach(c => { c.position.x += c.userData.v * dt; if (c.position.x > 18) c.position.x = -18; });
   scene.traverse(o => { if (o.userData.spin) o.rotation.z += dt * .4; if (o.userData.spinY) o.rotation.y += dt * .5; if (o.userData.float) o.position.y = .08 + Math.sin(t * 1.3 + o.parent.id) * .08;
@@ -1245,7 +1408,7 @@ function loop() {
       const pa = m.geometry.attributes.position; for (let v = 0; v < pa.count; v++) { const x = pa.getX(v); pa.setZ(v, Math.sin(x * 1.8 + t * .5 + m.userData.wave) * .25); } pa.needsUpdate = true; }); } });
   if (resident.userData.body) resident.userData.body.position.y = .22 + Math.abs(Math.sin(t * 2)) * .02;
   guestG.visible = !isMini; if (!isMini) moveGuests(dt, t);
-  animateLife(dt, t); animateLegs(t); animateSeason(dt, t); animateRide(dt, t); animateFx(dt, t); animatePet(dt, t); animateRoom(t);
+  animateLife(dt, t); animFest(dt, t); animateLegs(t); animateSeason(dt, t); animateRide(dt, t); animateFx(dt, t); animatePet(dt, t); animateRoom(t);
   fallTex.offset.y -= dt * .9;
   if (rain.visible) { const p = rainGeo.attributes.position.array; for (let i = 0; i < RAIN_N; i++) { const o = i * 6; p[o + 1] -= dt * 14; p[o + 4] -= dt * 14; if (p[o + 4] < -6) { p[o + 1] += 16; p[o + 4] += 16; } } rainGeo.attributes.position.needsUpdate = true; }
   if (snow.visible) { const p = snowGeo.attributes.position.array; for (let i = 0; i < SNOW_N; i++) { p[i * 3 + 1] -= dt * .9; p[i * 3] += Math.sin(t + i) * dt * .2; if (p[i * 3 + 1] < -6) p[i * 3 + 1] += 16; } snowGeo.attributes.position.needsUpdate = true; }
@@ -1254,9 +1417,10 @@ function loop() {
   hopAnim(walker);
   if (walkMode && walking) {
     const d = walkTarget.clone().sub(walker.position); d.y = 0; const dist = d.length();
-    if (dist < .03) { walking = false; if (pendingBridge) { crossing = { pts: pendingBridge.pts, to: pendingBridge.to, s: 0 }; pendingBridge = null; } }
+    if (dist < .03 && walkPath.length) { const p = walkPath.shift(); walkTarget.set(p[0], TOP, p[1]); }
+    else if (dist < .03) { walking = false; if (pendingBridge) { crossing = { pts: pendingBridge.pts, to: pendingBridge.to, s: 0 }; pendingBridge = null; } }
     else {
-      const step = Math.min(dist, dt * 1.6 * (rideG.userData.R ? rideG.userData.R.speed : 1)); d.normalize();
+      const step = Math.min(dist, dt * 1.15 * (rideG.userData.R ? rideG.userData.R.speed : 1)); d.normalize();
       const nx = walker.position.x + d.x * step, nz = walker.position.z + d.z * step;
       if (Math.abs(yAt(nx, nz) - yAt(walker.position.x, walker.position.z)) > HH * .6) { walking = false; }
       else { walker.position.x = nx; walker.position.z = nz; walker.position.y = TOP + yAt(nx, nz); }
@@ -1405,6 +1569,28 @@ const legs4 = (w, d, h, c = C.wood) => [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(
 const potPlant = (s = 1, x = 0, z = 0) => grp(at(cyl(.12 * s, .09 * s, .2 * s, 0xd9886a, 8, .1 * s), x, 0, z), ball(.18 * s, C.leaf, x, .34 * s, z), ball(.13 * s, C.leaf2, x + .06 * s, .48 * s, z + .03 * s));
 const glowMat = (c) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: .7 });
 const FURN = {
+  // Läden innen
+  s_shelf_bread: () => { const g = grp(rbox(.9, .9, .3, 0xc99a6a, 0, .45, -.12)); [.25, .5, .75].forEach((y, r) => { g.add(rbox(.86, .02, .28, 0xa87a50, 0, y, -.1)); for (let k = 0; k < 4; k++) g.add(r % 2 ? pretzel(-.3 + k * .2, y, -.05) : bread(-.3 + k * .2, y, -.05)); }); g.scale.setScalar(1.4); return g; },
+  s_shelf_books: () => { const g = grp(rbox(.9, 1, .3, 0x8a5f40, 0, .5, -.12)); [.08, .36, .64].forEach(y => { g.add(rbox(.86, .02, .28, 0x6a4a30, 0, y, -.1)); g.add(bookRow(-.2, y, -.05, 8), bookRow(.2, y, -.05, 8)); }); g.scale.setScalar(1.4); return g; },
+  s_shelf_toys: () => { const g = grp(rbox(.9, .9, .3, 0xffe9a0, 0, .45, -.12)); [.25, .55].forEach(y => g.add(rbox(.86, .02, .28, 0xe8c870, 0, y, -.1)));
+    g.add(ball(.06, C.red, -.3, .32, -.05), ball(.05, C.blue, -.1, .31, -.05), at(box(.08, .08, .08, C.yellow, 0), .12, .3, -.05), at(box(.08, .08, .08, C.mint, 0), .3, .3, -.05), ball(.07, 0xc08a50, -.2, .62, -.05), ball(.05, 0xc08a50, -.2, .72, -.05), at(cyl(.05, .05, .1, C.pink, 8, 0), .15, .6, -.05)); g.scale.setScalar(1.4); return g; },
+  s_flowers: () => { const g = grp(rbox(.9, .3, .4, 0x9b6b43, 0, .15, 0)); [-.3, -.1, .1, .3].forEach((x, k) => { const c = [C.red, C.pink, C.yellow, C.purple][k]; g.add(at(cyl(.07, .06, .14, 0x9a9aa8, 8, 0), x, .37, 0)); for (let j = 0; j < 4; j++) g.add(ball(.04, c, x + (j % 2 - .5) * .06, .48 + (j > 1 ? .04 : 0), (j > 1 ? .03 : -.03))); }); g.scale.setScalar(1.3); return g; },
+  s_icecase: () => { const g = grp(rbox(.95, .5, .45, 0xffffff, 0, .25, 0), rbox(.95, .03, .45, 0xc4beb5, 0, .51, 0)); const glass = new THREE.Mesh(new THREE.BoxGeometry(.9, .18, .02), new THREE.MeshStandardMaterial({ color: 0xcfefff, transparent: true, opacity: .5 })); glass.position.set(0, .62, .2); glass.rotation.x = -.4; g.add(glass);
+    [C.pink, 0xfff3d6, 0x8a5a3a, C.mint, C.yellow].forEach((c, k) => { g.add(at(box(.15, .05, .2, 0xd8dde6, 0), -.36 + k * .18, .54, 0), ball(.05, c, -.36 + k * .18, .58, 0)); }); g.scale.setScalar(1.3); return g; },
+  s_oven: () => { const g = grp(rbox(.8, .5, .6, 0xb5463a, 0, .25, -.05)); const dome = new THREE.Mesh(new THREE.SphereGeometry(.4, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), M(0xc8603a)); dome.position.set(0, .5, -.05); g.add(dome);
+    const mouth = new THREE.Mesh(new THREE.CircleGeometry(.14, 12, 0, Math.PI), glowMat(0xff8a30)); mouth.position.set(0, .52, .34); mouth.userData.glow = 1; mouth.userData.flame = 1; g.add(mouth, at(cyl(.06, .06, .3, 0x6a6a78, 8, 0), .2, .95, -.15)); g.scale.setScalar(1.2); return g; },
+  s_washer: () => { const g = grp(rbox(.5, .55, .45, 0xffffff, 0, .275, 0), at(disc(.15, 0x6a7a9a, 16), 0, .26, .23), at(disc(.11, 0x9ad8f2, 16), 0, .26, .235), rbox(.4, .06, .02, 0xd8dde6, 0, .48, .23)); g.scale.setScalar(1.2); return g; },
+  s_bikerack: () => { const g = grp(rbox(.9, .03, .2, 0x6a6a78, 0, .02, 0)); [-.3, 0, .3].forEach((x, k) => { const b = bike([C.coral, C.blue, C.mint][k], 2.2); b.rotation.y = Math.PI / 2; b.position.set(x, 0, 0); g.add(b); }); return g; },
+  s_vettable: () => { const g = grp(rbox(.8, .05, .45, 0xd8dde6, 0, .5, 0), rbox(.06, .5, .06, 0x8a8a98, 0, .25, 0), rbox(.5, .03, .3, 0x6a8a9a, 0, .02, 0)); const d = dogM(0xe0b070); d.scale.setScalar(2.2); d.position.set(0, .52, 0); g.add(d); return g; },
+  s_mailwall: () => { const g = grp(rbox(.9, .9, .2, 0x3a5a9a, 0, .45, -.15)); for (let r = 0; r < 3; r++) for (let k = 0; k < 4; k++) g.add(rbox(.18, .2, .02, 0xffd66b, -.3 + k * .2, .2 + r * .26, -.04)); g.scale.setScalar(1.3); return g; },
+  s_parcels: () => grp(rbox(.3, .25, .3, 0xc89a6a, -.15, .125, 0), rbox(.25, .2, .25, 0xb88a5a, .18, .1, .05), rbox(.2, .18, .2, 0xd8aa7a, -.1, .34, 0), rbox(.32, .01, .05, 0xe8dcc0, -.15, .26, 0)),
+  s_screen: () => { const g = grp(rbox(1.0, .7, .04, 0x2a2a35, 0, .75, -.3)); const sc = new THREE.Mesh(new THREE.PlaneGeometry(.92, .62), glowMat(0x9ad8f2)); sc.position.set(0, .75, -.27); sc.userData.glow = 1; g.add(sc, rbox(1.1, .1, .1, C.red, 0, .35, -.3)); g.scale.setScalar(1.6); return g; },
+  s_seats: () => { const g = new THREE.Group(); [-.3, 0, .3].forEach(x => g.add(rbox(.24, .2, .26, C.red, x, .1, 0), rbox(.24, .3, .06, C.red, x, .3, -.12))); g.scale.setScalar(1.25); return g; },
+  s_instruments: () => { const g = grp(rbox(.9, .04, .4, 0x8a5f40, 0, .02, 0)); const gt = (x, c) => grp(ball(.1, c, x, .25, 0, 1), ball(.075, c, x, .38, 0, 1), at(box(.03, .35, .02, 0x5a3a20, 0), x, .6, 0)); g.add(gt(-.25, 0xc87a3a), gt(.05, C.red)); g.add(at(cyl(.15, .15, .15, 0xffffff, 14, 0), .3, .1, 0), at(cyl(.15, .15, .02, 0x6a4a3a, 14, 0), .3, .18, 0)); g.scale.setScalar(1.2); return g; },
+  s_teatable: () => grp(rbox(.7, .15, .5, 0x6a4a36, 0, .15), rbox(.25, .04, .25, 0xd9c8a0, -.45, .02), rbox(.25, .04, .25, 0xd9c8a0, .45, .02), ball(.06, 0xe8eef0, 0, .28, 0, 1), cup(.15, .22, .05, 0xe8eef0), cup(-.15, .22, -.05, 0xe8eef0)),
+  s_market: () => { const g = grp(rbox(.9, .35, .45, 0x9b6b43, 0, .175, 0)); [C.red, C.yellow, 0xf09a3a, C.leaf, C.purple].forEach((c, k) => { for (let j = 0; j < 3; j++) g.add(ball(.05, c, -.36 + k * .18 + (j - 1) * .04, .39 + (j === 1 ? .04 : 0), (j - 1) * .05)); }); g.scale.setScalar(1.2); return g; },
+  s_pots: () => { const g = new THREE.Group(); [[-.25, -.15, C.leaf], [.2, -.2, C.pink], [-.1, .2, C.yellow], [.25, .2, C.leaf2]].forEach(([x, z, c]) => g.add(at(potM(), x, .05, z), ball(.1, c, x, .17, z))); g.scale.setScalar(1.4); return g; },
+
   // Wohnen
   f_sofa: () => grp(rbox(.9, .18, .42, 0x8fa8e0, 0, .18), rbox(.9, .32, .12, 0x7d96d0, 0, .34, -.17), rbox(.1, .22, .42, 0x7d96d0, -.42, .3), rbox(.1, .22, .42, 0x7d96d0, .42, .3), ball(.07, 0xffd36b, -.25, .38, -.06, 1), ...legs4(.85, .38, .1)),
   f_armchair: () => grp(rbox(.48, .18, .45, 0xf3a6a6, 0, .2), rbox(.48, .32, .1, 0xe69292, 0, .36, -.18), rbox(.08, .2, .42, 0xe69292, -.22, .32), rbox(.08, .2, .42, 0xe69292, .22, .32), ...legs4(.44, .4, .12)),
@@ -1625,6 +1811,8 @@ function buildRoom(r, o) {
       if (st.say) { const b = bubble(st.say, 1.7); b.position.set(a.position.x, 1.35, a.position.z); roomG.add(b); } }); }
   else if (o.avatar) { const a = makeAvatar(o.avatar); a.position.set(RH - 1, .04, RH - .6); a.rotation.y = -.5;
     const tc = o.clients ? items.indexOf("f_therachair") : -1; if (tc >= 0) { const g = new THREE.Group(); g.position.set(tc % RS - RH + .5, .04, Math.floor(tc / RS) - RH + .5); g.rotation.y = (rot[tc] || 0) * Math.PI / 2; a.position.set(0, .1, .12); a.rotation.y = 0; g.add(a); roomG.add(g); } else roomG.add(a); roomG.userData.av = a; }
+  if (o.people) o.people.forEach(pp => { const a = makeAvatar(pp.avatar || {}); a.scale.setScalar(.85); if (pp.sit) sitPose(a); a.position.set(pp.x - RH + .5, .04 + (pp.y || 0), pp.z - RH + .5); a.rotation.y = pp.ry || 0; roomG.add(a);
+    if (pp.say) { const b = bubble(pp.say, 1.3); b.position.set(a.position.x, 1.35, a.position.z); roomG.add(b); } });
   if (o.pet && o.pet.type) { const p = makePet(o.pet); p.position.set(RH - 1.6, .04, RH - .4); p.rotation.y = -.3; roomG.add(p); roomG.userData.pet = p; } else roomG.userData.pet = null;
 }
 let boardLines = ["", ""];
@@ -1649,8 +1837,8 @@ function showRoom(r, o = {}) {
   roomOpts = o;
   if (mountEl !== el) { mountEl = el; el.prepend(renderer.domElement); isMini = false; controls.enabled = true; controls.autoRotate = false; resize(); }
   if (!inRoom || (o.theme === "plane") !== wasPlane) { inRoom = true; wasPlane = o.theme === "plane"; setWalk(false); if (o.theme === "plane") camera.position.set(7, 9.4, 14.2); else camera.position.set(7.5, 7, 8.5); controls.target.set(0, .6, o.theme === "plane" ? -.8 : 0); controls.update(); }
-  root.visible = ghostG.visible = bridgeG.visible = birdG.visible = false; roomG.visible = true;
-  const k = JSON.stringify([r, o.garden, o.avatar, o.pet, o.students, o.board, o.clients, o.theme]); if (k !== roomKey) { roomKey = k; buildRoom(r, o); }
+  root.visible = ghostG.visible = nbG.visible = bridgeG.visible = birdG.visible = false; roomG.visible = true;
+  const k = JSON.stringify([r, o.garden, o.avatar, o.pet, o.students, o.board, o.clients, o.theme, o.shopKey]); if (k !== roomKey) { roomKey = k; buildRoom(r, o); }
 }
 function leaveRoom() { if (!inRoom) return; inRoom = false; roomG.visible = false; root.visible = true; roomKey = ""; resetView(false); applyEnv(); }
 function animateRoom(t) {
@@ -1692,7 +1880,7 @@ function standPose(a) { const b = a && a.userData.body; if (b && b.userData.legs
 function playEmote(holder, k) {
   const a = holder.children.find(c => c !== rideG && c.userData.body); if (!a) return;
   holder.children.filter(c => c.userData.emo).forEach(c => holder.remove(c));
-  const b = bubble(k === "wave" ? "Hallo!" : k === "sit" ? "Pause …" : "Juhu!", 1); b.position.y = 1.1; b.userData.emo = 1; holder.add(b);
+  const b = bubble(k === "wave" ? "Hallo!" : k === "sit" ? "Pause …" : "Juhu!", 1); b.position.y = .75; b.userData.emo = 1; holder.add(b);
   if (k === "sit") { sitPose(a); a.position.y = -.12; } else { a.userData.hop = performance.now(); }
   holder.userData.sitting = k === "sit";
   clearTimeout(holder.userData.emoT); holder.userData.emoT = setTimeout(() => { holder.remove(b); if (k === "sit") standUp(holder); }, k === "sit" ? 60000 : 5000);
@@ -1717,7 +1905,7 @@ function setGuests(list) {
     let g = guests[gu.id];
     const k = JSON.stringify(gu.avatar || {});
     if (!g) { g = guests[gu.id] = new THREE.Group(); g.position.set(gu.x ?? 0, TOP, gu.z ?? HALF - .5); guestG.add(g); }
-    if (g.userData.k !== k) { g.clear(); const a = makeAvatar(gu.avatar || {}); g.add(a); g.userData.body = a.userData.body; g.userData.k = k; }
+    if (g.userData.k !== k) { g.clear(); const a = makeAvatar(gu.avatar || {}); a.scale.setScalar(WS); g.add(a); g.userData.body = a.userData.body; g.userData.k = k; }
     g.userData.tx = gu.x ?? g.position.x; g.userData.tz = gu.z ?? g.position.z;
     if (gu.emo && gu.emo.at > (g.userData.emoAt || 0) && Date.now() - gu.emo.at < 8000) { g.userData.emoAt = gu.emo.at; if (gu.emo.k === "stand") standUp(g); else playEmote(g, gu.emo.k); }
   });
@@ -1745,5 +1933,5 @@ function nearby() {
   return { water: Math.max(0, 1 - dw / (walkMode ? 2.2 : 4)) * near, crowd: Math.max(0, 1 - dc / (walkMode ? 1.8 : 4)) * near };
 }
 function freeSpot() { const occ = covered(curCity); for (let n = 0; n < 60; n++) { const i = Math.floor(Math.random() * SIZE * SIZE); if (!occ.has(i) && !waterCells.has(i)) { const [x, z] = cell(i); return { x: +x.toFixed(2), z: +z.toFixed(2) }; } } return { x: 0, z: HALF - .6 }; }
-window.World = { emote, setGifts, freeSpot, nearby, show, petThumb, showRoom, leaveRoom, drawBoard, setWalk, thumb, avatarThumb, setGuests, walkerPos, walkToIsland, isWalking: () => walkMode, env: () => ({ ...env }) };
+window.World = { isOpen: id => isOpen(id), randAvatar: k => randAvatar(k), fest: () => festToday(), visitor: () => todaysVisitor(), emote, setGifts, freeSpot, nearby, show, petThumb, showRoom, leaveRoom, drawBoard, setWalk, thumb, avatarThumb, setGuests, walkerPos, walkToIsland, isWalking: () => walkMode, env: () => ({ ...env }) };
 if (window.render) window.render();
