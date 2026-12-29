@@ -482,6 +482,7 @@ const SHOP=[
  {id:"crop_strawberry",n:"Erdbeeren",p:12,u:30,c:"garden",ml:"wächst in 90 Lernmin"},{id:"crop_pumpkin",n:"Riesenkürbis",p:20,u:60,c:"garden",ml:"wächst in 150 Lernmin"},
  {id:"rocks",n:"Felsen",p:5,u:0,c:"deco"},{id:"stump",n:"Baumstumpf",p:4,u:0,c:"deco"},{id:"planter",n:"Blumenkübel",p:7,u:0,c:"deco"},{id:"birdhouse",n:"Vogelhaus",p:10,u:20,c:"deco"},{id:"signpost",n:"Wegweiser",p:9,u:40,c:"deco"},
  {id:"hay",n:"Heuballen",p:8,u:60,c:"deco"},{id:"gardentable",n:"Gartentisch",p:14,u:70,c:"deco"},{id:"beehive",n:"Bienenstock",p:15,u:100,c:"deco"},{id:"scarecrow",n:"Vogelscheuche",p:15,u:120,c:"deco"},{id:"rosearch",n:"Rosenbogen",p:22,u:140,c:"deco"},
+ {id:"hobbit",n:"Hügelhaus",p:170,u:300,c:"house"},{id:"caravan",n:"Wohnwagen",p:110,u:120,c:"house"},{id:"atelier",n:"Glas-Atelier",p:220,u:420,c:"house"},{id:"farmhouse",n:"Bauernhaus",p:180,u:330,c:"house"},{id:"japanhouse",n:"Holzhaus mit Kirschbaum",p:240,u:480,c:"house"},{id:"laundry",n:"Waschsalon",p:110,u:150,c:"shop"},{id:"bikeshop",n:"Fahrradladen",p:140,u:210,c:"shop"},{id:"vet",n:"Tierarzt",p:170,u:300,c:"shop"},{id:"uni",n:"Uni",p:320,u:720,c:"shop"},{id:"yoga",n:"Yoga-Pavillon",p:150,u:240,c:"special"},{id:"station",n:"Bahnhof",p:300,u:600,c:"special"},{id:"hydrangea",n:"Hortensie",p:10,u:30,c:"plant"},{id:"daisies",n:"Margeriten",p:6,u:0,c:"plant"},{id:"poppies",n:"Mohnblumen",p:6,u:0,c:"plant"},{id:"bluebells",n:"Glockenblumen",p:6,u:30,c:"plant"},{id:"reeds",n:"Schilf",p:6,u:30,c:"plant"},{id:"mossstone",n:"Moosstein",p:6,u:0,c:"plant"},{id:"ivywall",n:"Efeu-Mauer",p:12,u:60,c:"plant"},{id:"maple",n:"Ahornbaum",p:18,u:90,c:"plant"},{id:"olivepot",n:"Olivenbaum im Topf",p:15,u:90,c:"plant"},{id:"lemonpot",n:"Zitronenbaum im Topf",p:15,u:90,c:"plant"},{id:"dandelions",n:"Pusteblumen",p:5,u:0,c:"plant"},{id:"fairylights",n:"Lichterkette",p:20,u:60,c:"deco"},{id:"hammock",n:"Hängematte",p:25,u:90,c:"deco"},{id:"bookshelf",n:"Bücherschrank",p:25,u:120,c:"deco"},{id:"jetty",n:"Steg",p:20,u:60,c:"deco"},{id:"firebowl",n:"Feuerschale",p:30,u:120,c:"deco"},{id:"wishwell",n:"Wunschbrunnen",p:250,u:600,c:"special"},{id:"floatlanterns",n:"Schwebende Laternen",p:200,u:480,c:"special"},{id:"auroratower",n:"Polarlicht-Turm",p:400,u:1200,c:"special"},{id:"cloudswing",n:"Wolkenschaukel",p:220,u:540,c:"special"},
  {id:"gazebo",n:"Pavillon",p:160,u:300,c:"special"},{id:"carousel",n:"Karussell",p:260,u:480,c:"special"},
  {id:"g_meadow",n:"Blumenwiese",p:6,u:30,c:"ground",layer:"ground"},{id:"g_cobble",n:"Pflaster",p:6,u:60,c:"ground",layer:"ground"},{id:"g_grass",n:"Gras (zurück)",p:0,u:0,c:"ground",layer:"ground"},
  {id:"road",n:"Weg",p:3,u:0,c:"deco",ground:"road",h:1},{id:"water",n:"Teich",p:12,u:0,c:"deco",ground:"water"},{id:"fence",n:"Zaun",p:6,u:0,c:"deco"},
@@ -508,7 +509,7 @@ let shopCat="plant";
 const shopById=Object.fromEntries(SHOP.map(s=>[s.id,s]));
 // Größe auf dem Raster: Häuser, Läden und Besonderes 2x2 Felder, Kleines 1 Feld
 const FP2=new Set(["water","lilypond","willow","fountain","oak"]);
-const VSCALE={tree:.7,pine:.7,apple:.72,cherry:.75,palm:.75,snowpine:.7,flower:.5,bush:.55,tulips:.5,mushroom:.42,sunflower:.55,hedge:.55,berrybush:.5,pumpkins:.48,cactus:.55,
+const VSCALE={maple:.72,olivepot:.55,lemonpot:.55,hydrangea:.5,ivywall:.5,jetty:.5,hammock:.5,fairylights:.5,tree:.7,pine:.7,apple:.72,cherry:.75,palm:.75,snowpine:.7,flower:.5,bush:.55,tulips:.5,mushroom:.42,sunflower:.55,hedge:.55,berrybush:.5,pumpkins:.48,cactus:.55,
   fence:.55,bench:.48,lantern:.6,mailbox:.48,picnic:.55,campfire:.5,umbrella:.62,swing:.62,well:.62,snowman:.55,statue:.62,xmastree:.78,xlights:.55,gifts:.48,ginger:.6,eggs:.45,bunny:.45,beachchair:.5,jacko:.45,ghost:.5,tent:.85,igloo:.9,
   stairs:.5,ladder:.5,riverbridge:.5,fern:.5,lavender:.5,birch:.72,rosebush:.5,bamboo:.6,rocks:.5,stump:.5,planter:.5,birdhouse:.6,signpost:.6,hay:.5,gardentable:.55,beehive:.55,scarecrow:.65,rosearch:.65,foodtruck:.85};
 function fpOf(id){const s=shopById[id];return FP2.has(id)||(s&&["house","shop","special"].includes(s.c))?2:1}
@@ -960,6 +961,8 @@ function tileClick(i,fx,fz){
       me.paint=me.paint||{};const pt=me.paint[a];delete me.paint[a];if(pt)me.paint[curIsland+":"+to]=pt;if(me.off)delete me.off[a];setOff(to,id,fx,fz);
       moveFrom=null;sfx("click");save()}
     render();return}
+  if(mode==="build"&&A!==undefined&&c[A]==="wishwell"){if(me.wishWellDay===dayKey())return toast("Der Wunschbrunnen hat heute schon geschenkt – morgen wieder!");
+    const g=10+Math.floor(Math.random()*21);me.coins+=g;me.wishWellDay=dayKey();sfx("coin");toast(`Der Wunschbrunnen schenkt dir ${g} Münzen`);save();return}
   if(mode==="build"&&A!==undefined&&CROP[c[A]])return harvest(A,ka,c);
   if(!sel)return toast("Wähle zuerst etwas im Laden aus");
   const s=shopById[sel]; if(lockReason(s))return;

@@ -160,21 +160,116 @@ function shop(wall, roofC, awning, h = .6) {
   const win = box(.5, .18, .02, C.win, h * .45); win.position.z = .36; g.add(win);
   return g;
 }
+
+// ---------- Ladenschilder und Schaufenster ----------
+const signTex = {};
+function sign(text, bg = 0x3b3f78, fg = "#ffffff", w = .62) {
+  const key = text + bg + fg; let tex = signTex[key];
+  if (!tex) { const c = document.createElement("canvas"); c.width = 512; c.height = 128; const x = c.getContext("2d");
+    x.fillStyle = "#" + bg.toString(16).padStart(6, "0"); x.beginPath(); x.roundRect(6, 6, 500, 116, 34); x.fill();
+    x.strokeStyle = "rgba(255,255,255,.55)"; x.lineWidth = 6; x.beginPath(); x.roundRect(16, 16, 480, 96, 26); x.stroke();
+    let fs = 74; x.font = `800 ${fs}px system-ui, sans-serif`; while (x.measureText(text).width > 440 && fs > 30) { fs -= 4; x.font = `800 ${fs}px system-ui, sans-serif`; }
+    x.fillStyle = fg; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(text, 256, 68);
+    tex = signTex[key] = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; }
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), new THREE.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: .3, transparent: true }));
+  m.userData.glow = 1; return m;
+}
+// Schild über der Markise und eine kleine Auslage im Schaufenster
+function front(g, label, bg, items, h = .6) {
+  g.add(at(sign(label, bg), 0, h * .9, .357));
+  if (items) { g.add(at(box(.52, .02, .07, C.wood, 0), 0, h * .32, .395)); items.forEach(o => g.add(o)); }
+  return g;
+}
+const shelfY = (h = .6) => h * .32 + .012;
+const cup = (x, y, z, c = C.white) => grp(at(cyl(.025, .02, .045, c, 8, 0), x, y + .022, z), at(new THREE.Mesh(new THREE.TorusGeometry(.012, .005, 4, 8), M(c)), x + .028, y + .024, z));
+const bread = (x, y, z) => { const b = ball(.035, 0xd89a52, x, y + .025, z, 1); b.scale.set(1.5, .8, .9); return b; };
+const pretzel = (x, y, z) => { const p = new THREE.Mesh(new THREE.TorusGeometry(.03, .011, 5, 10), M(0xb8743a)); p.position.set(x, y + .035, z); return p; };
+const bookRow = (x, y, z, n = 5) => { const g = new THREE.Group(); const cs = [C.red, C.blue, C.yellow, C.mint, C.purple, C.coral]; for (let k = 0; k < n; k++) g.add(at(box(.018, .06 + (k % 3) * .01, .045, cs[k % cs.length], 0), x - n * .011 + k * .022, y + .035, z)); return g; };
+const tyre = (x, y, z, r = .05, c = 0x3a3a48) => { const w = new THREE.Mesh(new THREE.TorusGeometry(r, .008, 4, 14), M(c)); w.position.set(x, y, z); return w; };
+function bike(c = C.coral, s = 1) { const g = grp(tyre(-.07, .05, 0), tyre(.07, .05, 0), at(box(.14, .012, .012, c, 0), 0, .08, 0), at(box(.012, .06, .012, c, 0), -.02, .07, 0), at(box(.012, .07, .012, c, 0), .06, .08, 0), at(box(.04, .01, .02, 0x3a3a48, 0), -.025, .105, 0), at(box(.012, .012, .06, 0x3a3a48, 0), .06, .118, 0)); g.scale.setScalar(s); return g; }
+function dogM(c = 0xc9925a) { const g = grp(at(box(.12, .07, .06, c, 0), 0, .07, 0), ball(.045, c, .07, .12, 0), at(box(.012, .05, .012, c, 0), -.04, .025, .02), at(box(.012, .05, .012, c, 0), .04, .025, .02), at(box(.012, .05, .012, c, 0), -.04, .025, -.02), at(box(.012, .05, .012, c, 0), .04, .025, -.02), ball(.02, 0x6a4a30, .085, .16, .03), ball(.02, 0x6a4a30, .085, .16, -.03), at(box(.05, .012, .012, c, 0), -.08, .1, 0)); return g; }
+function catM(c = 0x8a8a96) { const g = grp(ball(.05, c, 0, .05, 0), ball(.035, c, 0, .11, .02), at(roof(.012, .025, c, 0, 3), -.018, .145, .02), at(roof(.012, .025, c, 0, 3), .018, .145, .02)); g.children[0].scale.set(1, .8, 1.3); return g; }
+const disc = (r, c, seg = 14) => { const m = cyl(r, r, .012, c, seg, 0); m.rotation.x = Math.PI / 2; return m; };
+const potM = (c = 0xc9734a) => cyl(.07, .05, .1, c, 8);
 const MODELS = {
   tree: () => grp(cyl(.07, .1, .4, C.wood, 6), ball(.32, C.leaf, 0, .58, 0), ball(.2, C.leaf2, .12, .8, .05)),
   flower: () => { const g = new THREE.Group(); [[C.pink, -.2, -.15], [C.yellow, .18, -.1], [C.coral, 0, .2], [C.white, -.15, .2], [C.purple, .22, .2]].forEach(([c, x, z]) => { g.add(at(cyl(.015, .015, .18, C.leaf, 4), x, .09, z)); g.add(ball(.07, c, x, .2, z)); }); return g; },
   road: () => box(.98, .04, .98, C.path, .02),
   water: () => pond(false),
   house: () => grp(box(.6, .45, .55, C.cream), roof(.52, .35, C.coral, .62), at(box(.12, .2, .02, C.wood, .1), 0, .1, .28), at(box(.08, .24, .08, 0x9a8a80, 0), .17, .66, -.1), at(box(.14, .12, .02, C.win, 0), -.17, .26, .28)),
+  hobbit: () => { const hill = new THREE.Mesh(new THREE.SphereGeometry(.48, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), M(0x7cbf5c)); hill.scale.set(1, .85, .9);
+    const g = grp(hill, at(disc(.15, 0x9b6b43, 16), 0, .16, .43), at(disc(.17, 0x6a4a30, 16), 0, .16, .425), ball(.018, C.yellow, .06, .15, .45), at(disc(.07, C.win, 12), -.27, .2, .37), at(disc(.08, 0x6a4a30, 12), -.27, .2, .365), at(box(.05, .2, .05, 0x9a8a80, 0), .2, .5, -.1));
+    g.children[4].rotation.y = -.5; g.children[5].rotation.y = -.5; [[-.3, .3], [.32, .28], [.1, .4]].forEach(([x, z], k) => g.add(ball(.04, [C.pink, C.yellow, C.red][k], x, .04, z))); return g; },
+  caravan: () => { const body = rbox(.75, .38, .42, 0x9fd6c8, 0, .32, 0); const g = grp(body, rbox(.75, .1, .42, C.white, 0, .55, 0), at(box(.14, .24, .02, C.white, 0), .2, .28, .215), at(box(.18, .12, .02, C.win, 0), -.15, .36, .215), tyre(-.18, .1, .22, .09), tyre(.18, .1, .22, .09), at(box(.2, .03, .03, 0x5a5a68, 0), -.48, .14, 0));
+    const aw = rbox(.6, .03, .26, C.coral, 0, .58, .32); aw.rotation.x = .3; g.add(aw); [-.2, 0, .2].forEach(x => { const st = rbox(.08, .031, .26, C.white, x, .581, .32); st.rotation.x = .3; g.add(st); }); return g; },
+  atelier: () => { const glass = new THREE.MeshStandardMaterial({ color: 0xd8f0ff, transparent: true, opacity: .45, flatShading: true }); const b = new THREE.Mesh(new THREE.BoxGeometry(.75, .5, .6), glass); b.position.y = .25;
+    const g = grp(b, rbox(.8, .04, .65, 0xffffff, 0, .52, 0), rbox(.78, .04, .63, 0x9b6b43, 0, .02, 0)); [[-.375, -.3], [.375, -.3], [-.375, .3], [.375, .3]].forEach(([x, z]) => g.add(rbox(.03, .5, .03, C.white, x, .25, z)));
+    const easel = grp(rbox(.02, .3, .02, C.wood, -.06, .15, 0), rbox(.02, .3, .02, C.wood, .06, .15, 0), rbox(.18, .14, .015, C.white, 0, .25, .02), rbox(.06, .05, .017, C.coral, -.03, .27, .025), rbox(.05, .04, .017, C.blue, .04, .23, .025)); easel.position.set(-.1, .04, 0); g.add(easel, ball(.06, C.leaf, .22, .1, -.15)); return g; },
+  farmhouse: () => { const g = grp(box(.62, .45, .5, 0xf3e3c3), roof(.55, .35, 0x8a3a3a, .62), at(box(.12, .22, .02, C.wood, 0), 0, .11, .255), at(box(.12, .1, .02, C.win, 0), -.18, .28, .255), at(box(.12, .1, .02, C.win, 0), .18, .28, .255), at(box(.08, .2, .08, 0x9a8a80, 0), .17, .7, -.1));
+    g.add(rbox(.72, .03, .2, C.wood, 0, .03, .36), rbox(.74, .03, .24, 0xb07a4a, 0, .34, .36)); [-.34, .34].forEach(x => g.add(rbox(.03, .32, .03, C.wood, x, .18, .46)));
+    const ch = grp(rbox(.1, .02, .1, 0x7a4a2a, 0, .09, 0), rbox(.1, .1, .015, 0x7a4a2a, 0, .15, -.045)); const rk = new THREE.Mesh(new THREE.TorusGeometry(.06, .008, 4, 10, Math.PI), M(0x7a4a2a)); rk.rotation.set(0, Math.PI / 2, Math.PI); rk.position.y = .06; ch.add(rk); ch.position.set(-.22, .04, .38); g.add(ch); return g; },
+  japanhouse: () => { const g = grp(rbox(.74, .06, .6, 0x5a4636, 0, .03, 0), box(.66, .36, .52, 0xf4efe4, .24), roof(.6, .16, 0x3a3a48, .5, 4), roof(.42, .14, 0x3a3a48, .66, 4));
+    [-.22, 0, .22].forEach(x => g.add(rbox(.02, .36, .02, 0x5a4636, x, .24, .265))); g.add(rbox(.66, .02, .02, 0x5a4636, 0, .3, .265), rbox(.16, .26, .01, 0xe8dcc0, -.11, .19, .27));
+    const ch = grp(cyl(.025, .035, .3, 0x6a4a3a, 6), ball(.13, 0xf6b6cf, 0, .36, 0), ball(.09, 0xf9c8da, .07, .42, .03)); ch.position.set(.38, 0, .38); g.add(ch); return g; },
+  laundry: () => { const g = front(shop(0xe4f2fb, 0x5a8ac8, C.mint), "WASCHSALON", 0x3a7ab8);
+    [-.17, 0, .17].forEach(x => g.add(rbox(.13, .14, .03, C.white, x, .2, .37), at(disc(.045, 0x3a5a9a, 14), x, .2, .387), at(disc(.032, 0x9ad8f2, 14), x, .2, .39))); return g; },
+  bikeshop: () => { const g = front(shop(0xfff0dc, 0x4a8a6a, C.yellow), "FAHRRÄDER", 0x3f7a5a); const b1 = bike(C.coral, .9); b1.position.set(-.12, shelfY() - .01, .395); const b2 = bike(C.blue, .9); b2.position.set(.12, shelfY() - .01, .395);
+    g.add(at(box(.52, .02, .07, C.wood, 0), 0, shelfY() - .012, .395), b1, b2); const b3 = bike(C.mint, 1.6); b3.position.set(.28, 0, .55); b3.rotation.y = .4; g.add(b3); return g; },
+  vet: () => { const g = front(shop(C.white, 0x5aa8a0, C.mint), "TIERARZT", 0x3a9a8a); g.add(rbox(.12, .035, .01, 0x4ab86a, 0, .7, .3), rbox(.035, .12, .01, 0x4ab86a, 0, .7, .3));
+    const d = dogM(); d.position.set(-.28, 0, .52); d.rotation.y = .6; const c = catM(); c.position.set(.27, 0, .5); g.add(d, c); return g; },
+  yoga: () => { const g = grp(rbox(.86, .06, .86, 0xc49a6a, 0, .03, 0)); [[-.38, -.38], [.38, -.38], [-.38, .38], [.38, .38]].forEach(([x, z]) => g.add(rbox(.04, .62, .04, C.wood, x, .37, z)));
+    g.add(roof(.68, .25, 0x5a9a6a, .78)); [[C.pink, -.2], [C.mint, 0], [C.purple, .2]].forEach(([c, x]) => g.add(rbox(.13, .012, .5, c, x, .066, 0))); g.add(ball(.07, C.leaf, .35, .12, .35), at(potM(), .35, .06, .35), at(sign("YOGA", 0x5a9a6a, "#fff", .34), 0, .62, .4)); return g; },
+  station: () => { const g = grp(rbox(.95, .08, .4, 0xd9d3ca, 0, .04, -.22), rbox(.5, .36, .3, 0xf3dcc0, 0, .26, -.26), roof(.42, .2, 0x7a4a3a, .54), at(sign("BAHNHOF", 0x3a4a7a, "#fff", .4), 0, .38, -.105), at(disc(.04, C.white), 0, .5, -.105));
+    g.children[2].position.z = -.26; for (let k = -4; k <= 4; k++) g.add(rbox(.04, .02, .22, 0x7a5a40, k * .11, .01, .2)); [.13, .27].forEach(z => g.add(rbox(.98, .02, .02, 0x8a8a98, 0, .03, z)));
+    const train = new THREE.Group(); train.userData.shuttle = .33; train.position.set(0, .03, .2);
+    train.add(rbox(.22, .16, .16, C.red, -.08, .1, 0), rbox(.1, .1, .14, 0x3a3a48, .07, .07, 0), at(cyl(.03, .03, .08, 0x3a3a48, 8, 0), .08, .16, 0), rbox(.18, .14, .15, C.yellow, -.3, .09, 0), rbox(.1, .06, .16, C.win, -.08, .15, 0));
+    [-.15, -.02, -.34, -.24].forEach(x => { const w = disc(.035, 0x2a2a35, 10); w.rotation.set(0, 0, 0); w.rotation.x = 0; w.position.set(x, .035, .085); train.add(w); }); g.add(train); return g; },
+  uni: () => { const g = grp(box(.9, .45, .55, 0xeae3d6), rbox(.96, .05, .6, 0xd9d3ca, 0, .475, 0), roof(.65, .2, 0x6a7a9a, .6), rbox(.22, .55, .22, 0xeae3d6, 0, .78, -.05), roof(.18, .22, 0x6a7a9a, 1.16), at(disc(.06, C.white), 0, .88, .065), at(box(.006, .045, .004, 0x3a3a48, 0), 0, .895, .073));
+    [-.33, -.2, .2, .33].forEach(x => g.add(cyl(.025, .025, .4, C.white, 8, .2), at(cyl(.025, .025, .4, C.white, 8, 0), x, .2, .3))); g.children.filter((o, k) => k >= 7 && k % 2 === 1).forEach(o => g.remove(o));
+    g.add(at(sign("UNI", 0x3a4a7a, "#fff", .34), 0, .38, .28), rbox(.14, .24, .02, C.wood, 0, .12, .28)); return g; },
+  hydrangea: () => { const g = grp(ball(.13, C.leaf, 0, .12, 0)); [[0, .2, .06, 0x8fb0f0], [-.08, .17, -.02, 0xc8a0e8], [.08, .18, -.03, 0x8fb0f0], [0, .22, -.06, 0xf0a8d0]].forEach(([x, y, z, c]) => g.add(ball(.07, c, x, y, z, 1))); return g; },
+  daisies: () => { const g = new THREE.Group(); for (let k = 0; k < 6; k++) { const a = k * 2.3, r = .05 + (k % 3) * .06, x = Math.cos(a) * r, z = Math.sin(a) * r; g.add(at(cyl(.006, .006, .16, C.leaf, 4, 0), x, .08, z)); const p = at(cyl(.035, .035, .008, C.white, 8, 0), x, .16, z); g.add(p, ball(.014, C.yellow, x, .166, z)); } return g; },
+  poppies: () => { const g = new THREE.Group(); for (let k = 0; k < 5; k++) { const a = k * 2.5, r = .04 + (k % 3) * .06, x = Math.cos(a) * r, z = Math.sin(a) * r, hh = .16 + (k % 2) * .05; g.add(at(cyl(.006, .006, hh, C.leaf, 4, 0), x, hh / 2, z)); const p = ball(.038, 0xe8402a, x, hh, z, 1); p.scale.y = .6; g.add(p, ball(.012, 0x2a2a35, x, hh + .02, z)); } return g; },
+  bluebells: () => { const g = new THREE.Group(); for (let k = 0; k < 6; k++) { const a = k * 2.2, r = .05 + (k % 3) * .05, x = Math.cos(a) * r, z = Math.sin(a) * r; g.add(at(cyl(.006, .006, .18, C.leaf, 4, 0), x, .09, z)); [0, 1, 2].forEach(j => g.add(at(flip(roof(.022, .035, 0x7a6ae0, 0, 6)), x + .02, .17 - j * .04, z))); } return g; },
+  reeds: () => { const g = new THREE.Group(); for (let k = 0; k < 7; k++) { const x = (rnd(k) - .5) * .3, z = (rnd(k + 3) - .5) * .3, hh = .3 + rnd(k + 7) * .2; g.add(at(cyl(.007, .01, hh, 0x7fae5a, 4, 0), x, hh / 2, z)); if (k % 2 === 0) g.add(at(cyl(.02, .02, .08, 0x7a4a2a, 6, 0), x, hh - .02, z)); } return g; },
+  mossstone: () => { const r = new THREE.Mesh(new THREE.DodecahedronGeometry(.18, 0), M(C.rock)); r.scale.set(1.2, .7, 1); r.position.y = .1; const m = new THREE.Mesh(new THREE.DodecahedronGeometry(.15, 0), M(0x6aa85a)); m.scale.set(1.2, .35, 1); m.position.y = .19; return grp(r, m, ball(.04, 0x6aa85a, .14, .05, .1)); },
+  ivywall: () => { const g = grp(rbox(.9, .35, .14, C.stone, 0, .175, 0)); for (let k = 0; k < 9; k++) g.add(ball(.05 + rnd(k) * .03, k % 2 ? 0x5a9a4a : 0x7ab85a, -.4 + rnd(k + 1) * .8, .05 + rnd(k + 2) * .3, .07)); return g; },
+  maple: () => grp(cyl(.06, .09, .42, 0x6a4a3a, 6), ball(.3, C.leaf, 0, .6, 0), ball(.2, C.leaf2, -.13, .75, .05), ball(.18, C.leaf, .14, .72, -.05)),
+  olivepot: () => grp(potM(0xd0c0b0), at(cyl(.015, .02, .25, 0x8a7a6a, 5, 0), 0, .22, 0), ball(.12, 0x8aa070, 0, .38, 0), ball(.08, 0x9ab080, .07, .43, .03), ball(.015, 0x4a5a3a, .05, .36, .1), ball(.015, 0x4a5a3a, -.06, .4, .08)),
+  lemonpot: () => grp(potM(0x3a6ab8), at(cyl(.015, .02, .25, 0x8a6a4a, 5, 0), 0, .22, 0), ball(.13, 0x5aa04a, 0, .38, 0), ball(.025, C.yellow, .08, .34, .09), ball(.025, C.yellow, -.08, .4, .08), ball(.025, C.yellow, .02, .45, -.1), ball(.025, C.yellow, -.1, .32, -.05)),
+  dandelions: () => { const g = new THREE.Group(); for (let k = 0; k < 6; k++) { const a = k * 2.4, r = .04 + (k % 3) * .06, x = Math.cos(a) * r, z = Math.sin(a) * r, hh = .14 + (k % 2) * .05; g.add(at(cyl(.005, .005, hh, C.leaf, 4, 0), x, hh / 2, z)); const p = new THREE.Mesh(new THREE.IcosahedronGeometry(.035, 1), new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: .85, flatShading: true })); p.position.set(x, hh + .02, z); g.add(p); }
+    for (let k = 0; k < 3; k++) { const sd = ball(.01, C.white, 0, .3, 0); sd.userData.drift = k; g.add(sd); } return g; },
+  fairylights: () => { const g = grp(rbox(.03, .5, .03, 0x5a4a3a, -.4, .25, 0), rbox(.03, .5, .03, 0x5a4a3a, .4, .25, 0)); const cs = [C.yellow, C.pink, C.mint, 0xffb86a, C.blue];
+    for (let k = 0; k <= 12; k++) { const u = k / 12, x = -.4 + u * .8, y = .48 - Math.sin(u * Math.PI) * .12; if (k > 0) { const w = rbox(.068, .004, .004, 0x3a3a48, x - .033, y + .005, 0); g.add(w); } if (k % 1 === 0 && k > 0 && k < 12) { const b = new THREE.Mesh(new THREE.IcosahedronGeometry(.02, 0), glowMat(cs[k % cs.length])); b.position.set(x, y - .02, 0); b.userData.glow = 1; g.add(b); } } return g; },
+  hammock: () => { const g = grp(rbox(.04, .45, .04, C.wood, -.4, .225, 0), rbox(.04, .45, .04, C.wood, .4, .225, 0)); const cl = new THREE.Mesh(new THREE.CylinderGeometry(.13, .13, .7, 12, 1, true, Math.PI * .1, Math.PI * .8), new THREE.MeshStandardMaterial({ color: C.coral, side: THREE.DoubleSide, flatShading: true }));
+    cl.rotation.z = Math.PI / 2; cl.rotation.y = 0; cl.rotation.x = Math.PI; cl.position.y = .33; g.add(cl); [-1, 1].forEach(sd => { const r = rbox(.06, .004, .004, 0xe8dcc0, sd * .37, .38, 0); r.rotation.z = sd * .5; g.add(r); }); return g; },
+  bookshelf: () => { const g = grp(rbox(.4, .5, .18, 0x8a5f40, 0, .25, 0), roof(.32, .14, 0x6a4a30, .57)); [.12, .27, .42].forEach(y => g.add(rbox(.34, .015, .15, 0xa87a50, 0, y, .02), bookRow(0, y, .03, 7))); return g; },
+  jetty: () => { const g = new THREE.Group(); for (let k = 0; k < 6; k++) g.add(rbox(.5, .03, .1, k % 2 ? 0xa87a50 : 0x9b6b43, 0, .12, -.3 + k * .12)); [[-.22, -.3], [.22, -.3], [-.22, .3], [.22, .3]].forEach(([x, z]) => g.add(rbox(.05, .22, .05, 0x6a4a30, x, .07, z)));
+    const rope = new THREE.Mesh(new THREE.TorusGeometry(.04, .01, 4, 10), M(0xe8dcc0)); rope.position.set(.22, .2, .3); rope.rotation.x = Math.PI / 2; g.add(rope); return g; },
+  firebowl: () => { const g = grp(at(cyl(.15, .08, .1, 0x5a5a68, 10, 0), 0, .1, 0), at(cyl(.03, .04, .06, 0x5a5a68, 6, 0), 0, .03, 0)); const f = new THREE.Mesh(new THREE.ConeGeometry(.08, .18, 6), glowMat(0xff8a30)); f.position.y = .24; f.userData.glow = 1; f.userData.flame = 1; g.add(f);
+    [0, 1, 2, 3].forEach(k => { const a = k * Math.PI / 2 + .4, c = rbox(.12, .05, .12, [C.coral, C.mint, C.yellow, C.purple][k], Math.cos(a) * .32, .025, Math.sin(a) * .32); c.rotation.y = -a; g.add(c); }); return g; },
+  wishwell: () => { const g = grp(cyl(.3, .32, .26, C.stone, 12, .13), at(cyl(.25, .25, .02, 0x6ac0e8, 12, 0), 0, .24, 0), rbox(.04, .5, .04, C.wood, -.28, .5, 0), rbox(.04, .5, .04, C.wood, .28, .5, 0), roof(.4, .2, C.coral, .82));
+    g.children[1].material = glowMat(0x6ac0e8); g.children[1].userData.glow = 1; for (let k = 0; k < 6; k++) { const c = new THREE.Mesh(new THREE.OctahedronGeometry(.025), glowMat(0xffd66b)); c.userData.glow = 1; c.userData.sparkle = k; g.add(c); } return g; },
+  floatlanterns: () => { const g = grp(at(cyl(.4, .42, .04, 0x6ac0e8, 16, 0), 0, .02, 0), at(cyl(.43, .45, .03, C.stone, 16, 0), 0, .01, 0)); const cs = [0xffb86a, 0xffd66b, 0xf6a6c1, 0xffc890];
+    for (let k = 0; k < 6; k++) { const a = k * 1.05, r = .12 + (k % 3) * .1, l = new THREE.Mesh(new THREE.CylinderGeometry(.04, .05, .09, 8), glowMat(cs[k % 4])); l.userData.glow = 1; l.position.set(Math.cos(a) * r, .45 + (k % 3) * .18, Math.sin(a) * r); l.userData.bob = l.position.y; g.add(l); } return g; },
+  auroratower: () => { const g = grp(cyl(.12, .18, .9, 0xe8e4f4, 8), at(cyl(.2, .2, .05, 0xc8c0e8, 8, 0), 0, .92, 0)); const cr = new THREE.Mesh(new THREE.OctahedronGeometry(.13), glowMat(0x7af0c8)); cr.position.y = 1.1; cr.userData.glow = 1; cr.userData.spinY = 1; g.add(cr);
+    const sky = new THREE.Group(); sky.userData.aurora = 1; for (let k = 0; k < 3; k++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(3.2, .9, 24, 1), new THREE.MeshBasicMaterial({ color: [0x6af0b0, 0x8ac0ff, 0xc88aff][k], transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+      m.position.set(0, 2.6 + k * .35, -.6 - k * .4); m.userData.wave = k; sky.add(m); } g.add(sky); return g; },
+  cloudswing: () => { const g = new THREE.Group(); const cl = new THREE.Group(); [[0, 0, 0, .22], [-.2, -.03, 0, .16], [.2, -.02, .02, .17], [.05, .08, 0, .15]].forEach(([x, y, z, r]) => cl.add(ball(r, C.white, x, y, z, 1))); cl.position.y = 1.15; cl.userData.bob = 1.15; g.add(cl);
+    const sw = new THREE.Group(); sw.position.y = 1.05; sw.userData.swing = 1; [-.12, .12].forEach(x => sw.add(rbox(.008, .7, .008, 0xe8dcc0, x, -.35, 0))); sw.add(rbox(.3, .025, .1, C.pink, 0, -.7, 0)); g.add(sw); return g; },
   bench: () => grp(box(.6, .05, .2, C.wood, .2), at(box(.6, .18, .04, C.wood, .32), 0, .32, -.09), at(box(.04, .2, .18, C.dirt2, .1), -.25, .1, 0), at(box(.04, .2, .18, C.dirt2, .1), .25, .1, 0)),
-  cafe: () => shop(C.cream, C.wood, C.coral),
-  bakery: () => shop(0xffe7b8, C.coral, C.yellow),
-  flowershop: () => grp(shop(C.white, C.pink, C.pink), ball(.08, C.yellow, -.25, .08, .5), ball(.08, C.red, .25, .08, .5)),
-  icecream: () => grp(shop(0xdff6ee, C.mint, C.pink), flip(roof(.07, .18, 0xe2b57a, .8, 6)), ball(.09, C.pink, 0, .95, 0)),
-  books: () => shop(0xdbe6ff, C.blue, C.purple, .75),
+  cafe: () => { const y = shelfY(); const g = front(shop(C.cream, C.wood, C.coral), "CAFÉ", 0x6a4a30, [cup(-.15, y, .395), cup(0, y, .395, C.coral), cup(.15, y, .395, C.mint)]);
+    g.add(at(cyl(.09, .09, .015, C.white, 10, 0), .25, .2, .56), at(cyl(.012, .012, .2, 0x3a3a48, 6, 0), .25, .1, .56), at(box(.08, .012, .08, C.coral, 0), .25, .12, .68), at(box(.08, .012, .08, C.coral, 0), .25, .12, .44), cup(.25, .205, .56)); return g; },
+  bakery: () => { const y = shelfY(); return front(shop(0xffe7b8, C.coral, C.yellow), "BÄCKEREI", 0xb8743a, [bread(-.17, y, .395), pretzel(-.05, y, .395), bread(.07, y, .395), pretzel(.18, y, .395)]); },
+  flowershop: () => { const y = shelfY(); const fl = (x, c) => grp(at(cyl(.025, .02, .04, 0x7fa8e8, 8, 0), x, y + .02, .395), ball(.022, c, x - .012, y + .055, .395), ball(.022, c, x + .012, y + .06, .395), ball(.02, C.yellow, x, y + .07, .39));
+    const g = front(shop(C.white, C.pink, C.pink), "BLUMEN", 0xd06a94, [fl(-.18, C.red), fl(-.06, C.pink), fl(.06, C.purple), fl(.18, C.yellow)]);
+    [[-.25, C.yellow], [.25, C.red]].forEach(([x, c]) => g.add(at(cyl(.06, .05, .08, 0x9a9aa8, 8, 0), x, .04, .5), ball(.05, c, x - .02, .12, .5), ball(.05, C.pink, x + .025, .13, .5), ball(.04, C.leaf, x, .1, .53))); return g; },
+  icecream: () => { const y = shelfY(); const cone = (x, c) => grp(at(flip(roof(.018, .05, 0xe2b57a, 0, 6)), x, y + .025, .395), ball(.024, c, x, y + .06, .395, 1));
+    return front(grp(shop(0xdff6ee, C.mint, C.pink), flip(roof(.07, .18, 0xe2b57a, .8, 6)), ball(.09, C.pink, 0, .95, 0)), "EIS", 0xe0709a, [cone(-.16, C.pink), cone(-.05, 0xfff3d6), cone(.06, 0x8a5a3a), cone(.17, C.mint)]); },
+  books: () => { const y = shelfY(.75); return front(shop(0xdbe6ff, C.blue, C.purple, .75), "BÜCHER", 0x4a5aa8, [bookRow(-.12, y, .395), bookRow(.12, y, .395, 6)], .75); },
   fountain: () => grp(cyl(.42, .45, .16, C.stone, 10), cyl(.36, .36, .02, C.win, 10, .16), cyl(.06, .06, .4, C.stone, 6), ball(.12, C.sky, 0, .45, 0), cyl(.16, .1, .05, C.stone, 8, .32)),
-  cinema: () => grp(box(.82, .8, .72, C.purple), at(box(.7, .2, .05, C.yellow, .62), 0, .62, .38), at(box(.3, .3, .02, C.red, .15), 0, .15, .37)),
-  school: () => grp(box(.9, .5, .6, 0xffe2d2), roof(.66, .3, C.red, .65), box(.2, .5, .2, 0xffe2d2, .75), roof(.17, .25, C.red, 1.12), ball(.05, C.yellow, 0, .85, .11)),
+  cinema: () => grp(box(.82, .8, .72, C.purple), at(box(.7, .2, .05, C.yellow, .62), 0, .62, .38), at(box(.3, .3, .02, C.red, .15), 0, .15, .37), at(sign("KINO", 0xc83a5a, "#fff", .6), 0, .62, .41), at(box(.14, .2, .015, C.blue, 0), -.28, .3, .365), at(box(.14, .2, .015, C.yellow, 0), .28, .3, .365)),
+  school: () => grp(box(.9, .5, .6, 0xffe2d2), roof(.66, .3, C.red, .65), box(.2, .5, .2, 0xffe2d2, .75), roof(.17, .25, C.red, 1.12), at(disc(.06, C.white), 0, .86, .105), at(box(.006, .045, .004, 0x3a3a48, 0), 0, .875, .113), at(sign("SCHULE", 0xc84a3a, "#fff", .45), 0, .42, .305)),
   castle: () => { const g = grp(box(.6, .6, .6, C.stone)); [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([x, z]) => { const t = cyl(.13, .14, .9, C.stone, 8); t.position.set(x * .33, .45, z * .33); g.add(t); const r = roof(.17, .3, C.blue, 1.05, 8); r.position.x = x * .33; r.position.z = z * .33; g.add(r); }); g.add(at(box(.18, .26, .02, C.wood, .13), 0, .13, .31)); return g; },
   ferris: () => {
     const g = new THREE.Group(), wheel = new THREE.Group();
@@ -204,11 +299,11 @@ const MODELS = {
   chalet: () => grp(box(.7, .5, .6, 0xb07a4a), roof(.62, .5, 0x6a4a3a, .75), at(box(.72, .04, .14, C.wood, 0), 0, .32, .36), at(box(.14, .24, .02, 0x6a4a3a, 0), 0, .12, .31), at(box(.14, .12, .02, C.win, 0), -.2, .26, .31), at(box(.14, .12, .02, C.win, 0), .2, .26, .31), at(box(.08, .26, .08, C.stone, 0), .2, .85, -.1)),
   // ---------- neue Läden ----------
   library: () => { const g = grp(box(.86, .5, .62, 0xeae3d6), at(box(.94, .06, .7, 0xd9d3ca, 0), 0, .53, 0), roof(.66, .25, 0x8a9ab8, .68), at(box(.16, .26, .02, C.wood, 0), 0, .13, .32));
-    [-.33, -.17, .17, .33].forEach(x => g.add(at(cyl(.035, .035, .48, C.white, 8, 0), x, .25, .36))); return g; },
-  post: () => grp(shop(0xffe08a, 0x3a5a9a, C.yellow), at(box(.16, .16, .03, 0x3a5a9a, 0), .28, .48, .37), at(cyl(.05, .05, .02, C.yellow, 10, 0), .28, .48, .39)),
+    [-.33, -.17, .17, .33].forEach(x => g.add(at(cyl(.035, .035, .48, C.white, 8, 0), x, .25, .36))); g.add(at(sign("BIBLIOTHEK", 0x6a5a8a, "#fff", .5), 0, .44, .32), at(box(.2, .02, .05, C.wood, 0), -.28, .17, .33), bookRow(-.28, .18, .33, 6), at(box(.2, .02, .05, C.wood, 0), .28, .17, .33), bookRow(.28, .18, .33, 6)); return g; },
+  post: () => { const g = grp(shop(0xffe08a, 0x3a5a9a, C.yellow), at(box(.16, .16, .03, 0x3a5a9a, 0), .28, .48, .37), at(cyl(.05, .05, .02, C.yellow, 10, 0), .28, .48, .39)); g.add(at(sign("POST", 0x3a5a9a, "#ffd66b"), 0, .54, .357)); [-.1, .04].forEach(x => g.add(at(box(.09, .06, .006, C.white, 0), x, .25, .372), at(roof(.04, .03, 0xe0e0ea, 0, 3), x, .265, .376))); return g; },
   foodtruck: () => { const g = grp(at(box(.75, .4, .4, C.white), 0, .26, 0), at(box(.25, .28, .4, C.coral, 0), .5, .2, 0), at(box(.4, .14, .02, 0x3a3a48, 0), -.05, .34, .21), at(box(.5, .04, .1, C.yellow, 0), -.05, .25, .24), at(box(.6, .06, .12, C.pink, 0), -.05, .5, .26));
-    [[-.25, .2], [.25, .2], [-.25, -.2], [.4, -.2], [.4, .2], [-.25, -.2]].forEach(([x, z]) => { const w = cyl(.08, .08, .05, 0x2a2a35, 10, 0); w.rotation.x = Math.PI / 2; w.position.set(x, .08, z); g.add(w); }); return g; },
-  music: () => grp(shop(0xe8dcff, C.purple, C.pink), at(cyl(.06, .06, .03, 0x2a2a35, 10, 0), .3, .78, .25), at(box(.025, .22, .025, 0x2a2a35, 0), .35, .88, .25)),
+    [[-.25, .2], [.25, .2], [-.25, -.2], [.4, -.2], [.4, .2], [-.25, -.2]].forEach(([x, z]) => { const w = cyl(.08, .08, .05, 0x2a2a35, 10, 0); w.rotation.x = Math.PI / 2; w.position.set(x, .08, z); g.add(w); }); g.add(at(box(.03, .1, .03, 0x3a3a48, 0), -.05, .58, .05), at(sign("SNACKS", 0xe86f3a, "#fff", .42), -.05, .67, .05), grp(ball(.03, 0xd89a52, -.15, .3, .27, 1), at(cyl(.032, .032, .01, 0x6a3a1a, 8, 0), -.15, .29, .27)), at(cyl(.02, .02, .05, C.red, 8, 0), .02, .29, .27)); return g; },
+  music: () => { const g = grp(shop(0xe8dcff, C.purple, C.pink), at(cyl(.06, .06, .03, 0x2a2a35, 10, 0), .3, .78, .25), at(box(.025, .22, .025, 0x2a2a35, 0), .35, .88, .25)); g.add(at(sign("MUSIK", 0x6a3aa8), 0, .54, .357), at(box(.52, .02, .07, C.wood, 0), 0, .2, .395)); { const gt = grp(ball(.035, 0xc87a3a, 0, .24, .4, 1), ball(.026, 0xc87a3a, 0, .285, .4, 1), at(box(.012, .09, .008, 0x5a3a20, 0), 0, .34, .4)); gt.position.x = -.12; g.add(gt); } [.05, .15].forEach((x, k) => g.add(ball(.014, 0x2a2a35, x, .24 + k * .03, .4), at(box(.004, .05, .004, 0x2a2a35, 0), x + .012, .26 + k * .03, .4))); return g; },
   // ---------- neue Pflanzen ----------
   lavender: () => { const g = new THREE.Group(); for (let k = 0; k < 7; k++) { const a = k * 2.4, r = .1 + (k % 3) * .1; g.add(at(cyl(.012, .012, .3, C.leaf, 4, 0), Math.cos(a) * r, .15, Math.sin(a) * r)); const f = ball(.04, 0x9b7fd4, Math.cos(a) * r, .34, Math.sin(a) * r); f.scale.y = 2; g.add(f); } return g; },
   fern: () => { const g = new THREE.Group(); for (let k = 0; k < 6; k++) { const l = box(.08, .02, .45, 0x5fae66, 0); l.position.set(0, .12, 0); l.rotation.set(-.6, k / 6 * Math.PI * 2, 0); const p = new THREE.Group(); p.rotation.y = k / 6 * Math.PI * 2; l.rotation.set(-.5, 0, 0); l.position.set(0, .12, .18); p.add(l); g.add(p); } return g; },
@@ -273,11 +368,16 @@ const MODELS = {
   igloo: () => { const d = new THREE.Mesh(new THREE.SphereGeometry(.38, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), M(0xf4f8ff)); const e = cyl(.13, .13, .25, 0xf4f8ff, 8, 0); e.rotation.x = Math.PI / 2; e.position.set(0, .1, .36); const hole = cyl(.08, .08, .02, 0x6a7a9a, 8, 0); hole.rotation.x = Math.PI / 2; hole.position.set(0, .1, .49); return grp(d, e, hole); },
   tent: () => grp(roof(.42, .5, C.yellow, .25, 4), at(roof(.15, .3, 0xd9a83a, 0, 3), 0, .15, .2)),
   // ---------- Läden ----------
-  pizza: () => grp(shop(C.cream, C.red, C.leaf), at(cyl(.08, .08, .02, 0xf0b060, 10, 0), 0, .85, .2)),
-  toys: () => grp(shop(0xfff3b0, C.purple, C.blue), ball(.07, C.red, -.28, .07, .5), ball(.06, C.blue, .28, .06, .5)),
-  teahouse: () => grp(box(.7, .45, .6, 0xf6efe0), roof(.6, .2, 0x4f9a5a, .55, 4), roof(.42, .2, 0x4f9a5a, .72, 4), at(box(.2, .26, .02, C.wood, 0), 0, .13, .31)),
+  pizza: () => { const y = shelfY(); const pz = at(cyl(.08, .08, .012, 0xf0b060, 12, 0), 0, y + .01, .4); const t = grp(pz); [[-.03, .02], [.03, -.01], [0, .04], [.04, .03], [-.02, -.03]].forEach(([a, b]) => t.add(at(cyl(.014, .014, .006, C.red, 6, 0), a, y + .019, .4 + b)));
+    return front(grp(shop(C.cream, C.red, C.leaf), at(cyl(.08, .08, .02, 0xf0b060, 10, 0), 0, .85, .2)), "PIZZA", 0xc84a3a, [t]); },
+  toys: () => { const y = shelfY(); const teddy = grp(ball(.03, 0xc08a50, -.14, y + .03, .395), ball(.022, 0xc08a50, -.14, y + .07, .395), ball(.009, 0xc08a50, -.155, y + .088, .395), ball(.009, 0xc08a50, -.125, y + .088, .395));
+    const blocks = grp(at(box(.03, .03, .03, C.red, 0), .02, y + .015, .395), at(box(.03, .03, .03, C.blue, 0), .055, y + .015, .395), at(box(.03, .03, .03, C.yellow, 0), .037, y + .045, .395));
+    return front(grp(shop(0xfff3b0, C.purple, C.blue), ball(.07, C.red, -.28, .07, .5), ball(.06, C.blue, .28, .06, .5)), "SPIELZEUG", 0x8a5ac8, [teddy, blocks, ball(.025, C.mint, .17, y + .025, .395)]); },
+  teahouse: () => { const g = grp(box(.7, .45, .6, 0xf6efe0), roof(.6, .2, 0x4f9a5a, .55, 4), roof(.42, .2, 0x4f9a5a, .72, 4), at(box(.2, .26, .02, C.wood, 0), 0, .13, .31), at(sign("TEEHAUS", 0x3f7a4a), 0, .37, .305));
+    [-.26, .26].forEach(x => { const l = ball(.04, 0xe8503a, x, .32, .34, 1); l.scale.y = 1.3; l.material = glowMat(0xe8603a); l.userData.glow = 1; g.add(l); });
+    g.add(grp(ball(.035, 0xe8eef0, .2, .06, .4, 1), at(cyl(.008, .008, .03, 0xe8eef0, 5, 0), .24, .07, .4))); return g; },
   greenhouse: () => { const glass = new THREE.MeshStandardMaterial({ color: 0xcfefff, transparent: true, opacity: .55, flatShading: true }); const b = new THREE.Mesh(new THREE.BoxGeometry(.8, .45, .6), glass); b.position.y = .225; const r = new THREE.Mesh(new THREE.ConeGeometry(.56, .25, 4), glass); r.position.y = .57; r.rotation.y = Math.PI / 4; return grp(b, r, ball(.1, C.leaf, -.2, .12, 0), ball(.12, C.leaf2, .15, .14, .05), ball(.05, C.pink, .15, .26, .1)); },
-  market: () => { const g = grp(box(.8, .3, .45, C.wood), at(box(.05, .45, .05, C.wood, 0), -.37, .52, -.2), at(box(.05, .45, .05, C.wood, 0), .37, .52, -.2)); const a = box(.9, .04, .55, C.coral, .78); a.rotation.x = -.2; g.add(a); [C.red, C.yellow, 0xf09a3a, C.leaf].forEach((c, k) => g.add(ball(.06, c, -.27 + k * .18, .34, .1))); return g; },
+  market: () => { const g = grp(box(.8, .3, .45, C.wood), at(box(.05, .45, .05, C.wood, 0), -.37, .52, -.2), at(box(.05, .45, .05, C.wood, 0), .37, .52, -.2)); const a = box(.9, .04, .55, C.coral, .78); a.rotation.x = -.2; g.add(a); [C.red, C.yellow, 0xf09a3a, C.leaf].forEach((c, k) => g.add(ball(.06, c, -.27 + k * .18, .34, .1))); g.add(at(sign("MARKT", 0x3f8a4a), 0, .6, .12)); g.add(at(box(.03, .3, .03, C.wood, 0), .36, .15, .42), at(sign("PFLANZEN", 0x3f8a4a, "#fff", .32), .36, .34, .44), at(potM(), -.3, .05, .42), ball(.06, C.leaf, -.3, .14, .42), at(potM(0xa86a4a), -.15, .05, .44), ball(.05, C.pink, -.15, .13, .44)); return g; },
   // ---------- Deko ----------
   lantern: () => { const lamp = new THREE.Mesh(new THREE.IcosahedronGeometry(.08, 1), new THREE.MeshStandardMaterial({ color: 0xffe9a0, emissive: 0xffc94a, emissiveIntensity: .8 })); lamp.position.y = .62; lamp.userData.glow = 1; return grp(cyl(.025, .035, .6, 0x4a4a5a, 6), lamp, roof(.09, .08, 0x4a4a5a, .72, 6)); },
   fence: () => { const g = grp(at(box(.9, .04, .03, C.white, 0), 0, .2, 0), at(box(.9, .04, .03, C.white, 0), 0, .1, 0)); for (let k = 0; k < 5; k++) g.add(at(box(.05, .3, .04, C.white, 0), -.4 + k * .2, .15, 0)); return g; },
@@ -468,14 +568,20 @@ function makeGround(type, i, isRoad) {
   g.scale.set(CS, 1, CS);
   g.traverse(o => { if (o.isMesh) o.receiveShadow = true; }); return g;
 }
-const SMOKE = { house: [.17, .8, -.1], cottage: [.16, .8, -.08], bakery: [0, .95, 0], pizza: [0, .95, 0], barn: [0, 1, 0], teahouse: [0, .85, 0] };
-const NOCAP = new Set(["water", "lilypond", "rainbow", "balloon", "snowman", "igloo", "campfire", "dragon", "rocket", "space", "lantern", "xlights", "sschnee"]);
-function snowCap(g, m) {
-  m.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(m); const sz = b.getSize(new THREE.Vector3());
-  if (sz.y < .25 || sz.x > 1.6) return;
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(.5, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), M(0xffffff));
-  cap.scale.set(sz.x * .5, Math.min(.09, sz.y * .12), sz.z * .5); cap.position.set((b.min.x + b.max.x) / 2, b.max.y - .05, (b.min.z + b.max.z) / 2);
-  cap.castShadow = true; cap.userData.cap = 1; g.add(cap);
+const SMOKE = { farmhouse: [.17, .9, -.1], hobbit: [.2, .7, -.1], house: [.17, .8, -.1], cottage: [.16, .8, -.08], bakery: [0, .95, 0], pizza: [0, .95, 0], barn: [0, 1, 0], teahouse: [0, .85, 0] };
+const NOCAP = new Set(["floatlanterns", "cloudswing", "auroratower", "fairylights", "hammock", "water", "lilypond", "rainbow", "balloon", "snowman", "igloo", "campfire", "dragon", "rocket", "space", "lantern", "xlights", "sschnee"]);
+function snowCap(g, m) { // Schnee liegt direkt auf Dächern, Flachdächern und Baumkronen
+  m.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(m), top = bb.max.y; if (top - bb.min.y < .2) return;
+  const snow = M(0xffffff), adds = [], v = new THREE.Vector3();
+  m.traverse(o => { if (!o.isMesh || o.userData.cap || !o.geometry.parameters) return; const t = o.geometry.type, P = o.geometry.parameters;
+    if (Math.abs(o.rotation.x) > .1 || Math.abs(o.rotation.z) > .1) return;
+    const ob = new THREE.Box3().setFromObject(o), w = ob.max.x - ob.min.x;
+    if (t === "ConeGeometry" && P.radius >= .1 && P.height > .08) { const k = .55, c = new THREE.Mesh(new THREE.ConeGeometry(P.radius * k * 1.05, P.height * k * 1.03, P.radialSegments), snow);
+      c.position.y = P.height / 2 - P.height * k * 1.03 / 2 + .006; adds.push([o, c]); }
+    else if (t === "BoxGeometry" && w > .25 && top - ob.max.y < .06) { const c = new THREE.Mesh(new THREE.BoxGeometry(P.width * 1.02, .03, P.depth * 1.02), snow); c.position.y = P.height / 2 + .012; adds.push([o, c]); }
+    else if ((t === "IcosahedronGeometry" || t === "SphereGeometry" || t === "DodecahedronGeometry") && P.radius >= .12 && ob.max.y > bb.min.y + (top - bb.min.y) * .55 && !P.phiLength) {
+      const c = new THREE.Mesh(new THREE.SphereGeometry(P.radius * .82, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), snow); c.scale.y = .45; c.position.y = P.radius * .5; adds.push([o, c]); } });
+  adds.forEach(([o, c]) => { c.userData.cap = 1; c.castShadow = true; o.add(c); });
 }
 const SEASON_DOTS = { autumn: [0xe8903a, 0xd9603a, 0xf2b84b], spring: [0xffb3cf, 0xffffff, 0xffe27a], winter: [0xffffff, 0xf2f7ff], summer: [0xffe27a, 0xffffff, 0xff9ec2] };
 const slabCache = {};
@@ -506,8 +612,8 @@ function addRiverFall(g, i, d) {
   for (let k = 0; k < 4; k++) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(.25 + k * .06, 0), mistMat); m.position.set(ex + (ax ? (k - 1.5) * .18 : 0), TOP - 7.4 + (k % 2) * .2, ez + (ax ? 0 : (k - 1.5) * .18)); m.userData.mist = k; g.add(m); }
 }
 // Pflanzen passen sich der Jahreszeit an
-const DECID = new Set(["tree", "apple", "cherry", "birch", "oak", "willow", "bush"]);
-const BLOOMS = new Set(["flower", "tulips", "sunflower", "lavender", "rosebush", "berrybush", "hedge", "planter", "cactus", "rosearch"]);
+const DECID = new Set(["tree", "apple", "cherry", "birch", "oak", "willow", "bush", "maple", "hydrangea"]);
+const BLOOMS = new Set(["daisies", "poppies", "bluebells", "dandelions", "flower", "tulips", "sunflower", "lavender", "rosebush", "berrybush", "hedge", "planter", "cactus", "rosearch"]);
 const BROWNS = new Set([0x8a5a3a, 0x7a4a2a, 0xc9825a, 0xd98b5f]);
 function greenish(hex) { const h = {}; new THREE.Color(hex).getHSL(h); return h.h > .18 && h.h < .45 && h.s > .2; }
 const radOf = o => { const p = o.geometry && o.geometry.parameters; return p ? (p.radius ?? p.radiusTop ?? 1) : 1; };
@@ -1129,7 +1235,14 @@ function loop() {
   root.position.y = Math.sin(t * .8) * .12;
   ghostG.children.forEach(g => { g.position.y += (Math.sin(t * .7 + g.userData.phase) * .12 - (g.userData.dy || 0)); g.userData.dy = Math.sin(t * .7 + g.userData.phase) * .12; });
   clouds.forEach(c => { c.position.x += c.userData.v * dt; if (c.position.x > 18) c.position.x = -18; });
-  scene.traverse(o => { if (o.userData.spin) o.rotation.z += dt * .4; if (o.userData.spinY) o.rotation.y += dt * .5; if (o.userData.float) o.position.y = .08 + Math.sin(t * 1.3 + o.parent.id) * .08; });
+  scene.traverse(o => { if (o.userData.spin) o.rotation.z += dt * .4; if (o.userData.spinY) o.rotation.y += dt * .5; if (o.userData.float) o.position.y = .08 + Math.sin(t * 1.3 + o.parent.id) * .08;
+    if (o.userData.shuttle) o.position.x = Math.sin(t * .35) * o.userData.shuttle;
+    if (o.userData.bob) o.position.y = o.userData.bob + Math.sin(t * 1.1 + o.id) * .05;
+    if (o.userData.swing) o.rotation.x = Math.sin(t * 1.6) * .35;
+    if (o.userData.sparkle !== undefined) { const a = t * 1.2 + o.userData.sparkle; o.position.set(Math.cos(a) * .18, .3 + Math.abs(Math.sin(t * 2 + o.userData.sparkle)) * .15, Math.sin(a) * .18); }
+    if (o.userData.drift !== undefined) { const p = (t * .15 + o.userData.drift / 3) % 1; o.position.set(p * .6, .2 + p * .5, Math.sin(p * 9) * .1); o.visible = p < .9; }
+    if (o.userData.aurora) { o.visible = env.dark > .45; o.children.forEach(m => { m.material.opacity = Math.min(.35, (env.dark - .45) * 1.2) * (.7 + Math.sin(t * .6 + m.userData.wave) * .3);
+      const pa = m.geometry.attributes.position; for (let v = 0; v < pa.count; v++) { const x = pa.getX(v); pa.setZ(v, Math.sin(x * 1.8 + t * .5 + m.userData.wave) * .25); } pa.needsUpdate = true; }); } });
   if (resident.userData.body) resident.userData.body.position.y = .22 + Math.abs(Math.sin(t * 2)) * .02;
   guestG.visible = !isMini; if (!isMini) moveGuests(dt, t);
   animateLife(dt, t); animateLegs(t); animateSeason(dt, t); animateRide(dt, t); animateFx(dt, t); animatePet(dt, t); animateRoom(t);
