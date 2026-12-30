@@ -969,6 +969,9 @@ function checkFest(){if(!window.World||!World.fest||viewing)return;const f=World
 window.onResidentTalk=(r,own)=>{if(!own||!me)return;const k=r.isl+":"+r.k+":"+r.name,dk=dayKey();me.friends=me.friends||{};const f=me.friends[k]||{n:0,d:""};
   if(f.d===dk)return;f.n++;f.d=dk;me.friends[k]=f;const G={3:15,7:40,15:100}[f.n];
   if(G){me.coins+=G;sfx("coin");toast(`${r.name} mag dich sehr! Geschenk: +${G} Münzen (Freundschaft ${f.n})`)}else toast(`Freundschaft mit ${r.name}: ${f.n}`);save()};
+let moveLamp=null;
+function lampPos(fx,fz){const dx=(fx??.5)-.5,dz=(fz??.5)-.5,E=.42,cl=v=>Math.max(-E,Math.min(E,Math.round(v*10)/10));
+  return Math.abs(dx)>=Math.abs(dz)?[dx<0?-E:E,cl(dz)]:[cl(dx),dz<0?-E:E]}
 function tileClick(i,fx,fz){
   if(viewing)return;
   const c=getCity(me,curIsland);if(!c)return;
@@ -984,6 +987,12 @@ function tileClick(i,fx,fz){
   if(mode==="paint"){if(A===undefined)return;const s=shopById[c[A]];if(!s||!["house","shop"].includes(s.c))return toast("Färben geht bei Häusern und Läden");
     me.paint=me.paint||{};me.paint[ka]={...(me.paint[ka]||{}),[paintSel.part]:paintSel.col};sfx("place");save();return}
   if(mode==="rotate"){if(A===undefined||c[A]==="road")return;me.rot[ka]=((me.rot[ka]??0)+1)%4;sfx("click");save();return}
+  if(mode!=="move")moveLamp=null;
+  if(mode==="move"&&moveLamp){const L=me.lamps[moveLamp];
+    if(me.ground[k]==="river"){toast("Auf dem Fluss geht das nicht");return}
+    if(me.lamps[k]&&k!==moveLamp){toast("Hier steht schon eine Laterne");return}
+    delete me.lamps[moveLamp];me.lamps[k]=lampPos(fx,fz);moveLamp=null;sfx("click");save();render();return}
+  if(mode==="move"&&moveFrom===null&&lp&&(nearLamp||A===undefined)){moveLamp=k;toast("Laterne ausgewählt – tippe, wohin sie soll");return}
   if(mode==="move"){
     if(moveFrom===null){if(A!==undefined)moveFrom=A}
     else if(A===moveFrom)moveFrom=null;
@@ -997,13 +1006,11 @@ function tileClick(i,fx,fz){
     const g=10+Math.floor(Math.random()*21);me.coins+=g;me.wishWellDay=dayKey();sfx("coin");toast(`Der Wunschbrunnen schenkt dir ${g} Münzen`);save();return}
   if(mode==="build"&&A!==undefined&&CROP[c[A]])return harvest(A,ka,c);
   if(!sel)return toast("Wähle zuerst etwas im Laden aus");
+  if(sel==="lantern"&&lp){me.lamps[k]=lampPos(fx,fz);sfx("click");save();return}
   const s=shopById[sel]; if(lockReason(s))return;
   if(me.coins<s.p)return toast("Nicht genug Münzen – ab ans Lernen!");
   if(sel==="lantern"){if(me.ground[k]==="river")return toast("Auf dem Fluss geht das nicht");
-    const dx=(fx??.5)-.5,dz=(fz??.5)-.5,E=.42,cl=v=>Math.max(-E,Math.min(E,Math.round(v*10)/10));
-    const pos=Math.abs(dx)>=Math.abs(dz)?[dx<0?-E:E,cl(dz)]:[cl(dx),dz<0?-E:E];
-    if(lp){me.lamps[k]=pos;sfx("click");save();return}
-    me.lamps[k]=pos;me.coins-=s.p;sfx("place");save();return}
+    me.lamps[k]=lampPos(fx,fz);me.coins-=s.p;sfx("place");save();return}
   if(s.layer==="terrain"){me.height=me.height||{};const h=me.height[k]||0;
     if(A!==undefined)return toast("Räum dieses Feld zuerst ab");
     if(me.ground[k]==="river")return toast("Auf dem Fluss geht das nicht");
