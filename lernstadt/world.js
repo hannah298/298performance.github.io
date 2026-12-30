@@ -424,6 +424,75 @@ const MODELS = {
   hedge: () => grp(box(.92, .32, .3, 0x5fae55, .16), ball(.06, C.pink, .3, .3, .14), ball(.06, C.white, -.2, .3, .14)),
   pumpkins: () => { const g = new THREE.Group(); [[0, 0, .17], [.22, .15, .12], [-.2, .12, .1]].forEach(([x, z, r]) => { const p = ball(r, 0xf09a3a, x, r * .7, z, 1); p.scale.y = .7; g.add(p); g.add(at(cyl(.015, .02, .06, C.leaf, 4), x, r * 1.4, z)); }); return g; },
   lilypond: () => pond(true),
+  // ---- neue Gebäude ----
+  watermill: () => { const g = grp(box(.62, .5, .55, 0xd9c9a8), roof(.55, .34, 0x9a5a3a, .67), rbox(.14, .22, .02, C.wood, -.1, .11, .28), rbox(.12, .1, .02, C.win, .14, .3, .28), rbox(.1, .3, .1, 0x9a8a80, -.18, .72, -.1));
+    const ch = new THREE.Mesh(new THREE.BoxGeometry(.2, .05, .55), waterMat); ch.position.set(.44, .03, 0); g.add(ch);
+    const wh = new THREE.Group(); wh.position.set(.42, .26, 0); wh.rotation.y = Math.PI / 2; wh.userData.spin = true; wh.add(new THREE.Mesh(new THREE.TorusGeometry(.22, .025, 6, 18), M(C.wood)));
+    for (let k = 0; k < 8; k++) { const p = rbox(.06, .44, .1, 0x8a5f40, 0, 0, 0); p.rotation.z = k * Math.PI / 8; wh.add(p); } g.add(wh); return g; },
+  zenhouse: () => { const g = grp(box(.72, .06, .6, 0x8a6a4a, .03), at(box(.62, .32, .5, 0xf4ecd8, 0), 0, .22, 0)); for (let k = 0; k < 4; k++) g.add(rbox(.02, .32, .02, 0x6a4a30, -.27 + k * .18, .22, .255), rbox(.14, .2, .005, 0xfffaf0, -.18 + k * .18 - .09 + .09, .24, .253));
+    g.add(at(box(.86, .05, .74, 0x3a3a48, 0), 0, .41, 0), roof(.5, .22, 0x4a4e5a, .55), rbox(.3, .015, .14, 0xe8e0c8, -.2, .015, .4));
+    for (let k = 0; k < 3; k++) g.add(at(ball(.05, C.rock, 0, 0, 0), -.32 + k * .08, .03, .45)); for (let k = 0; k < 4; k++) g.add(at(new THREE.Mesh(new THREE.TorusGeometry(.04 + k * .025, .004, 4, 18, Math.PI), M(0xd9d0b8)), -.2, .016, .4)); g.children.slice(-4).forEach(o => o.rotation.x = -Math.PI / 2); return g; },
+  ruin: () => { const g = new THREE.Group(); [[-.3, -.25, .7], [.3, -.25, .45], [-.3, .25, .35], [.05, -.25, .55]].forEach(([x, z, h], k) => { g.add(rbox(.16, h, .16, 0xb8b0a0, x, h / 2, z)); g.add(rbox(.2, .05, .2, 0xa8a090, x, h + .025, z)); });
+    g.add(rbox(.6, .25, .08, 0xb8b0a0, 0, .125, -.25), rbox(.2, .3, .09, 0xb8b0a0, -.18, .4, -.25)); const arch = new THREE.Mesh(new THREE.TorusGeometry(.13, .04, 6, 12, Math.PI), M(0xb8b0a0)); arch.position.set(.17, .45, -.25); g.add(arch);
+    for (let k = 0; k < 14; k++) { const lf = ball(.035, k % 3 ? 0x4a8a3a : 0x6aa85a, -.36 + rnd(k) * .1, .1 + rnd(k + 3) * .55, -.18 + rnd(k + 5) * .1); lf.scale.set(1, 1, .5); g.add(lf); }
+    for (let k = 0; k < 5; k++) g.add(at(new THREE.Mesh(new THREE.DodecahedronGeometry(.05 + rnd(k) * .03, 0), M(0xa8a090)), (rnd(k + 9) - .5) * .7, .03, (rnd(k + 2) - .2) * .5)); return g; },
+  glassdome: () => { const g = grp(cyl(.46, .48, .06, C.stone, 16)); const d = new THREE.Mesh(new THREE.SphereGeometry(.44, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xcfeaf5, transparent: true, opacity: .35, roughness: .1, metalness: .2, side: THREE.DoubleSide })); d.position.y = .06; g.add(d);
+    const fr = new THREE.Mesh(new THREE.SphereGeometry(.445, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true })); fr.position.y = .06; g.add(fr);
+    [[-.18, 0, .3], [.15, .1, .38], [0, -.18, .26], [.2, -.12, .2]].forEach(([x, z, h], k) => { g.add(at(cyl(.015, .02, h, 0x7a5a3a, 5, 0), x, .06 + h / 2, z), ball(.1, [C.leaf, 0x5aa86a, C.pink, 0x6aa85a][k], x, .06 + h + .04, z)); });
+    g.add(rbox(.12, .2, .02, C.wood, 0, .16, .43)); return g; },
+  stilthouse: () => { const g = new THREE.Group(); [[-.25, -.2], [.25, -.2], [-.25, .2], [.25, .2]].forEach(([x, z]) => g.add(at(cyl(.025, .025, .35, 0x7a5a3a, 6, 0), x, .175, z)));
+    const w = new THREE.Mesh(new THREE.CylinderGeometry(.46, .46, .04, 20), waterMat); w.position.y = .02; g.add(w);
+    g.add(rbox(.7, .04, .55, C.wood, 0, .37, 0), rbox(.55, .3, .42, 0xc9a37a, 0, .54, 0), roof(.48, .3, 0xd9b45a, .84), rbox(.1, .18, .02, 0x6a4a30, 0, .48, .215), rbox(.1, .08, .02, C.win, -.18, .58, .215));
+    for (let k = 0; k < 4; k++) g.add(rbox(.12, .02, .06, C.wood, 0, .08 + k * .085, .32 + k * .035)); return g; },
+  smithy: () => { const g = front(shop(0xd8c8b0, 0x5a5a68, 0x8a8a98), "SCHMIEDE", 0x4a4a58); const fire = new THREE.Mesh(new THREE.SphereGeometry(.06, 8, 6), glowMat(0xff7a2a)); fire.position.set(-.18, .12, .45); fire.userData.flame = 1; g.add(fire);
+    g.add(rbox(.18, .08, .14, 0x6a6a78, -.18, .04, .45), rbox(.12, .05, .06, 0x3a3a48, .16, .12, .45), rbox(.05, .1, .05, 0x3a3a48, .16, .05, .45), rbox(.03, .14, .03, 0x9a9aa8, .25, .16, .48)); return g; },
+  booktower: () => { const g = new THREE.Group(); const cols = [C.coral, C.blue, C.mint, C.yellow, C.purple, 0x8a5a3a, C.pink];
+    for (let k = 0; k < 9; k++) { const b = rbox(.5 - k * .03, .1, .36 - k * .015, cols[k % cols.length], (rnd(k) - .5) * .05, .05 + k * .1, (rnd(k + 2) - .5) * .04); b.rotation.y = (rnd(k + 5) - .5) * .4; g.add(b); g.add(rbox(.48 - k * .03, .07, .005, 0xfffaf0, b.position.x, b.position.y, b.position.z + .18 - k * .007)); }
+    g.add(rbox(.12, .2, .02, C.wood, 0, .1, .19), rbox(.1, .08, .02, C.win, -.14, .45, .16), rbox(.1, .08, .02, C.win, .1, .65, .14), roof(.2, .2, C.coral, 1.0, 6)); return g; },
+  firestation: () => { const g = grp(box(.86, .45, .55, 0xd94a3a), at(box(.9, .05, .6, 0xf4f4f4, 0), 0, .47, 0), rbox(.3, .32, .02, 0xf4f4f4, -.2, .16, .28), rbox(.26, .28, .02, 0x6a6a78, -.2, .14, .285));
+    for (let k = 0; k < 4; k++) g.add(rbox(.26, .006, .025, 0xb8b8c8, -.2, .04 + k * .07, .3)); g.add(rbox(.12, .2, .02, C.wood, .24, .1, .28), rbox(.12, .08, .02, C.win, .24, .34, .28), rbox(.12, .22, .12, 0xd94a3a, .3, .6, -.15), rbox(.06, .06, .02, 0xffffff, .3, .64, -.08));
+    const car = makeCar(0xd94a3a); car.scale.setScalar(1.3); car.position.set(-.2, 0, .55); car.rotation.y = 0; g.add(car); const bl = ball(.025, 0x6ab0ff, -.2, .22, .55); bl.material = glowMat(0x6ab0ff); bl.userData.blink = 1; g.add(bl); return g; },
+  chapel: () => { const g = grp(box(.42, .42, .62, 0xf4ecd8), at(box(.48, .03, .7, 0xe0d6c0, 0), 0, .43, 0)); const r = roof(.42, .3, 0x6a5a5a, .58); r.scale.z = 1.5; g.add(r);
+    g.add(rbox(.2, .5, .2, 0xf4ecd8, 0, .25, .38), roof(.17, .3, 0x6a5a5a, .65), rbox(.1, .18, .02, C.wood, 0, .09, .485), rbox(.1, .14, .02, 0x9ad8f2, 0, .4, .485), rbox(.02, .12, .02, 0xd9c27a, 0, .86, .38), rbox(.07, .02, .02, 0xd9c27a, 0, .89, .38));
+    const bell = new THREE.Group(); bell.position.set(0, .56, .38); bell.add(at(new THREE.Mesh(new THREE.ConeGeometry(.05, .07, 10, 1, true), new THREE.MeshStandardMaterial({ color: 0xd9b84a, metalness: .6, roughness: .3, side: THREE.DoubleSide })), 0, -.03, 0)); bell.userData.bell = 1; g.add(bell);
+    [-.15, 0, .15].forEach(z => [-.215, .215].forEach(x => g.add(rbox(.005, .14, .07, 0x9ad8f2, x, .26, z)))); return g; },
+  apiary: () => { const g = new THREE.Group(); for (let k = 0; k < 4; k++) { const x = -.3 + (k % 2) * .5, z = -.2 + Math.floor(k / 2) * .4; g.add(rbox(.18, .2, .16, [0xf2c14e, 0xffffff, 0x9ad8c0, 0xf4a6b8][k], x, .14, z), rbox(.21, .03, .19, 0xb8743a, x, .255, z), rbox(.03, .04, .14, C.wood, x - .06, .02, z), rbox(.03, .04, .14, C.wood, x + .06, .02, z), rbox(.05, .015, .005, 0x3a3a48, x, .07, z + .082)); }
+    for (let k = 0; k < 10; k++) g.add(at(ball(.03, [C.purple, C.yellow, C.pink][k % 3], 0, 0, 0), (rnd(k) - .5) * .9, .03, .38 + rnd(k + 1) * .05));
+    for (let k = 0; k < 8; k++) { const b = grp(ball(.018, C.yellow, 0, 0, 0, 1), rbox(.006, .03, .006, 0x3a3a48, 0, 0, 0)); b.userData.bee = k; g.add(b); } return g; },
+  // ---- neue Pflanzen ----
+  bonsai: () => { const g = grp(rbox(.26, .08, .18, 0x5a7aa8, 0, .04, 0)); const tr = new THREE.Mesh(new THREE.CylinderGeometry(.015, .03, .2, 6), M(0x7a5a3a)); tr.position.set(.02, .17, 0); tr.rotation.z = -.4; g.add(tr);
+    g.add(at(ball(.08, 0x4a8a3a, 0, 0, 0), .07, .27, 0), at(ball(.06, 0x5a9a4a, 0, 0, 0), -.06, .23, .02), at(ball(.05, 0x4a8a3a, 0, 0, 0), .0, .32, -.03)); g.children.slice(-3).forEach(o => o.scale.y = .55); return g; },
+  pricklypear: () => { const g = new THREE.Group(); const pad = (x, y, z, r, s = 1) => { const p = ball(.07 * s, 0x6aa85a, x, y, z); p.scale.set(1, 1.3, .35); p.rotation.z = r; return p; };
+    g.add(pad(0, .09, 0, 0, 1.2), pad(-.07, .22, 0, .5), pad(.07, .23, 0, -.5), pad(-.1, .34, .01, .3, .8), pad(.0, .34, 0, 0, .9)); [[-.1, .43], [0, .45], [.1, .32]].forEach(([x, y], k) => g.add(ball(.025, [C.yellow, C.pink, 0xff8a5a][k], x, y, .02)));
+    return g; },
+  vinewall: () => { const g = grp(rbox(.86, .5, .08, 0xd9c9a8, 0, .25, 0)); for (let k = 0; k < 40; k++) { const x = (rnd(k) - .5) * .8, y = .03 + rnd(k + 9) * (.25 + (.5 - Math.abs(x)) * .55); const lf = ball(.04, SEASON === "autumn" ? [0xd9603a, 0xe8903a, 0xb8402a][k % 3] : [0x4a8a3a, 0x5aa04a, 0x3a7a3a][k % 3], x, y, .05); lf.scale.set(1, 1, .4); g.add(lf); }
+    for (let k = 0; k < 6; k++) g.add(ball(.02, 0x5a3a7a, (rnd(k + 30) - .5) * .5, .1 + rnd(k + 31) * .2, .07)); return g; },
+  frogpond: () => { const g = pond(true); for (let k = 0; k < 3; k++) { const f = grp(ball(.04, 0x6ab84a, 0, .04, 0, 1), ball(.015, 0xffffff, -.018, .07, .025, 1), ball(.015, 0xffffff, .018, .07, .025, 1)); f.position.set(Math.cos(k * 2.1) * .2, .03, Math.sin(k * 2.1) * .16); f.userData.frog = k; g.add(f); } return g; },
+  bamboogrove: () => { const g = new THREE.Group(); for (let k = 0; k < 9; k++) { const x = (rnd(k) - .5) * .7, z = (rnd(k + 4) - .5) * .7, h = .45 + rnd(k + 8) * .6; g.add(at(cyl(.018, .022, h, 0x8ab84a, 6, 0), x, h / 2, z));
+    for (let j = 1; j < 4; j++) g.add(at(cyl(.024, .024, .012, 0x6a9a3a, 6, 0), x, h * j / 4, z)); for (let j = 0; j < 3; j++) { const lf = new THREE.Mesh(new THREE.ConeGeometry(.025, .14, 3), M(0x5a9a3a)); lf.position.set(x + (j - 1) * .05, h - j * .06, z); lf.rotation.z = (j - 1) * 1.1; g.add(lf); } } return g; },
+  cypress: () => { const g = new THREE.Group(); const w = new THREE.Mesh(new THREE.CylinderGeometry(.3, .3, .03, 16), waterMat); w.position.y = .015; g.add(w);
+    for (let k = 0; k < 5; k++) { const a = k * 1.25; g.add(at(new THREE.Mesh(new THREE.ConeGeometry(.025, .08, 5), M(0x7a5a3a)), Math.cos(a) * .2, .04, Math.sin(a) * .2)); }
+    g.add(at(cyl(.035, .07, .3, 0x7a5a3a, 6, 0), 0, .15, 0)); [[.3, .2], [.22, .45], [.15, .65]].forEach(([r, y]) => g.add(at(new THREE.Mesh(new THREE.ConeGeometry(r, .32, 7), M(SEASON === "autumn" ? 0xc8703a : 0x4a7a4a)), 0, y, 0))); return g; },
+  wildhill: () => { const g = new THREE.Group(); const h = ball(.42, 0x8ac85a, 0, -.12, 0); h.scale.set(1, .5, 1); g.add(h); const cols = [C.yellow, C.pink, C.white, C.purple, 0xff7a5a, 0x7ab0ff];
+    for (let k = 0; k < 34; k++) { const a = rnd(k) * Math.PI * 2, r = rnd(k + 3) * .36, y = Math.sqrt(Math.max(0, .42 * .42 - r * r)) * .5 - .12; g.add(at(cyl(.004, .004, .06, C.leaf, 3, 0), Math.cos(a) * r, y + .03, Math.sin(a) * r), ball(.022, cols[k % 6], Math.cos(a) * r, y + .065, Math.sin(a) * r)); } return g; },
+  // ---- neue Deko ----
+  pingpong: () => { const g = grp(rbox(.5, .03, .3, 0x3a8a5a, 0, .2, 0), rbox(.5, .004, .005, 0xffffff, 0, .216, 0), rbox(.005, .05, .3, 0xffffff, 0, .24, 0)); [[-.2, -.12], [.2, -.12], [-.2, .12], [.2, .12]].forEach(([x, z]) => g.add(rbox(.02, .2, .02, 0x3a3a48, x, .1, z)));
+    g.add(ball(.012, 0xffffff, .1, .3, .05), at(cyl(.035, .035, .01, C.red, 10, 0), -.27, .22, .05)); return g; },
+  hoop: () => { const g = grp(rbox(.03, .6, .03, 0x6a6a78, 0, .3, -.1), rbox(.2, .14, .01, 0xffffff, 0, .6, -.08)); const ring = new THREE.Mesh(new THREE.TorusGeometry(.05, .006, 5, 14), M(0xff7a2a)); ring.rotation.x = Math.PI / 2; ring.position.set(0, .55, -.02); g.add(ring);
+    g.add(ball(.04, 0xff8a3a, .12, .04, .12)); return g; },
+  boatdock: () => { const g = new THREE.Group(); const w = new THREE.Mesh(new THREE.CylinderGeometry(.46, .46, .03, 20), waterMat); w.position.y = .015; w.scale.z = .9; g.add(w);
+    g.add(rbox(.14, .025, .6, C.wood, -.2, .07, 0)); for (let k = 0; k < 3; k++) g.add(at(cyl(.015, .015, .12, 0x7a5a3a, 5, 0), -.27, .05, -.25 + k * .25), at(cyl(.015, .015, .12, 0x7a5a3a, 5, 0), -.13, .05, -.25 + k * .25));
+    const boat = new THREE.Group(); boat.add(rbox(.12, .05, .3, 0xd9603a, 0, .05, 0), rbox(.1, .015, .02, C.wood, 0, .08, 0)); const oar = rbox(.3, .01, .02, C.wood, 0, .085, .05); oar.rotation.y = .3; boat.add(oar); boat.position.set(.12, 0, .05); boat.userData.bob = 1; g.add(boat); return g; },
+  lightpavilion: () => { const g = grp(cyl(.42, .44, .05, 0xd9c9a8, 8)); for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; g.add(at(cyl(.018, .018, .5, 0xffffff, 6, 0), Math.cos(a) * .36, .3, Math.sin(a) * .36)); }
+    const r = roof(.48, .25, 0xf4f4f4, .67, 6); g.add(r); for (let k = 0; k < 18; k++) { const a = k / 18 * Math.PI * 2; const b = new THREE.Mesh(new THREE.SphereGeometry(.014, 6, 4), glowMat([0xffe08a, 0xffb0c8, 0xa8e0ff][k % 3])); b.position.set(Math.cos(a) * .38, .5 - Math.abs(Math.sin(k * 1.7)) * .03, Math.sin(a) * .38); b.userData.glow = 1; g.add(b); }
+    g.add(rbox(.24, .05, .1, C.wood, 0, .14, 0), rbox(.04, .14, .1, C.wood, -.1, .07, 0), rbox(.04, .14, .1, C.wood, .1, .07, 0)); return g; },
+  phonebooth: () => { const g = grp(rbox(.2, .5, .2, 0xd93a3a, 0, .25, 0), rbox(.22, .04, .22, 0xc02a2a, 0, .52, 0), rbox(.15, .32, .005, 0xcfeaf5, 0, .27, .101), rbox(.15, .04, .005, 0xffffff, 0, .47, .102));
+    for (let k = 0; k < 3; k++) g.add(rbox(.15, .006, .006, 0xc02a2a, 0, .16 + k * .09, .104)); return g; },
+  xmashut: () => { const g = grp(box(.5, .3, .35, 0x9a6a43), at(box(.52, .04, .2, 0xf4f4f4, 0), 0, .2, .2)); const r = roof(.42, .22, 0x6a3a2a, .42); r.scale.z = .9; g.add(r); g.add(rbox(.5, .02, .4, 0xffffff, 0, .54, 0));
+    for (let k = 0; k < 12; k++) { const b = new THREE.Mesh(new THREE.SphereGeometry(.012, 5, 4), glowMat([0xffd66b, 0xff6a5a, 0x6ad86a][k % 3])); b.position.set(-.24 + k * .044, .31 - Math.sin(k * .52) * .02, .19); b.userData.glow = 1; g.add(b); }
+    g.add(rbox(.42, .04, .1, 0x7a5a3a, 0, .15, .2), at(cyl(.025, .02, .05, 0xc02a2a, 8, 0), -.12, .19, .2), at(cyl(.025, .02, .05, 0xc02a2a, 8, 0), .02, .19, .2), at(ball(.03, 0xb8743a, 0, 0, 0), .14, .19, .2));
+    const tr = new THREE.Mesh(new THREE.ConeGeometry(.08, .22, 7), M(0x3a7a4a)); tr.position.set(.32, .11, .1); g.add(tr); g.add(ball(.02, C.yellow, .32, .24, .1)); return g; },
+
   willow: () => { const g = grp(cyl(.07, .1, .5, C.wood, 6)); const top = ball(.36, 0x9fd07a, 0, .68, 0, 1); top.scale.y = .8; g.add(top); for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; g.add(at(box(.05, .35, .05, 0x8cc46a, 0), Math.cos(a) * .3, .45, Math.sin(a) * .3)); } return g; },
   snowpine: () => grp(cyl(.06, .08, .25, C.wood, 6), roof(.34, .42, 0x4f9a5a, .42, 7), roof(.3, .12, C.white, .58, 7), roof(.25, .36, 0x5fae66, .7, 7), roof(.19, .16, C.white, .86, 7)),
   // ---------- Häuser ----------
@@ -825,7 +894,27 @@ function popIn(m, g) { const s0 = m.scale.x; m.userData.pop = { t: 0, s0 }; m.sc
 function animatePop(dt) { for (let k = popping.length - 1; k >= 0; k--) { const o = popping[k];
   if (o.userData.pop) { const P = o.userData.pop; P.t += dt; const u = Math.min(1, P.t / .55), e = 1 + Math.sin(u * Math.PI) * .25 * (1 - u); o.scale.setScalar(P.s0 * Math.max(.01, u < 1 ? (1 - Math.pow(1 - u, 3)) * e : 1)); if (u >= 1) { o.scale.setScalar(P.s0); delete o.userData.pop; popping.splice(k, 1); } }
   else if (o.userData.dust !== undefined) { o.userData.dust += dt; o.position.addScaledVector(o.userData.v, dt); o.userData.v.multiplyScalar(.93); o.material.opacity = Math.max(0, 1 - o.userData.dust / .9); o.scale.setScalar(1 + o.userData.dust * 1.5); if (o.userData.dust > .9) { o.parent && o.parent.remove(o); popping.splice(k, 1); } } } }
+// ---------- lebendiger Fluss: Strömung mit Schaum, Blättern und Glitzer ----------
+let rivCells = [], rivFx = [], rivIsRiv = null, rivH = {};
+const foamMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .85, depthWrite: false });
+function setupRiverFx(g, isRiv) { rivIsRiv = isRiv; const n = Math.min(60, rivCells.length * 3);
+  for (let k = 0; k < n; k++) { const kind = k % 7 === 0 ? "leaf" : k % 3 === 0 ? "spark" : "foam"; let m;
+    if (kind === "leaf") { m = new THREE.Mesh(new THREE.CircleGeometry(.035, 5), new THREE.MeshStandardMaterial({ color: SEASON === "autumn" ? [0xe8903a, 0xd9603a][k % 2] : [0x6aa85a, 0x8ac85a][k % 2], side: THREE.DoubleSide })); m.scale.y = .6; }
+    else if (kind === "spark") m = new THREE.Mesh(new THREE.PlaneGeometry(.03, .03), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }));
+    else { m = new THREE.Mesh(new THREE.CircleGeometry(.018 + rnd(k) * .02, 6), foamMat); m.scale.y = .6 + rnd(k + 1) * .6; }
+    m.rotation.x = -Math.PI / 2; g.add(m); const f = { m, kind, k }; rivSpawn(f, true); rivFx.push(f); } }
+function rivSpawn(f, anywhere) { const c = rivCells[Math.floor(Math.random() * rivCells.length)]; f.cell = c; f.prev = -1; f.u = anywhere ? Math.random() : 0; f.side = (Math.random() - .5) * .28; f.t = 0; rivPickNext(f); }
+function rivPickNext(f) { const opts = DIRS.map(d => nbr(f.cell, d)).filter(j => j >= 0 && j !== f.prev && rivIsRiv(j) && rivCells.includes(j)); f.next = opts.length ? opts[Math.floor(Math.random() * opts.length)] : -1; }
+function animateRiver(dt, t) { if (!rivFx.length) return; rivFx = rivFx.filter(f => f.m.parent);
+  rivFx.forEach(f => { const sp = f.kind === "leaf" ? .22 : .35; f.u += dt * sp; f.t += dt;
+    if (f.u >= 1) { if (f.next < 0) { rivSpawn(f, false); } else { f.prev = f.cell; f.cell = f.next; f.u -= 1; rivPickNext(f); } }
+    const [ax, az] = cell(f.cell), [bx, bz] = f.next >= 0 ? cell(f.next) : [ax + (ax - (f.prev >= 0 ? cell(f.prev)[0] : ax)), az + (az - (f.prev >= 0 ? cell(f.prev)[1] : az))];
+    const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz) || 1, wob = Math.sin(t * 2 + f.k) * .03;
+    f.m.position.set(ax + dx * f.u - dz / L * (f.side + wob), TOP + (rivH[f.cell] || 0) * HH + .052, az + dz * f.u + dx / L * (f.side + wob));
+    if (f.kind === "leaf") f.m.rotation.z = t * .8 + f.k; else if (f.kind === "spark") { const s = Math.max(0, Math.sin(t * 5 + f.k * 1.7)); f.m.material.opacity = (1 - env.dark * .7) * s * s; f.m.rotation.z = t; }
+    else f.m.material.opacity = .55 + Math.sin(t * 3 + f.k) * .25; }); }
 function fillCity(g, city, isl = 0, user = {}, full = true) {
+  if (full) { rivCells = []; rivFx = []; }
   const built = new Set(), prev = full ? prevBuilt : null; if (full) prevBuilt = { isl, set: built };
   const ownHome = city.findIndex(id => id && catOf(id) === "house");
   const rot = user.rot || {}, ground = user.ground || {}; city = city || [];
@@ -842,7 +931,8 @@ function fillCity(g, city, isl = 0, user = {}, full = true) {
     if (rnd(i * 2.3 + isl) < .25) { const st = new THREE.Mesh(new THREE.DodecahedronGeometry(.05, 0), M(C.rock)); st.position.set(x + (rnd(i) - .5) * CS * .9, TOP + h * HH * .4, z + CS / 2); g.add(st); } }
   for (let i = 0; i < SIZE * SIZE; i++) { const t = gOf(i); if (!t) continue; const gr = makeGround(t, i, t === "river" ? isRiv : isRoadFor(t)); gr.position.y += hl(i) * HH; g.add(gr);
     if (t === "river") { const rn = DIRS.filter(d => { const j = nbr(i, d); return j >= 0 && isRiv(j); }).length;
-      DIRS.forEach(d => { if (nbr(i, d) !== -1) return; const inw = nbr(i, [-d[0], -d[1]]); if (rn <= 1 || (inw >= 0 && isRiv(inw))) addRiverFall(g, i, d); }); } }
+      DIRS.forEach(d => { if (nbr(i, d) !== -1) return; const inw = nbr(i, [-d[0], -d[1]]); if (rn <= 1 || (inw >= 0 && isRiv(inw))) addRiverFall(g, i, d); }); if (full) rivCells.push(i); } }
+  if (full && rivCells.length) { rivH = {}; rivCells.forEach(c => rivH[c] = hl(c)); setupRiverFx(g, isRiv); }
   city.forEach((id, i) => {
     if (!id || id === "road" || !MODELS[id]) return;
     const LINKS = { fence: ["fence"], hedge: ["hedge"], wall: ["wall", "gate"], gate: ["wall", "gate"] };
@@ -1278,7 +1368,7 @@ function findPath(sx, sz, tx, tz, boat = false) {
   const pts = []; for (let i = end; i >= 0 && i !== s0; i = prev[i]) pts.unshift(cell(i)); if (end === t0) { if (pts.length) pts.pop(); pts.push([tx, tz]); } return pts.length ? pts : [cell(s0)]; }
 let walkPath = [];
 // ---------- Öffnungszeiten, Tagesablauf ----------
-const HOURS = { bakery: [6, 18], cafe: [7, 19], market: [7, 14], cinema: [14, 23], pizza: [11, 22], icecream: [11, 20], foodtruck: [11, 20], school: [7, 16], uni: [8, 18], library: [9, 19], teahouse: [10, 20] };
+const HOURS = { bakery: [6, 18], cafe: [7, 19], market: [7, 14], cinema: [14, 23], pizza: [11, 22], icecream: [11, 20], foodtruck: [11, 20], school: [7, 16], uni: [8, 18], library: [9, 19], teahouse: [10, 20], smithy: [8, 17] };
 const catOf = id => (window.HUSS_CAT ? window.HUSS_CAT(id) : null);
 const hourNow = () => { const d = new Date(); return d.getHours() + d.getMinutes() / 60; };
 function isOpen(id, hr = hourNow()) { const [a, b] = HOURS[id] || [8, 20]; return hr >= a && hr < b; }
@@ -1572,6 +1662,13 @@ function animateSky(dt, t) { seaG.visible = !inRoom && !isMini; const night = en
   const kind = env.weather ? env.weather.kind : "clear"; if (flockT < 0 && Math.random() < dt / 40 && env.dark < .4 && kind !== "storm") flockT = 0;
   flockG.visible = flockT >= 0 && !inRoom && !isMini; if (flockT >= 0) { flockT += dt; const p = flockT / 14, x = -26 + p * 52, y = 3.5 + Math.sin(p * 3) * .6, z = -6 + Math.sin(p * 2) * 3;
     flockG.children.forEach((b, k) => { b.position.set(x + b.userData.off[1], y + Math.sin(t * 2 + k) * .08, z + b.userData.off[0]); b.rotation.y = Math.PI / 2; b.children.forEach((w, j) => w.rotation.z = (j ? -1 : 1) * Math.sin(t * 9 + k) * .6); }); if (p > 1) flockT = -1; } }
+function animateBuilds(dt, t) { const min = new Date().getMinutes(), ring = min === 0 && new Date().getSeconds() < 20;
+  cityG.traverse(o => { const u = o.userData;
+    if (u.bee !== undefined) { const k = u.bee, a = t * (2 + k * .2) + k; o.position.set(Math.cos(a) * (.15 + (k % 3) * .1) + (k % 2 ? .2 : -.2), .3 + Math.sin(t * 5 + k) * .06, Math.sin(a * 1.3) * (.15 + (k % 3) * .08)); }
+    else if (u.frog !== undefined) { const k = u.frog, ph = (t * .5 + k * .37) % 3; o.position.y = .03 + (ph < .4 ? Math.sin(ph / .4 * Math.PI) * .1 : 0); }
+    else if (u.bell) o.rotation.z = ring ? Math.sin(t * 6) * .5 : 0;
+    else if (u.blink) o.material.emissiveIntensity = Math.sin(t * 8) > 0 ? 1.4 : .1;
+    else if (u.bob) { o.position.y = Math.sin(t * 1.4) * .012; o.rotation.z = Math.sin(t * 1.1) * .05; } }); }
 function animateFx(dt, t) {
   const kind = env.weather ? env.weather.kind : "clear", day = env.dark < .45, outside = !inRoom && !isMini;
   if (kind === "rain" || kind === "storm") lastWet = Date.now();
@@ -1622,7 +1719,7 @@ function loop() {
       const pa = m.geometry.attributes.position; for (let v = 0; v < pa.count; v++) { const x = pa.getX(v); pa.setZ(v, Math.sin(x * 1.8 + t * .5 + m.userData.wave) * .25); } pa.needsUpdate = true; }); } });
   if (resident.userData.body) resident.userData.body.position.y = .22 + Math.abs(Math.sin(t * 2)) * .02;
   guestG.visible = !isMini; if (!isMini) moveGuests(dt, t);
-  animateLife(dt, t); animFest(dt, t); animateWeatherFx(dt, t); animateNight(dt, t); animateWind(dt, t); animateRays(dt, t); animateSky(dt, t); animatePop(dt); waterTex.offset.x = (t * .01) % 1; waterTex.offset.y = Math.sin(t * .2) * .03; animateLegs(t); animateSeason(dt, t); animateRide(dt, t); animateFx(dt, t); animatePet(dt, t); animateRoom(t);
+  animateLife(dt, t); animFest(dt, t); animateWeatherFx(dt, t); animateNight(dt, t); animateWind(dt, t); animateRays(dt, t); animateSky(dt, t); animatePop(dt); animateBuilds(dt, t); animateRiver(dt, t); waterTex.offset.x = (t * .035) % 1; waterTex.offset.y = Math.sin(t * .2) * .03; animateLegs(t); animateSeason(dt, t); animateRide(dt, t); animateFx(dt, t); animatePet(dt, t); animateRoom(t);
   fallTex.offset.y -= dt * .9;
   if (rain.visible) { const p = rainGeo.attributes.position.array; for (let i = 0; i < RAIN_N; i++) { const o = i * 6; p[o + 1] -= dt * 14; p[o + 4] -= dt * 14; if (p[o + 4] < -6) { p[o + 1] += 16; p[o + 4] += 16; } } rainGeo.attributes.position.needsUpdate = true; }
   if (snow.visible) { const p = snowGeo.attributes.position.array; for (let i = 0; i < SNOW_N; i++) { p[i * 3 + 1] -= dt * .9; p[i * 3] += Math.sin(t + i) * dt * .2; if (p[i * 3 + 1] < -6) p[i * 3 + 1] += 16; } snowGeo.attributes.position.needsUpdate = true; }
