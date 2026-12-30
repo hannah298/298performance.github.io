@@ -275,7 +275,10 @@
         <button class="btn big" id="btnStart">Start</button>
         <button class="btn ghost" id="btnStop">Beenden</button>
       </div>
-      <div class="row" style="justify-content:center;margin-top:6px"><button class="btn ghost" id="btnMini" style="font-size:13px;padding:6px 12px">Mini-Timer</button></div>
+      <div class="row" style="justify-content:center;margin-top:6px;gap:8px"><button class="btn ghost" id="btnMini" style="font-size:13px;padding:6px 12px">Mini-Timer</button><button class="btn ghost" id="btnMusic" style="font-size:13px;padding:6px 12px">Musik</button></div>
+      <div id="musicBox" class="hidden" style="margin-top:10px"><div class="chips" id="musicList" style="justify-content:center"></div>
+        <div class="row" style="gap:6px;margin-top:6px"><input id="musicName" placeholder="Name, z.B. Lofi" maxlength="24" style="flex:1;min-width:0"><input id="musicUrl" placeholder="Link zu Spotify oder YouTube" style="flex:2;min-width:0"><button class="btn" id="musicAdd" style="padding:8px 12px">+</button></div>
+        <p class="muted" style="font-size:12px;margin:6px 0 0;text-align:center">Tippe auf eine Playlist – sie öffnet sich in Spotify oder YouTube, der Timer läuft hier weiter.</p></div>
       <div class="setup" id="setup">
         <div class="slabel">Kurs</div>
         <div class="chips scroll" id="courseChips"></div>
@@ -496,11 +499,14 @@ const SHOP=[
  {id:"crop_strawberry",n:"Erdbeeren",p:12,u:30,c:"garden",ml:"wächst in 90 Lernmin"},{id:"crop_pumpkin",n:"Riesenkürbis",p:20,u:60,c:"garden",ml:"wächst in 150 Lernmin"},
  {id:"rocks",n:"Felsen",p:5,u:0,c:"deco"},{id:"stump",n:"Baumstumpf",p:4,u:0,c:"deco"},{id:"planter",n:"Blumenkübel",p:7,u:0,c:"deco"},{id:"birdhouse",n:"Vogelhaus",p:10,u:20,c:"deco"},{id:"signpost",n:"Wegweiser",p:9,u:40,c:"deco"},
  {id:"hay",n:"Heuballen",p:8,u:60,c:"deco"},{id:"gardentable",n:"Gartentisch",p:14,u:70,c:"deco"},{id:"beehive",n:"Bienenstock",p:15,u:100,c:"deco"},{id:"scarecrow",n:"Vogelscheuche",p:15,u:120,c:"deco"},{id:"rosearch",n:"Rosenbogen",p:22,u:140,c:"deco"},
+ {id:"cottage2",n:"Landhaus",p:70,u:45,c:"house"},{id:"roundhut",n:"Rundhütte",p:60,u:40,c:"house"},{id:"tinyhouse",n:"Tiny House",p:80,u:90,c:"house"},{id:"aframe",n:"Spitzdachhaus",p:100,u:140,c:"house"},
+ {id:"rowhouse",n:"Reihenhäuser",p:160,u:220,c:"house"},{id:"houseboat",n:"Hausboot",p:150,u:260,c:"house"},{id:"modern",n:"Modernes Haus",p:260,u:500,c:"house"},{id:"castlehouse",n:"Turmhaus",p:300,u:600,c:"house"},
  {id:"hobbit",n:"Hügelhaus",p:170,u:300,c:"house"},{id:"caravan",n:"Wohnwagen",p:110,u:120,c:"house"},{id:"atelier",n:"Glas-Atelier",p:220,u:420,c:"house"},{id:"farmhouse",n:"Bauernhaus",p:180,u:330,c:"house"},{id:"japanhouse",n:"Holzhaus mit Kirschbaum",p:240,u:480,c:"house"},{id:"laundry",n:"Waschsalon",p:110,u:150,c:"shop"},{id:"bikeshop",n:"Fahrradladen",p:140,u:210,c:"shop"},{id:"vet",n:"Tierarzt",p:170,u:300,c:"shop"},{id:"uni",n:"Uni",p:320,u:720,c:"shop"},{id:"yoga",n:"Yoga-Pavillon",p:150,u:240,c:"special"},{id:"station",n:"Bahnhof",p:300,u:600,c:"special"},{id:"hydrangea",n:"Hortensie",p:10,u:30,c:"plant"},{id:"daisies",n:"Margeriten",p:6,u:0,c:"plant"},{id:"poppies",n:"Mohnblumen",p:6,u:0,c:"plant"},{id:"bluebells",n:"Glockenblumen",p:6,u:30,c:"plant"},{id:"reeds",n:"Schilf",p:6,u:30,c:"plant"},{id:"mossstone",n:"Moosstein",p:6,u:0,c:"plant"},{id:"ivywall",n:"Efeu-Mauer",p:12,u:60,c:"plant"},{id:"maple",n:"Ahornbaum",p:18,u:90,c:"plant"},{id:"olivepot",n:"Olivenbaum im Topf",p:15,u:90,c:"plant"},{id:"lemonpot",n:"Zitronenbaum im Topf",p:15,u:90,c:"plant"},{id:"dandelions",n:"Pusteblumen",p:5,u:0,c:"plant"},{id:"fairylights",n:"Lichterkette",p:20,u:60,c:"deco"},{id:"hammock",n:"Hängematte",p:25,u:90,c:"deco"},{id:"bookshelf",n:"Bücherschrank",p:25,u:120,c:"deco"},{id:"jetty",n:"Steg",p:20,u:60,c:"deco"},{id:"firebowl",n:"Feuerschale",p:30,u:120,c:"deco"},{id:"wishwell",n:"Wunschbrunnen",p:250,u:600,c:"special"},{id:"floatlanterns",n:"Schwebende Laternen",p:200,u:480,c:"special"},{id:"auroratower",n:"Polarlicht-Turm",p:400,u:1200,c:"special"},{id:"cloudswing",n:"Wolkenschaukel",p:220,u:540,c:"special"},
  {id:"goldtree",n:"Goldener Baum",p:300,u:0,c:"special",rare:1},{id:"crystaltree",n:"Kristallbaum",p:280,u:0,c:"special",rare:1},{id:"starlamp",n:"Sternenlaterne",p:150,u:0,c:"special",rare:1},
+ {id:"glowshroom",n:"Leuchtpilze",p:25,u:120,c:"plant"},{id:"telescope",n:"Teleskop",p:90,u:300,c:"deco"},
  {id:"wall",n:"Gartenmauer",p:8,u:30,c:"deco"},{id:"gate",n:"Torbogen",p:20,u:60,c:"deco"},
  {id:"gazebo",n:"Pavillon",p:160,u:300,c:"special"},{id:"carousel",n:"Karussell",p:260,u:480,c:"special"},
- {id:"g_meadow",n:"Blumenwiese",p:6,u:30,c:"ground",layer:"ground"},{id:"g_cobble",n:"Pflaster",p:6,u:60,c:"ground",layer:"ground"},{id:"g_street",n:"Autostraße",p:5,u:0,c:"ground",layer:"ground"},{id:"g_sidewalk",n:"Gehweg",p:4,u:0,c:"ground",layer:"ground"},{id:"g_boardwalk",n:"Holzsteg",p:5,u:30,c:"ground",layer:"ground"},{id:"g_steps",n:"Trittsteine",p:3,u:0,c:"ground",layer:"ground"},{id:"g_flowerpath",n:"Blumenweg",p:6,u:30,c:"ground",layer:"ground"},{id:"g_grass",n:"Gras (zurück)",p:0,u:0,c:"ground",layer:"ground"},
+ {id:"g_meadow",n:"Blumenwiese",p:6,u:30,c:"ground",layer:"ground"},{id:"g_cobble",n:"Pflaster",p:6,u:60,c:"ground",layer:"ground"},{id:"g_street",n:"Autostraße",p:5,u:0,c:"ground",layer:"ground"},{id:"g_rail",n:"Schienen",p:8,u:0,c:"ground",layer:"ground"},{id:"g_sidewalk",n:"Gehweg",p:4,u:0,c:"ground",layer:"ground"},{id:"g_boardwalk",n:"Holzsteg",p:5,u:30,c:"ground",layer:"ground"},{id:"g_steps",n:"Trittsteine",p:3,u:0,c:"ground",layer:"ground"},{id:"g_flowerpath",n:"Blumenweg",p:6,u:30,c:"ground",layer:"ground"},{id:"g_grass",n:"Gras (zurück)",p:0,u:0,c:"ground",layer:"ground"},
  {id:"road",n:"Weg",p:3,u:0,c:"deco",ground:"road",h:1},{id:"water",n:"Teich",p:12,u:0,c:"deco",ground:"water"},{id:"fence",n:"Zaun",p:6,u:0,c:"deco"},
  {id:"bench",n:"Bank",p:15,u:30,c:"deco"},{id:"lantern",n:"Laterne",p:15,u:30,c:"deco"},{id:"mailbox",n:"Briefkasten",p:10,u:30,c:"deco"},
  {id:"picnic",n:"Picknick",p:20,u:60,c:"deco"},{id:"campfire",n:"Lagerfeuer",p:25,u:90,c:"deco"},{id:"umbrella",n:"Sonnenschirm",p:25,u:120,c:"deco"},
@@ -530,11 +536,12 @@ const VSCALE={maple:.72,olivepot:.55,lemonpot:.55,hydrangea:.5,ivywall:.5,jetty:
   stairs:.5,ladder:.5,riverbridge:.5,fern:.5,lavender:.5,birch:.72,rosebush:.5,bamboo:.6,rocks:.5,stump:.5,planter:.5,birdhouse:.6,signpost:.6,hay:.5,gardentable:.55,beehive:.55,scarecrow:.65,rosearch:.65,foodtruck:.85};
 function fpOf(id){const s=shopById[id];return FP2.has(id)||(s&&["house","shop","special"].includes(s.c))?2:1}
 function vsOf(id){return VSCALE[id]??fpOf(id)*.5}
-window.HUSS_FP={fp:fpOf,vs:vsOf};window.HUSS_CAT=id=>(shopById[id]||{}).c||null;
+window.HUSS_FP={fp:fpOf,vs:vsOf};window.HUSS_SEL=()=>mode==="build"&&!!sel;window.HUSS_SFX=k=>SFX[k]&&!muted&&SFX[k]();
+window.onScope=n=>toast(n?`Durchs Teleskop: das Sternbild „${n}“`:"Tagsüber sieht man keine Sterne – komm heute Abend wieder");window.HUSS_CAT=id=>(shopById[id]||{}).c||null;
 function occMap(c){const m={};(c||[]).forEach((id,i)=>{if(!id)return;const f=fpOf(id);for(let a=0;a<f;a++)for(let b=0;b<f;b++)m[i+a*SIZE+b]=i});return m}
 function fits(c,id,i,ignore){const f=fpOf(id),x=i%SIZE,z=Math.floor(i/SIZE);if(i<0||x+f>SIZE||z+f>SIZE)return false;const m=occMap(c);
   const H=me.height||{},G=me.ground||{},h0=H[curIsland+":"+i]||0;
-  for(let a=0;a<f;a++)for(let b=0;b<f;b++){const j=i+a*SIZE+b,o=m[j];if(o!==undefined&&o!==ignore)return false;if((H[curIsland+":"+j]||0)!==h0||(G[curIsland+":"+j]==="river")!==(id==="riverbridge"))return false;if(G[curIsland+":"+j]==="street")return false;if(id.startsWith("crop_")&&G[curIsland+":"+j]!=="soil")return false}return true}
+  for(let a=0;a<f;a++)for(let b=0;b<f;b++){const j=i+a*SIZE+b,o=m[j];if(o!==undefined&&o!==ignore)return false;if((H[curIsland+":"+j]||0)!==h0||(G[curIsland+":"+j]==="river")!==(id==="riverbridge"))return false;if(G[curIsland+":"+j]==="street"||G[curIsland+":"+j]==="rail")return false;if(id.startsWith("crop_")&&G[curIsland+":"+j]!=="soil")return false}return true}
 const CROP={crop_carrot:[30,12],crop_tomato:[60,25],crop_strawberry:[90,40],crop_pumpkin:[150,70]};
 function harvest(A,ka,c){const id=c[A],[need,rew]=CROP[id],at=(me.crops||{})[ka]??me.totalMin,left=need-(me.totalMin-at);
   if(left>0){toast(`${shopById[id].n} wachsen noch: ${left} Lernminuten`);return}
@@ -757,7 +764,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&AC&&!mute
 function tone(f,d=.15,type="sine",vol=.15,when=0,slide=0){const a=ac();if(!a||muted)return;const t=a.currentTime+when,o=a.createOscillator(),g=a.createGain();
   o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(f*slide,t+d);
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(a.destination);o.start(t);o.stop(t+d+.05)}
-const SFX={place:()=>{tone(520,.12,"triangle",.16);tone(780,.12,"triangle",.1,.06)},pop:()=>tone(320,.18,"sine",.2,0,.5),click:()=>tone(900,.05,"square",.05),
+const SFX={splash:()=>{try{const a=ac(),t=a.currentTime,n=a.createBufferSource(),b=a.createBuffer(1,a.sampleRate*.3,a.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);n.buffer=b;const f=a.createBiquadFilter();f.type="bandpass";f.frequency.value=1400;const g=a.createGain();g.gain.value=.35;n.connect(f).connect(g).connect(a.destination);n.start(t)}catch(e){}},place:()=>{tone(520,.12,"triangle",.16);tone(780,.12,"triangle",.1,.06)},pop:()=>tone(320,.18,"sine",.2,0,.5),click:()=>tone(900,.05,"square",.05),
   coin:()=>{tone(988,.08,"square",.07);tone(1319,.25,"square",.07,.08)},chime:()=>[660,880,1100].forEach((f,i)=>tone(f,.6,"sine",.14,i*.14)),
   levelup:()=>[523,659,784,1047,1319].forEach((f,i)=>tone(f,.4,"triangle",.13,i*.1)),start:()=>{tone(440,.15,"sine",.14);tone(660,.3,"sine",.14,.12)},
   chirp:()=>{const b=2400+Math.random()*900;for(let k=0;k<3;k++)tone(b+k*120,.07,"sine",.035,k*.09,1.35)},cricket:()=>{for(let k=0;k<4;k++)tone(4300,.03,"square",.012,k*.06)}};
@@ -1562,6 +1569,15 @@ function checkLeague(){const wk=dayKey(new Date(weekStart()));if(me.leagueWeek==
   else save()}
 setInterval(()=>{if(me&&view==="battle")drawRace()},5000);
 function weekMinOf(u,ws){const D=daily(u);let t=0;for(let i=0;i<7;i++)t+=D[dayKey(new Date(ws+i*864e5+3600e3))]||0;return t}
+// ---------- Lern-Musik von außen ----------
+const MUSIC_DEF=[["Lofi Girl","https://www.youtube.com/watch?v=jfKfPfyJRdk"],["Klassik zum Lernen","https://open.spotify.com/search/classical%20study"],["Regen-Geräusche","https://www.youtube.com/results?search_query=rain+sounds+study"],["Lagerfeuer","https://www.youtube.com/results?search_query=campfire+ambience"]];
+function musicLinks(){return(me.music&&me.music.length?me.music:[]).concat(MUSIC_DEF.map(([n,u])=>({n,u,def:1})))}
+function drawExtMusic(){$("#musicList").innerHTML=musicLinks().map((m,i)=>`<span class="chip" data-mu="${i}">${esc(m.n)}${m.def?"":` <b data-mdel="${i}" style="opacity:.6;margin-left:4px">×</b>`}</span>`).join("");
+  $$("#musicList [data-mu]").forEach(c=>c.onclick=e=>{const L=musicLinks(),i=+c.dataset.mu;if(e.target.dataset.mdel!==undefined){me.music.splice(i,1);save();return drawExtMusic()}window.open(L[i].u,"_blank","noopener")})}
+$("#btnMusic").onclick=()=>{$("#musicBox").classList.toggle("hidden");drawExtMusic()};
+$("#musicAdd").onclick=()=>{let u=$("#musicUrl").value.trim();const n=$("#musicName").value.trim()||"Meine Playlist";if(!/^https?:\/\/(open\.spotify\.com|spotify\.link|(www\.|m\.|music\.)?youtube\.com|youtu\.be)\//.test(u))return toast("Bitte einen Link zu Spotify oder YouTube einfügen");
+  me.music=me.music||[];me.music.unshift({n:n.slice(0,24),u});save();$("#musicUrl").value="";$("#musicName").value="";drawExtMusic();toast("Playlist gespeichert")};
+
 // ---------- Mini-Timer (Widget) ----------
 let pipWin=null,wTick=null;
 function wUpdate(){const tm=$("#timer").textContent,ph=$("#phase").textContent,inf=$("#runInfo").textContent,ps=T&&T.paused?"Weiter":"Pause";
