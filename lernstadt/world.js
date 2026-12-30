@@ -895,24 +895,27 @@ function animatePop(dt) { for (let k = popping.length - 1; k >= 0; k--) { const 
   if (o.userData.pop) { const P = o.userData.pop; P.t += dt; const u = Math.min(1, P.t / .55), e = 1 + Math.sin(u * Math.PI) * .25 * (1 - u); o.scale.setScalar(P.s0 * Math.max(.01, u < 1 ? (1 - Math.pow(1 - u, 3)) * e : 1)); if (u >= 1) { o.scale.setScalar(P.s0); delete o.userData.pop; popping.splice(k, 1); } }
   else if (o.userData.dust !== undefined) { o.userData.dust += dt; o.position.addScaledVector(o.userData.v, dt); o.userData.v.multiplyScalar(.93); o.material.opacity = Math.max(0, 1 - o.userData.dust / .9); o.scale.setScalar(1 + o.userData.dust * 1.5); if (o.userData.dust > .9) { o.parent && o.parent.remove(o); popping.splice(k, 1); } } } }
 // ---------- lebendiger Fluss: Strömung mit Schaum, Blättern und Glitzer ----------
-let rivCells = [], rivFx = [], rivIsRiv = null, rivH = {};
+let rivCells = [], rivFx = [], rivIsRiv = null, rivH = {}, rivDist = {};
 const foamMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .85, depthWrite: false });
-function setupRiverFx(g, isRiv) { rivIsRiv = isRiv; const n = Math.min(60, rivCells.length * 3);
+function setupRiverFx(g, isRiv) { rivIsRiv = isRiv; const set = new Set(rivCells);
+  let src = rivCells.filter(c => DIRS.some(d => nbr(c, d) === -1)); if (!src.length) src = rivCells.filter(c => DIRS.filter(d => set.has(nbr(c, d))).length <= 1).slice(0, 1); if (!src.length) src = [rivCells[0]];
+  rivDist = {}; const q = [...src]; src.forEach(c => rivDist[c] = 0); while (q.length) { const c = q.shift(); DIRS.forEach(d => { const j = nbr(c, d); if (set.has(j) && rivDist[j] === undefined) { rivDist[j] = rivDist[c] + 1; q.push(j); } }); }
+  const n = Math.min(110, rivCells.length * 6);
   for (let k = 0; k < n; k++) { const kind = k % 7 === 0 ? "leaf" : k % 3 === 0 ? "spark" : "foam"; let m;
     if (kind === "leaf") { m = new THREE.Mesh(new THREE.CircleGeometry(.035, 5), new THREE.MeshStandardMaterial({ color: SEASON === "autumn" ? [0xe8903a, 0xd9603a][k % 2] : [0x6aa85a, 0x8ac85a][k % 2], side: THREE.DoubleSide })); m.scale.y = .6; }
     else if (kind === "spark") m = new THREE.Mesh(new THREE.PlaneGeometry(.03, .03), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }));
-    else { m = new THREE.Mesh(new THREE.CircleGeometry(.018 + rnd(k) * .02, 6), foamMat); m.scale.y = .6 + rnd(k + 1) * .6; }
+    else { m = new THREE.Mesh(new THREE.PlaneGeometry(.012 + rnd(k) * .01, .07 + rnd(k + 1) * .09), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .7, depthWrite: false })); }
     m.rotation.x = -Math.PI / 2; g.add(m); const f = { m, kind, k }; rivSpawn(f, true); rivFx.push(f); } }
-function rivSpawn(f, anywhere) { const c = rivCells[Math.floor(Math.random() * rivCells.length)]; f.cell = c; f.prev = -1; f.u = anywhere ? Math.random() : 0; f.side = (Math.random() - .5) * .28; f.t = 0; rivPickNext(f); }
-function rivPickNext(f) { const opts = DIRS.map(d => nbr(f.cell, d)).filter(j => j >= 0 && j !== f.prev && rivIsRiv(j) && rivCells.includes(j)); f.next = opts.length ? opts[Math.floor(Math.random() * opts.length)] : -1; }
+function rivSpawn(f, anywhere) { const maxD = Math.max(...rivCells.map(c => rivDist[c] || 0)); const pool = anywhere ? rivCells : rivCells.filter(c => (rivDist[c] || 0) >= maxD - 1); const c = pool[Math.floor(Math.random() * pool.length)]; f.cell = c; f.prev = -1; f.u = anywhere ? Math.random() : 0; f.side = (Math.random() - .5) * .28; f.t = 0; rivPickNext(f); }
+function rivPickNext(f) { const here = rivDist[f.cell] ?? 0; const opts = DIRS.map(d => nbr(f.cell, d)).filter(j => j >= 0 && rivDist[j] !== undefined && rivDist[j] < here); f.next = opts.length ? opts[Math.floor(Math.random() * opts.length)] : -1; }
 function animateRiver(dt, t) { if (!rivFx.length) return; rivFx = rivFx.filter(f => f.m.parent);
-  rivFx.forEach(f => { const sp = f.kind === "leaf" ? .22 : .35; f.u += dt * sp; f.t += dt;
+  rivFx.forEach(f => { const sp = f.kind === "leaf" ? .45 : f.kind === "spark" ? .6 : .8 + (f.k % 4) * .08; f.u += dt * sp; f.t += dt;
     if (f.u >= 1) { if (f.next < 0) { rivSpawn(f, false); } else { f.prev = f.cell; f.cell = f.next; f.u -= 1; rivPickNext(f); } }
-    const [ax, az] = cell(f.cell), [bx, bz] = f.next >= 0 ? cell(f.next) : [ax + (ax - (f.prev >= 0 ? cell(f.prev)[0] : ax)), az + (az - (f.prev >= 0 ? cell(f.prev)[1] : az))];
+    const [ax, az] = cell(f.cell), ed = DIRS.find(d => nbr(f.cell, d) === -1), [bx, bz] = f.next >= 0 ? cell(f.next) : ed ? [ax + ed[0] * CS * .9, az + ed[1] * CS * .9] : [ax + (ax - (f.prev >= 0 ? cell(f.prev)[0] : ax)), az + (az - (f.prev >= 0 ? cell(f.prev)[1] : az))];
     const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz) || 1, wob = Math.sin(t * 2 + f.k) * .03;
     f.m.position.set(ax + dx * f.u - dz / L * (f.side + wob), TOP + (rivH[f.cell] || 0) * HH + .052, az + dz * f.u + dx / L * (f.side + wob));
     if (f.kind === "leaf") f.m.rotation.z = t * .8 + f.k; else if (f.kind === "spark") { const s = Math.max(0, Math.sin(t * 5 + f.k * 1.7)); f.m.material.opacity = (1 - env.dark * .7) * s * s; f.m.rotation.z = t; }
-    else f.m.material.opacity = .55 + Math.sin(t * 3 + f.k) * .25; }); }
+    else { f.m.rotation.z = Math.atan2(dx, dz); f.m.material.opacity = (.35 + .35 * Math.sin(Math.min(1, f.u) * Math.PI)) * (1 - env.dark * .5); } }); }
 function fillCity(g, city, isl = 0, user = {}, full = true) {
   if (full) { rivCells = []; rivFx = []; }
   const built = new Set(), prev = full ? prevBuilt : null; if (full) prevBuilt = { isl, set: built };
@@ -2284,5 +2287,5 @@ function nearby() {
   return { water: Math.max(0, 1 - dw / (walkMode ? 2.2 : 4)) * near, crowd: Math.max(0, 1 - dc / (walkMode ? 1.8 : 4)) * near };
 }
 function freeSpot() { const occ = covered(curCity); for (let n = 0; n < 60; n++) { const i = Math.floor(Math.random() * SIZE * SIZE); if (!occ.has(i) && !waterCells.has(i)) { const [x, z] = cell(i); return { x: +x.toFixed(2), z: +z.toFixed(2) }; } } return { x: 0, z: HALF - .6 }; }
-window.World = { stargaze: () => showConstellation(), puddles: () => puddleG.children.map(p => [p.position.x, p.position.z]), resName: (isl, i) => resName(isl, i), resAvatarThumb: (isl, i) => avatarThumb(randAvatar(resSeed(isl, i))), isOpen: id => isOpen(id), randAvatar: k => randAvatar(k), fest: () => festToday(), visitor: () => todaysVisitor(), emote, setGifts, freeSpot, nearby, show, petThumb, showRoom, leaveRoom, drawBoard, setWalk, thumb, avatarThumb, setGuests, walkerPos, walkToIsland, isWalking: () => walkMode, env: () => ({ ...env }) };
+window.World = { riverDebug: () => ({ cells: rivCells.length, fx: rivFx.length, dist: rivCells.map(c => rivDist[c]) }), stargaze: () => showConstellation(), puddles: () => puddleG.children.map(p => [p.position.x, p.position.z]), resName: (isl, i) => resName(isl, i), resAvatarThumb: (isl, i) => avatarThumb(randAvatar(resSeed(isl, i))), isOpen: id => isOpen(id), randAvatar: k => randAvatar(k), fest: () => festToday(), visitor: () => todaysVisitor(), emote, setGifts, freeSpot, nearby, show, petThumb, showRoom, leaveRoom, drawBoard, setWalk, thumb, avatarThumb, setGuests, walkerPos, walkToIsland, isWalking: () => walkMode, env: () => ({ ...env }) };
 if (window.render) window.render();
