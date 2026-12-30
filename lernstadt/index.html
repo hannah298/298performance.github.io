@@ -1355,17 +1355,20 @@ function drawSeason(){const d=new Date(),ym=ymOf(d),end=new Date(d.getFullYear()
   $("#hall").innerHTML=hall.map(t=>`<div>${window.World?`<img alt="" src="${World.thumb("trophy"+t.r)}">`:""}<br><b>${esc(t.name)}</b><br>${MONTHS[+t.m.slice(5)-1].slice(0,3)} ${t.m.slice(2,4)}</div>`).join("")||"<span class='muted'>Noch keine Pokale vergeben.</span>"}
 
 // ---------- Haustier ----------
-const PET_TYPES=[["cat","Katze"],["dog","Hund"],["bunny","Hase"],["fox","Fuchs"],["panda","Panda"],["axolotl","Axolotl"]];
+const PET_TYPES=[["cat","Katze"],["dog","Hund"],["bunny","Hase"],["fox","Fuchs"],["panda","Panda"],["axolotl","Axolotl"],["hedgehog","Igel"],["parrot","Papagei"],["turtle","Schildkröte"],["penguin","Pinguin"],["owl","Eule"]];
 function petView(u){const p=u&&u.pet;if(!p)return null;const grown=u.totalMin-(p.born||0);const lastAt=p.last||((u.sessions||[])[0]||{}).at||0;
   return{type:p.type,stage:grown<300?0:grown<1500?1:2,sad:Date.now()-lastAt>2*864e5}}
+let petPick=false;
 function drawPet(){const p=me.pet,el=$("#petCard");if(!window.World){el.textContent="";return}
-  if(!p){el.innerHTML=`<p class="muted">Such dir ein Haustier aus! Es folgt dir durch deine Welt und wächst, wenn du lernst. Lernst du 2 Tage nicht, wird es traurig.</p><div class="petpick">${PET_TYPES.map(([t,n])=>`<div style="text-align:center;font-size:12px"><img alt="" data-pet="${t}" src="${World.petThumb({type:t})}"><br>${n}</div>`).join("")}</div>`;
-    $$("#petCard [data-pet]").forEach(i=>i.onclick=()=>{const n=prompt("Wie soll dein Haustier heißen?",PET_TYPES.find(x=>x[0]===i.dataset.pet)[1]);if(!n)return;
+  if(!p||petPick){el.innerHTML=(p?`<p class="muted">Welches Tier soll ${esc(p.name)} sein? Name und Wachstum bleiben gleich. <a href="#" id="petCancel">Abbrechen</a></p>`:"")+`<p class="muted">Such dir ein Haustier aus! Es folgt dir durch deine Welt und wächst, wenn du lernst. Lernst du 2 Tage nicht, wird es traurig.</p><div class="petpick">${PET_TYPES.map(([t,n])=>`<div style="text-align:center;font-size:12px"><img alt="" data-pet="${t}" src="${World.petThumb({type:t})}"><br>${n}</div>`).join("")}</div>`;
+    if($("#petCancel"))$("#petCancel").onclick=e=>{e.preventDefault();petPick=false;drawPet()};
+    $$("#petCard [data-pet]").forEach(i=>i.onclick=()=>{if(p){p.type=i.dataset.pet;petPick=false;save();sfx("chime");toast(p.name+" sieht jetzt anders aus!");return drawPet()}const n=prompt("Wie soll dein Haustier heißen?",PET_TYPES.find(x=>x[0]===i.dataset.pet)[1]);if(!n)return;
       me.pet={type:i.dataset.pet,name:n.trim().slice(0,20),born:me.totalMin,last:Date.now()};save();sfx("chime");toast(n+" wohnt jetzt in deiner Welt!")});return}
   const v=petView(me),grown=me.totalMin-(p.born||0),next=v.stage===0?300:v.stage===1?1500:null;
   el.innerHTML=`<div class="petbox"><img alt="" src="${World.petThumb({type:p.type})}"><div><b style="font-size:18px">${esc(p.name)}</b><br><span class="muted">${["Baby","Jung","Ausgewachsen"][v.stage]} · ${v.sad?"vermisst dich – lern was!":"glücklich"}</span>
     ${next?`<div class="meter" style="width:180px"><div style="width:${grown/next*100}%"></div></div><span class="muted" style="font-size:12px">wächst nach ${hm(next-grown)} Lernen</span>`:""}
-    <br><a href="#" id="petRename" class="muted">umbenennen</a></div></div>`;
+    <br><a href="#" id="petRename" class="muted">umbenennen</a> · <a href="#" id="petSwap" class="muted">anderes Tier</a></div></div>`;
+  $("#petSwap").onclick=e=>{e.preventDefault();petPick=true;drawPet()};
   $("#petRename").onclick=e=>{e.preventDefault();const n=prompt("Neuer Name:",p.name);if(n){p.name=n.trim().slice(0,20);save()}}}
 
 // ---------- Reaktionen & Geschenke ----------
