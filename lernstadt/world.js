@@ -744,7 +744,30 @@ function paintModel(m, pt) { // Wand- und Dachfarbe
     if (pt.wall && hx === wall && o.geometry.type === "BoxGeometry") o.material = M(new THREE.Color(pt.wall).getHex());
     if (pt.roof && roofC != null && hx === roofC && o.geometry.type === "ConeGeometry") o.material = M(new THREE.Color(pt.roof).getHex()); });
 }
+
+// ---------- Blick durchs Fenster: nachts sieht man Möbel und Leute drinnen ----------
+const peekCache = {}, PEEK_MATS = [];
+const hx = c => "#" + (c >>> 0).toString(16).padStart(6, "0");
+function peekTex(seed, av) { const k = seed % 6 + "|" + (av ? JSON.stringify(av) : ""); if (peekCache[k]) return peekCache[k];
+  const cv = document.createElement("canvas"); cv.width = 96; cv.height = 64; const x = cv.getContext("2d");
+  const g0 = x.createRadialGradient(40, 24, 4, 48, 32, 60); g0.addColorStop(0, "#ffe9b0"); g0.addColorStop(1, "#e6a65a"); x.fillStyle = g0; x.fillRect(0, 0, 96, 64);
+  x.fillStyle = "#c98a4a"; x.fillRect(0, 50, 96, 14); // Boden
+  const v = seed % 6, dk = "rgba(90,50,30,.75)";
+  x.fillStyle = dk; if (v === 0 || v === 3) { x.fillRect(6, 18, 18, 34); for (let r = 0; r < 3; r++) x.fillRect(6, 22 + r * 10, 18, 2); } // Regal
+  if (v === 1 || v === 4) { x.fillRect(56, 38, 34, 12); x.fillRect(56, 30, 6, 20); x.fillRect(84, 30, 6, 20); } // Sofa
+  if (v === 2 || v === 5) { x.fillRect(64, 36, 22, 3); x.fillRect(66, 39, 3, 11); x.fillRect(81, 39, 3, 11); } // Tisch
+  x.fillRect(80, 14, 2, 36); x.beginPath(); x.moveTo(74, 16); x.lineTo(88, 16); x.lineTo(84, 8); x.lineTo(78, 8); x.fill(); // Stehlampe
+  x.fillStyle = "rgba(255,240,180,.9)"; x.beginPath(); x.arc(81, 14, 5, 0, Math.PI * 2); x.fill();
+  if (av || seed % 2 === 0) { const sk = hx(SKIN[(av || {}).skin] || 0xf1c27d), hr = hx(HAIR[(av || {}).hair] || [0x6b4423, 0x2b2b33, 0xf2d16b][seed % 3]), tp = hx(TOPS[(av || {}).top] || [C.coral, C.blue, C.mint, C.purple][seed % 4]);
+    const px = av ? 42 : 34 + (seed % 3) * 8; x.fillStyle = tp; x.beginPath(); x.roundRect(px - 9, 32, 18, 22, 6); x.fill(); x.fillStyle = sk; x.beginPath(); x.arc(px, 24, 8, 0, Math.PI * 2); x.fill();
+    x.fillStyle = hr; x.beginPath(); x.arc(px, 21, 8.5, Math.PI, 0); x.fill(); }
+  if (av) { x.fillStyle = "rgba(255,255,255,.85)"; x.font = "bold 9px sans-serif"; x.textAlign = "center"; x.fillText("Zuhause", 48, 61); }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return peekCache[k] = t; }
+function addPeek(m, seed, av) { const wins = []; m.updateMatrixWorld(true); m.traverse(o => { if (o.isMesh && WIN_MATS.includes(o.material) && o.geometry.parameters && o.geometry.parameters.depth !== undefined && o.geometry.parameters.depth < .05) wins.push(o); });
+  wins.forEach((o, k) => { const P = o.geometry.parameters, mat = new THREE.MeshBasicMaterial({ map: peekTex(seed + k, k === 0 ? av : null), transparent: true, opacity: 0, depthWrite: false });
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(P.width * .92, P.height * .9), mat); pl.position.z = P.depth / 2 + .004; pl.userData.peek = 1; o.add(pl); PEEK_MATS.push(mat); }); }
 function fillCity(g, city, isl = 0, user = {}, full = true) {
+  const ownHome = city.findIndex(id => id && catOf(id) === "house");
   const rot = user.rot || {}, ground = user.ground || {}; city = city || [];
   const gOf = i => ground[isl + ":" + i] || (city[i] === "road" ? "path" : null);
   const isRoadFor = t0 => i => { if (i < 0) return false; const t = gOf(i); return !!t && t !== "steps" && groupOf(t) === groupOf(t0); }, isRoad = isRoadFor("path");
@@ -765,7 +788,7 @@ function fillCity(g, city, isl = 0, user = {}, full = true) {
     const LINKS = { fence: ["fence"], hedge: ["hedge"], wall: ["wall", "gate"], gate: ["wall", "gate"] };
     const key = isl + ":" + i, links = LINKS[id] ? DIRS.filter(d => { const j = nbr(i, d); return j >= 0 && LINKS[id].includes(city[occ0.get(j)]); }) : null;
     const cr = id.startsWith("crop_") ? Math.max(0, (user.totalMin || 0) - ((user.crops || {})[key] ?? (user.totalMin || 0))) : 0;
-    const m = links ? linkModel(id, links) : id.startsWith("crop_") ? cropModel(id, cr >= CROP_MIN[id] ? 2 : cr >= CROP_MIN[id] / 2 ? 1 : 0) : MODELS[id](); seasonize(m, id); if ((user.paint || {})[key]) paintModel(m, user.paint[key]); lightWindows(m, i);
+    const m = links ? linkModel(id, links) : id.startsWith("crop_") ? cropModel(id, cr >= CROP_MIN[id] ? 2 : cr >= CROP_MIN[id] / 2 ? 1 : 0) : MODELS[id](); seasonize(m, id); if ((user.paint || {})[key]) paintModel(m, user.paint[key]); lightWindows(m, i); if (full && catOf(id) === "house") addPeek(m, i + isl * 7, isl === 0 && i === ownHome ? (user.avatar || {}) : null);
     const off = (user.off || {})[key] || [0, 0]; const [x0, z0] = cen(i, id), x = x0 + off[0] * CS, z = z0 + off[1] * CS; const r = links ? 0 : rot[key];
     m.position.set(x, TOP + hl(i) * HH, z); m.scale.setScalar(links ? 1 : VSF(id)); m.rotation.y = r != null ? r * Math.PI / 2 : (id === "water" || id === "lilypond" ? 0 : ((i * 13) % 3 - 1) * .15);
     m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
@@ -810,7 +833,7 @@ function buildCity(city, theme, user = {}) {
   (city || []).forEach((id, i) => { if (id === "riverbridge") waterCells.delete(i); });
   (city || []).forEach((id, i) => { if (id === "stairs" || id === "ladder") stairInfo[i] = { d: ROT_DIR[((user.rot || {})[theme + ":" + i] || 0) % 4], h: hOf(i) }; });
   gridG.children.forEach(t => { t.position.y = TOP + .012 + hOf(t.userData.i) * HH; });
-  navSetup(city || [], theme, user); cityG.clear(); fillCity(cityG, city, theme, user); spawnLife(city || [], theme, user); collectFx(); spawnRiverFlies(); buildFest(theme);
+  navSetup(city || [], theme, user); PEEK_MATS.length = 0; cityG.clear(); fillCity(cityG, city, theme, user); spawnLife(city || [], theme, user); collectFx(); spawnRiverFlies(); buildFest(theme);
   if (theme !== curTheme) { curTheme = theme; baseG.clear(); makeBase(baseG, theme); }
 }
 // andere Inseln rund um die aktive verteilen
@@ -1462,6 +1485,7 @@ function animateNight(dt, t) { const outside = !inRoom && !isMini, kind = env.we
 function animateFx(dt, t) {
   const kind = env.weather ? env.weather.kind : "clear", day = env.dark < .45, outside = !inRoom && !isMini;
   if (kind === "rain" || kind === "storm") lastWet = Date.now();
+  for (let k = PEEK_MATS.length - 1; k >= 0; k--) { const mt = PEEK_MATS[k]; mt.opacity += ((env.dark > .55 ? .95 : 0) - mt.opacity) * Math.min(1, dt * 1.5); }
   WIN_MATS.forEach(m => { const on = env.dark > m.userData.th; m.emissiveIntensity += ((on ? 1.1 : 0) - m.emissiveIntensity) * Math.min(1, dt * 1.5); });
   flyG.visible = outside && env.dark > .5 && (SEASON === "summer" || SEASON === "spring") && !["rain", "storm", "snow"].includes(kind);
   if (flyG.visible) flyG.children.forEach((f, k) => { const [x, z, ph] = f.userData.base; f.position.set(x + Math.sin(t * .6 + ph) * .35, TOP + hOf(0) * 0 + .2 + Math.sin(t * 1.1 + ph * 2) * .12, z + Math.cos(t * .5 + ph) * .35); f.scale.setScalar(.6 + Math.max(0, Math.sin(t * 3 + ph * 5)) * .8); });
@@ -1609,7 +1633,7 @@ Object.assign(MODELS, {
 });
 
 // ---------- Haustier ----------
-const PETS = { cat: 0xf2a65a, dog: 0xc89a6a, bunny: 0xf4f0ea, fox: 0xf07a3a, panda: 0xffffff, axolotl: 0xf6a6c1 };
+const PETS = { cat: 0xf2a65a, dog: 0xc89a6a, bunny: 0xf4f0ea, fox: 0xf07a3a, panda: 0xffffff, axolotl: 0xf6a6c1, hedgehog: 0xc8a882, parrot: 0x4ac06a, turtle: 0x7ab06a, penguin: 0x3a3e52, owl: 0xb08a5a };
 function makePet(p = {}) {
   const type = PETS[p.type] ? p.type : "cat", col = PETS[type], g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
   const dark = 0x333344, body = ball(.1, col, 0, .1, 0, 1); body.scale.set(.85, .8, 1.15);
@@ -1621,9 +1645,18 @@ function makePet(p = {}) {
   if (type === "bunny") [-1, 1].forEach(s => { const e = box(.035, .14, .025, col, 0); e.position.set(s * .03, .34, .08); e.rotation.z = s * .15; inner.add(e); });
   if (type === "panda") { [-1, 1].forEach(s => { inner.add(ball(.03, dark, s * .06, .29, .08), ball(.025, dark, s * .035, .22, .17)); }); }
   if (type === "axolotl") [-1, 1].forEach(s => [0, 1, 2].forEach(k => { const f = box(.015, .07, .015, 0xe06a96, 0); f.position.set(s * .09, .21 + (k - 1) * .035, .08); f.rotation.z = s * (1 + (k - 1) * .4); inner.add(f); }));
+  if (type === "hedgehog") { for (let k = 0; k < 14; k++) { const a = (k % 7) / 6 * Math.PI - Math.PI / 2, r = k < 7 ? 0 : 1, sp = roof(.022, .09, 0x6a5040, 0, 4); sp.position.set(Math.sin(a) * .08, .14 + Math.cos(a) * .06 + r * .02, -.03 - r * .06); sp.rotation.x = -.9 - r * .3; sp.rotation.z = -a * .8; inner.add(sp); } inner.add(ball(.03, 0xf0d8b8, 0, .19, .16)); }
+  if (type === "parrot") { body.scale.set(.75, 1.05, .8); inner.add(ball(.05, 0xffd23a, 0, .14, .07), at(roof(.025, .06, 0xffb030, 0, 4), 0, .2, .19)); inner.children[inner.children.length - 1].rotation.x = Math.PI / 2;
+    const wings = []; [-1, 1].forEach(s0 => { const w = box(.02, .1, .14, 0x2a8ad0, 0); w.position.set(s0 * .085, .12, -.01); inner.add(w); wings.push(w); }); g.userData.wings = wings; g.userData.flyer = 1;
+    const tl = box(.03, .02, .16, 0xe04a3a, 0); tl.position.set(0, .07, -.14); tl.rotation.x = .5; inner.add(tl); }
+  if (type === "turtle") { body.material = M(0xf0d8a0); body.scale.set(.9, .5, 1.1); body.position.y = .06; const shell = new THREE.Mesh(new THREE.SphereGeometry(.12, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), M(0x5a8a4a)); shell.position.y = .07; shell.scale.set(1, .8, 1.15); inner.add(shell);
+    for (let k = 0; k < 5; k++) inner.add(ball(.025, 0x86b06a, Math.cos(k * 1.26) * .06, .15, Math.sin(k * 1.26) * .07)); head.position.set(0, .1, .15); head.scale.setScalar(.6); g.userData.slow = 1; }
+  if (type === "penguin") { body.scale.set(.8, 1.15, .8); inner.add(ball(.07, 0xffffff, 0, .11, .05), at(roof(.02, .05, 0xffa030, 0, 4), 0, .2, .18), ball(.022, 0xffa030, -.04, .01, .04), ball(.022, 0xffa030, .04, .01, .04)); inner.children[inner.children.length - 3].rotation.x = Math.PI / 2; g.userData.waddle = 1; }
+  if (type === "owl") { body.scale.set(.95, 1.1, .85); head.position.set(0, .22, .04); inner.add(ball(.032, 0xffffff, -.035, .23, .11), ball(.032, 0xffffff, .035, .23, .11), at(roof(.015, .04, 0xffb030, 0, 4), 0, .2, .13), ear(-.05, .05, col, .02), ear(.05, .05, col, .02)); inner.children[inner.children.length - 3].rotation.x = Math.PI;
+    const wings = []; [-1, 1].forEach(s0 => { const w = box(.02, .12, .12, 0x8a6a40, 0); w.position.set(s0 * .09, .12, 0); inner.add(w); wings.push(w); }); g.userData.wings = wings; g.userData.flyer = 1; }
   inner.add(ball(.015, dark, -.03, .23, .175), ball(.015, dark, .03, .23, .175), ball(.014, C.pink, 0, .2, .185));
-  const tail = type === "bunny" ? ball(.04, 0xffffff, 0, .12, -.12) : type === "fox" ? at(ball(.06, col, 0, 0, 0, 1), 0, .15, -.15) : box(.03, .03, .16, col, 0);
-  if (type !== "bunny" && type !== "fox") { tail.position.set(0, .16, -.15); tail.rotation.x = .6; } inner.add(tail); g.userData.tail = tail;
+  const tail = type === "bunny" || type === "hedgehog" || type === "turtle" ? ball(.025, col, 0, .08, -.13) : type === "penguin" || type === "owl" || type === "parrot" ? ball(.01, col, 0, .1, -.08) : type === "fox" ? at(ball(.06, col, 0, 0, 0, 1), 0, .15, -.15) : box(.03, .03, .16, col, 0);
+  if (!["bunny", "fox", "hedgehog", "turtle", "penguin", "owl", "parrot"].includes(type)) { tail.position.set(0, .16, -.15); tail.rotation.x = .6; } inner.add(tail); g.userData.tail = tail;
   const st = Math.min(2, p.stage || 0); g.scale.setScalar([.75, 1, 1.25][st]);
   if (p.sad) { const tear = ball(.018, 0x7fc8ff, .05, .2, .17); inner.add(tear); g.userData.tear = tear; head.position.y -= .02; }
   else if (st >= 2) inner.add(at(roof(.04, .05, C.yellow, 0, 5), 0, .32, .08)); // kleines Krönchen für ausgewachsene
@@ -1649,13 +1682,15 @@ function animatePet(dt, t) {
   const zz = petHolder.userData.zzz; if (zz) { zz.visible = sleepy && petHolder.position.distanceTo(basket.position) < .15; zz.children.forEach(sp => { const p = (t * .4 + sp.userData.k / 3) % 1; sp.position.set(.05 + p * .12, .25 + p * .35, 0); sp.material.opacity = 1 - p; }); }
   if (sleepy) { const dx = basket.position.x - petHolder.position.x, dz = basket.position.z - petHolder.position.z, d = Math.hypot(dx, dz);
     if (d > .04) { petHolder.position.x += dx / d * dt * .8; petHolder.position.z += dz / d * dt * .8; petHolder.rotation.y = Math.atan2(dx, dz); m.userData.inner.position.y = Math.abs(Math.sin(t * 9)) * .04; }
-    else { petHolder.position.copy(basket.position); petHolder.position.y += .04; m.userData.inner.position.y = 0; m.userData.inner.scale.y = .8 + Math.sin(t * 1.5) * .04; }
+    else { petHolder.position.copy(basket.position); petHolder.position.y += .04; m.userData.inner.position.y = 0; m.position.y = 0; if (m.userData.wings) m.userData.wings.forEach(w => w.rotation.z = 0); m.userData.inner.scale.y = .8 + Math.sin(t * 1.5) * .04; }
     if (petHolder.parent !== root) root.add(petHolder); return; }
   m.userData.inner.scale.y = 1;
   const back = new THREE.Vector3(-.3, 0, -.25).applyAxisAngle(new THREE.Vector3(0, 1, 0), lead.rotation.y);
   const tx = lead.position.x + back.x, tz = lead.position.z + back.z;
   const dx = tx - petHolder.position.x, dz = tz - petHolder.position.z, d = Math.hypot(dx, dz), sad = petHolder.userData.sad;
-  if (d > .06) { const sp = (sad ? 1 : 1.7) * Math.min(1, d); petHolder.position.x += dx / d * dt * sp * 1.4; petHolder.position.z += dz / d * dt * sp * 1.4; petHolder.rotation.y = Math.atan2(dx, dz);
+  const U = m.userData; if (U.flyer) { const hov = .35 + Math.sin(t * 2) * .05; m.position.y += (hov - m.position.y) * Math.min(1, dt * 3); U.wings.forEach((w, k) => w.rotation.z = (k ? -1 : 1) * (.3 + Math.abs(Math.sin(t * (U.flyer && d > .06 ? 22 : 9))) * .9)); }
+  if (U.waddle) m.rotation.z = d > .06 ? Math.sin(t * 12) * .18 : 0;
+  if (d > .06) { const sp = (sad ? 1 : 1.7) * Math.min(1, d) * (U.slow ? .35 : 1); petHolder.position.x += dx / d * dt * sp * 1.4; petHolder.position.z += dz / d * dt * sp * 1.4; petHolder.rotation.y = Math.atan2(dx, dz);
     m.userData.inner.position.y = sad ? 0 : Math.abs(Math.sin(t * 11)) * .06; }
   else m.userData.inner.position.y = sad ? 0 : Math.max(0, Math.sin(t * 3)) * .03;
   if (m.userData.tail) m.userData.tail.rotation.y = Math.sin(t * (sad ? 1.5 : 6)) * (sad ? .15 : .5);
