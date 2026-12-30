@@ -690,6 +690,16 @@ function nbr(i, d) { const x = i % SIZE + d[0], z = Math.floor(i / SIZE) + d[1];
 const GROUND_COL = { sand: 0xf0d9a0, meadow: 0xa6dc7a, soil: 0x8f6440, path: C.path, cobble: 0xcac3b8, sidewalk: 0xdcdad6, boardwalk: 0xb07a4a, flowerpath: 0xe8d6b0, street: 0x5a5c66, rail: 0x9a9086 };
 const WALKG = new Set(["path", "cobble", "sidewalk", "boardwalk", "flowerpath", "steps"]);
 const groupOf = t => t === "street" || t === "rail" ? t : WALKG.has(t) ? "walk" : t;
+// weiche, runde Uferböschung: Querschnitt steigt vom Wasser sanft an und läuft flach in den Boden aus
+const bankMats = {};
+function bankMat() { const T = THEMES[curTheme] || THEMES[0], k = T.top; return bankMats[k] || (bankMats[k] = MT(T.top, curTheme === 2 || curTheme === 7 ? TEX_STONE : TEX_GRASS)); }
+function bankShape() { const sh = new THREE.Shape(); sh.moveTo(-.16, -.002); // innen (Wasserseite)
+  sh.bezierCurveTo(-.15, .05, -.1, .085, -.04, .085); sh.bezierCurveTo(.03, .085, .09, .03, .2, -.002); sh.lineTo(-.16, -.002); return sh; }
+function bankMound(len) { const g = new THREE.Group(); const geo = new THREE.ExtrudeGeometry(bankShape(), { depth: len, bevelEnabled: false, curveSegments: 10 }); geo.translate(0, 0, -len / 2);
+  const m = new THREE.Mesh(geo, bankMat()); m.rotation.y = Math.PI / 2; m.receiveShadow = true; g.add(m);
+  const mud = new THREE.Mesh(new THREE.ExtrudeGeometry((() => { const sh = new THREE.Shape(); sh.moveTo(-.16, -.002); sh.bezierCurveTo(-.155, .03, -.14, .05, -.12, .06); sh.lineTo(-.12, -.002); return sh; })(), { depth: len, bevelEnabled: false, curveSegments: 6 }).translate(0, 0, -len / 2), M(0xa88a5a)); mud.rotation.y = Math.PI / 2; mud.position.y = .001; g.add(mud);
+  return g; }
+function bankCap() { const m = new THREE.Mesh(new THREE.SphereGeometry(.18, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), bankMat()); m.scale.y = .47; m.receiveShadow = true; return m; }
 function makeGround(type, i, isRoad) {
   const g = new THREE.Group(); const [x, z] = cell(i); g.position.set(x, TOP, z);
   const col = GROUND_COL[type] || C.path;
@@ -704,8 +714,9 @@ function makeGround(type, i, isRoad) {
     const deep = new THREE.Mesh(new THREE.CylinderGeometry(w * .28, w * .28, .047, 14), waterMat2); deep.position.y = .023; g.add(deep);
     DIRS.forEach(d => { if (!isRoad(nbr(i, d))) return; const dp = new THREE.Mesh(new THREE.BoxGeometry(d[0] ? .5 : w * .56, .047, d[0] ? w * .56 : .5), waterMat2); dp.position.set(d[0] * .25, .023, d[1] * .25); g.add(dp); });
     DIRS.forEach((d, di) => { if (isRoad(nbr(i, d))) return; const across = d[0] ? [0, 1] : [1, 0];
-      const bankM = new THREE.Mesh(new THREE.CylinderGeometry(.07, .09, 1.04, 8, 1), M(0xb89a6a)); bankM.rotation.set(d[0] ? Math.PI / 2 : 0, 0, d[0] ? 0 : Math.PI / 2); bankM.position.set(d[0] * .46, .05, d[1] * .46); bankM.scale.set(1, 1, 1); g.add(bankM);
-      const lip = new THREE.Mesh(new THREE.BoxGeometry(d[0] ? .1 : 1.04, .04, d[0] ? 1.04 : .1), M(GROUND_COL.grass || 0x8ac85a)); lip.position.set(d[0] * .5, .11, d[1] * .5); g.add(lip);
+      const len = 1 + (isRoad(nbr(i, [across[0], across[1]])) ? 0 : 0) , bk = bankMound(len); bk.rotation.y = Math.atan2(-d[0], -d[1]); bk.position.set(d[0] * .5, 0, d[1] * .5); g.add(bk);
+      // runde Ecke, wenn auch die Nachbarseite Ufer hat
+      DIRS.forEach(e => { if (e[0] === d[0] && e[1] === d[1]) return; if (Math.abs(e[0]) === Math.abs(d[0])) return; if (isRoad(nbr(i, e))) return; const cap = bankCap(); cap.position.set(d[0] * .5 + e[0] * .5, 0, d[1] * .5 + e[1] * .5); g.add(cap); });
       for (let k = 0; k < 3; k++) { const t = (rnd(i * 7 + di * 3 + k) - .5) * .8, r = .05 + rnd(i + k + di) * .04; const st = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), M(k % 2 ? 0x9a9488 : 0xb8b2a6)); st.position.set(d[0] * .38 + across[0] * t, .05, d[1] * .38 + across[1] * t); st.scale.y = .7; st.rotation.y = k; g.add(st);
         const foam = new THREE.Mesh(new THREE.RingGeometry(r * .9, r * 1.4, 10), foamRingMat); foam.rotation.x = -Math.PI / 2; foam.position.set(st.position.x, .048, st.position.z); foam.userData.foamRing = k + i; g.add(foam); }
       if (rnd(i * 5 + di) < .45) for (let k = 0; k < 4; k++) { const t = (rnd(i * 11 + di + k) - .5) * .7, hh = .12 + rnd(i + k * 3) * .1; g.add(at(cyl(.006, .008, hh, 0x7fae5a, 4, 0), d[0] * .43 + across[0] * t, hh / 2 + .04, d[1] * .43 + across[1] * t)); if (k % 2 === 0) g.add(at(cyl(.014, .014, .05, 0x8a5a3a, 6, 0), d[0] * .43 + across[0] * t, hh + .04, d[1] * .43 + across[1] * t)); } });
@@ -780,8 +791,7 @@ function addRiverFall(g, i, d) {
   const ch = new THREE.Mesh(new THREE.BoxGeometry(d[0] ? len : CS * .8, .045, d[0] ? CS * .8 : len), waterMat); ch.position.set(mx, TOP + .022, mz); g.add(ch);
   { const dp = new THREE.Mesh(new THREE.BoxGeometry(d[0] ? len : CS * .45, .047, d[0] ? CS * .45 : len), waterMat2); dp.position.set(mx, TOP + .023, mz); g.add(dp);
     [-1, 1].forEach(sd => { const ox = d[0] ? 0 : sd * CS * .46, oz = d[0] ? sd * CS * .46 : 0;
-      const bk2 = new THREE.Mesh(new THREE.CylinderGeometry(.035, .045, len, 8), M(0xb89a6a)); bk2.rotation.set(d[1] ? Math.PI / 2 : 0, 0, d[0] ? Math.PI / 2 : 0); bk2.position.set(mx + ox, TOP + .05, mz + oz); g.add(bk2);
-      const lp = new THREE.Mesh(new THREE.BoxGeometry(d[0] ? len : .05, .04, d[0] ? .05 : len), M(GROUND_COL.grass || 0x8ac85a)); lp.position.set(mx + ox * 1.08, TOP + .11, mz + oz * 1.08); g.add(lp); }); }
+      const bk2 = bankMound(len / CS); bk2.scale.set(CS, 1, CS); bk2.rotation.y = d[0] ? Math.atan2(0, -sd) : Math.atan2(-sd, 0); bk2.position.set(mx + (d[0] ? 0 : sd * CS * .5), TOP, mz + (d[0] ? sd * CS * .5 : 0)); g.add(bk2); }); }
   // gebogene Kante: das Wasser fließt sichtbar über den Rand
   const rot = Math.atan2(d[0], d[1]), lipG = new THREE.Group(); lipG.position.set(ex, TOP + .045, ez); lipG.rotation.y = rot; g.add(lipG);
   const curve = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, CS * .8, 12, 1, true, 0, Math.PI / 2), fallMat); curve.rotation.z = Math.PI / 2; curve.rotation.y = 0; curve.position.set(0, -.09, -.0); curve.rotation.set(0, 0, Math.PI / 2); lipG.add(curve);
