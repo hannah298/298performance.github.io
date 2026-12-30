@@ -248,7 +248,6 @@
   <button data-v="stadt">Stadt</button>
   <button data-v="plan">Plan</button>
   <button data-v="seminar">Seminar</button>
-  <button data-v="spiele">Spiele</button>
   <button data-v="battle">Battle</button>
   <button data-v="profil">Profil</button>
 </nav>
@@ -396,11 +395,6 @@
   </section>
 
   <!-- PROFIL -->
-  <section id="v-spiele" class="hidden">
-    <div class="card"><h2>Aufweck-Spiele</h2><div class="muted" id="gSub" style="margin-bottom:10px"></div><div id="gList"></div></div>
-    <div id="gArea"></div>
-    <div class="card"><h2>Heute in der Gruppe</h2><div id="gBoard" class="muted"></div></div>
-  </section>
   <section id="v-profil" class="hidden">
     <div class="card"><h2 id="pName"></h2><div id="pStats"></div><button class="btn ghost" id="btnTut" style="margin-top:10px">Einführung nochmal ansehen</button></div>
     <div class="card">
@@ -1299,7 +1293,6 @@ setInterval(()=>{if(me){settle();if(view==="battle")drawDuels()}},60000);
 // ---------- Render ----------
 function render(){
   if(!me)return;
-  if(view==="spiele"&&window.Games)Games.draw();
   const inv=Object.values(duels).filter(d=>d.status==="pending"&&d.b===myId()).length;
   $('#nav [data-v=battle]').textContent="Battle"+(inv?` (${inv})`:"");
   const L=level(me.totalMin),lo=30*(L-1)**2,hi=30*L**2;
@@ -1853,7 +1846,6 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",
 function toast(t){if(/gekauft|gehört jetzt dir/.test(t))sfx("coin");const e=$("#toast");e.textContent=t;e.classList.add("show");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("show"),2600)}
 renderTech();autoLogin();
 </script>
-<script src="games.js"></script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <script type="module" src="world.js"></script>
 </body>
