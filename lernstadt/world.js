@@ -1006,7 +1006,7 @@ function fillCity(g, city, isl = 0, user = {}, full = true) {
       if (cat0 === "house") houseDetails(g, x, TOP + hl(i) * HH, z, i, m.rotation.y);
       if (cat0 === "plant" && !/^(water|lilypond|mossstone|reeds)$/.test(id)) { m.userData.wind = i * 1.7; m.userData.windH = DECID.has(id) || /pine|palm|birch|oak|willow|maple|cherry|apple|tree|bamboo/.test(id) ? 1 : .6; }
       if (prev && prev.isl === isl && !prev.set.has(key + id)) popIn(m, g); }
-    if (full) { const c1 = catOf(id); if ((c1 === "house" || c1 === "shop") && FPF(id) === 2) addGlowPad(g, x, TOP + hl(i) * HH, z, m.rotation.y, .9); if (OUTLINE() && (c1 === "house" || c1 === "shop" || c1 === "special")) addOutline(m); }
+    if (full) { const c1 = catOf(id); if ((c1 === "house" || c1 === "shop") && FPF(id) === 2) addGlowPad(g, x, TOP + hl(i) * HH, z, m.rotation.y, .9); }
     if (catOf(id) === "shop" && full) { const cs = closedSign(); cs.visible = !isOpen(id); m.add(cs); }
     if (SEASON === "winter" && !NOCAP.has(id)) snowCap(g, m);
   });
