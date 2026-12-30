@@ -2033,23 +2033,24 @@ function buildRoom(r, o) {
     items.forEach((id, i) => { (SPOTS[id] || []).forEach((sp, j) => {
       const must = j === 0 && (id === "f_couch" || id === "f_reception" || (id === "f_armchair" && items.includes("f_therachair") && !items.includes("f_couch")));
       if (!must && rnd(slot0 + i * 3.1 + j) > o.clients.fill) return; n++;
-      const a = makeAvatar(randAvatar(slot0 + i * 7 + j)); a.scale.setScalar(.85); const g = new THREE.Group(); g.add(a); if (sp[0] !== "lie" && !sp[2]) sitPose(a);
+      const a = makeAvatar(randAvatar(slot0 + i * 7 + j)); a.scale.setScalar(RAV); const g = new THREE.Group(); g.add(a); if (sp[0] !== "lie" && !sp[2]) sitPose(a);
       g.position.set(i % RS - RH + .5, .04, Math.floor(i / RS) - RH + .5); g.rotation.y = (rot[i] || 0) * Math.PI / 2;
       if (sp[0] === "lie") { a.rotation.set(0, 0, Math.PI / 2); a.position.set(.32, .5, 0); }
       else { a.position.set(sp[0], sp[2] ? 0 : .1, sp[1] + (sp[2] ? .3 : .12)); a.rotation.y = sp[2] ? Math.PI : 0; }
       roomG.add(g); a.userData.ph = rnd(i + j) * 6; roomG.userData.walkers.push({ a, idle: true }); }); });
-    if (o.clients.walk) { const a = makeAvatar(randAvatar(slot0 + 99)); a.scale.setScalar(.85); a.position.set(RH - .6, .04, RH - .5); roomG.add(a);
+    if (o.clients.walk) { const a = makeAvatar(randAvatar(slot0 + 99)); a.scale.setScalar(RAV); a.position.set(RH - .6, .04, RH - .5); roomG.add(a);
       roomG.userData.walkers.push({ a, pts: [[RH - .6, RH - .5], [0, RH - 1.2], [-1, .5], [1.2, .2], [0, RH - 1.2]], k: 0 }); }
     roomG.userData.clientCount = n;
   }
   if (o.students) { o.students.forEach((st, k) => { let sp = o.seats[k]; if (sp === undefined) return; if (typeof sp === "number") sp = { i: sp, dz: .42, ry: Math.PI };
-      const a = makeAvatar(st.avatar || {}); sitPose(a); a.position.set(sp.i % RS - RH + .5 + (sp.dx || 0), .04 + (sp.y || 0), Math.floor(sp.i / RS) - RH + .5 + (sp.dz || 0)); a.rotation.y = sp.ry ?? Math.PI; roomG.add(a);
+      const a = makeAvatar(st.avatar || {}); a.scale.setScalar(RAV); sitPose(a); a.position.set(sp.i % RS - RH + .5 + (sp.dx || 0), .04 + (sp.y || 0), Math.floor(sp.i / RS) - RH + .5 + (sp.dz || 0)); a.rotation.y = sp.ry ?? Math.PI; roomG.add(a);
       const lbl = nameTag(st.name, st.me); lbl.position.set(a.position.x, .95, a.position.z); roomG.add(lbl);
       if (st.say) { const b = bubble(st.say, 1.7); b.position.set(a.position.x, 1.35, a.position.z); roomG.add(b); } }); }
-  else if (o.avatar) { const a = makeAvatar(o.avatar); a.position.set(RH - 1, .04, RH - .6); a.rotation.y = -.5;
-    const tc = o.clients ? items.indexOf("f_therachair") : -1; if (tc >= 0) { const g = new THREE.Group(); g.position.set(tc % RS - RH + .5, .04, Math.floor(tc / RS) - RH + .5); g.rotation.y = (rot[tc] || 0) * Math.PI / 2; a.position.set(0, .1, .12); a.rotation.y = 0; g.add(a); roomG.add(g); } else roomG.add(a); roomG.userData.av = a; }
-  if (o.people) o.people.forEach(pp => { const a = makeAvatar(pp.avatar || {}); a.scale.setScalar(.85); if (pp.sit) sitPose(a); a.position.set(pp.x - RH + .5, .04 + (pp.y || 0), pp.z - RH + .5); a.rotation.y = pp.ry || 0; roomG.add(a);
-    if (pp.say) { const b = bubble(pp.say, 1.0); b.position.set(a.position.x, 1.35, a.position.z); roomG.add(b); } });
+  else if (o.avatar) { const a = makeAvatar(o.avatar); a.scale.setScalar(RAV); a.position.set(RH - 1, .04, RH - .6); a.rotation.y = -.5;
+    const tc = o.clients ? items.indexOf("f_therachair") : -1; if (tc < 0 && !o.clients) roomWander(a, r.items || [], 5); if (tc >= 0) { const g = new THREE.Group(); g.position.set(tc % RS - RH + .5, .04, Math.floor(tc / RS) - RH + .5); g.rotation.y = (rot[tc] || 0) * Math.PI / 2; a.position.set(0, .1, .12); a.rotation.y = 0; g.add(a); roomG.add(g); } else roomG.add(a); roomG.userData.av = a; }
+  if (o.people) o.people.forEach((pp, q) => { const a = makeAvatar(pp.avatar || {}); a.scale.setScalar(RAV); if (pp.sit) sitPose(a); a.position.set(pp.x - RH + .5, .04 + (pp.y || 0), pp.z - RH + .5); a.rotation.y = pp.ry || 0; roomG.add(a);
+    if (!pp.sit && !pp.stay) roomWander(a, r.items || [], q);
+    if (pp.say) { const b = bubble(pp.say, 1.0); b.position.set(a.position.x, 1.75, a.position.z); roomG.add(b); } });
   if (o.pet && o.pet.type) { const p = makePet(o.pet); p.position.set(RH - 1.6, .04, RH - .4); p.rotation.y = -.3; roomG.add(p); roomG.userData.pet = p; } else roomG.userData.pet = null;
 }
 let boardLines = ["", ""];
@@ -2089,12 +2090,28 @@ function animateRoom(t) {
   const p = roomG.userData.pet; if (p) p.userData.inner.position.y = Math.max(0, Math.sin(t * 3)) * .03;
   (roomG.userData.walkers || []).forEach(w => {
     if (w.idle) { if (w.a.userData.body) w.a.userData.body.position.y = .22 + Math.sin(t * 1.5 + w.a.userData.ph) * .01; return; }
-    if (w.wait > 0) { w.wait -= 1 / 60; return; }
+    if (w.wait > 0) { w.wait -= 1 / 60; if (w.a.userData.body) w.a.userData.body.position.y = .22; return; }
+    if (w.roam && w.k >= w.pts.length) { roomNextGoal(w); if (!w.pts.length) return; }
     const [tx, tz] = w.pts[w.k], dx = tx - w.a.position.x, dz = tz - w.a.position.z, d = Math.hypot(dx, dz);
-    if (d < .04) { w.k = (w.k + 1) % w.pts.length; w.wait = 1 + Math.random() * 2; return; }
-    const st = Math.min(d, .012); w.a.position.x += dx / d * st; w.a.position.z += dz / d * st; w.a.rotation.y = Math.atan2(dx, dz);
+    if (d < .04) { if (w.roam) { w.k++; if (w.k >= w.pts.length) { w.wait = 2.5 + Math.random() * 4; if (w.face != null) w.a.rotation.y = w.face; } return; } w.k = (w.k + 1) % w.pts.length; w.wait = 1 + Math.random() * 2; return; }
+    const st = Math.min(d, w.roam ? .02 : .012); w.a.position.x += dx / d * st; w.a.position.z += dz / d * st; w.a.rotation.y = Math.atan2(dx, dz);
     if (w.a.userData.body) w.a.userData.body.position.y = .22 + Math.abs(Math.sin(t * 10)) * .04; });
 }
+
+const RAV = 1.4; // Figurengröße in Innenräumen
+function roomFree(items) { const free = []; for (let i = 0; i < RS * RS; i++) if (!items[i]) free.push(i); return free; }
+function roomPath(items, from, to) { const prev = new Map([[from, -1]]), q = [from];
+  while (q.length) { const c = q.shift(); if (c === to) break; const cx = c % RS, cz = Math.floor(c / RS);
+    for (const [dx, dz] of DIRS) { const nx = cx + dx, nz = cz + dz, n = nz * RS + nx; if (nx < 0 || nz < 0 || nx >= RS || nz >= RS || prev.has(n) || (items[n] && n !== to)) continue; prev.set(n, c); q.push(n); } }
+  if (!prev.has(to)) return null; const out = []; for (let c = to; c !== -1; c = prev.get(c)) out.unshift(c); return out; }
+const cellXZ = c => [c % RS - RH + .5, Math.floor(c / RS) - RH + .5];
+function roomWander(a, items, seed) { const free = roomFree(items); if (free.length < 2) return;
+  // Ziele: freie Felder direkt neben Möbeln, damit die Figur sinnvoll "zu etwas hin" geht
+  const near = free.filter(c => DIRS.some(([dx, dz]) => { const x = c % RS + dx, z = Math.floor(c / RS) + dz; return x >= 0 && z >= 0 && x < RS && z < RS && items[z * RS + x]; }));
+  const goals = near.length >= 2 ? near : free; const cur = () => { const x = Math.round(a.position.x + RH - .5), z = Math.round(a.position.z + RH - .5); return Math.max(0, Math.min(RS - 1, z)) * RS + Math.max(0, Math.min(RS - 1, x)); };
+  roomG.userData.walkers.push({ a, pts: [], k: 0, wait: 1 + rnd(seed) * 3, items, goals, cur, seed, roam: true }); }
+function roomNextGoal(w) { const from = w.cur(); for (let t = 0; t < 6; t++) { const g = w.goals[Math.floor(Math.random() * w.goals.length)]; if (g === from) continue; const p = roomPath(w.items, w.items[from] ? g : from, g);
+    if (p && p.length > 1) { w.pts = p.slice(1).map(cellXZ); w.k = 0; const tg = cellXZ(g); w.face = (() => { const c = DIRS.find(([dx, dz]) => { const x = g % RS + dx, z = Math.floor(g / RS) + dz; return x >= 0 && z >= 0 && x < RS && z < RS && w.items[z * RS + x]; }); return c ? Math.atan2(c[0], c[1]) : null; })(); return; } } w.wait = 2; }
 function roomPick(e) {
   const r = renderer.domElement.getBoundingClientRect();
   ptr.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(ptr, camera);
