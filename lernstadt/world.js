@@ -130,6 +130,7 @@ const fallTex = (() => { const c = document.createElement("canvas"); c.width = 3
   for (let k = 0; k < 40; k++) { x.fillStyle = "rgba(160,215,245,.8)"; x.fillRect(Math.random() * 32, Math.random() * 128, 2, 10 + Math.random() * 20); }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 3); return t; })();
 const fallMat = new THREE.MeshBasicMaterial({ map: fallTex, color: 0xbfe6ff, transparent: true, opacity: .85, side: THREE.DoubleSide, depthWrite: false });
+const foamRingMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .55, depthWrite: false, side: THREE.DoubleSide });
 const mistMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .6, depthWrite: false });
 function addWaterfall(g, a) {
   const r = HALF * 1.3, vx = Math.cos(a), vz = Math.sin(a);
@@ -699,7 +700,15 @@ function makeGround(type, i, isRoad) {
     DIRS.forEach(d => { if (isRoad(nbr(i, d))) {
       const b = new THREE.Mesh(new THREE.BoxGeometry(d[0] ? .52 : w + .14, .03, d[0] ? w + .14 : .52), M(0xd9c79a)); b.position.set(d[0] * .25, .012, d[1] * .25); g.add(b);
       const a = new THREE.Mesh(new THREE.BoxGeometry(d[0] ? .52 : w, .045, d[0] ? w : .52), waterMat); a.position.set(d[0] * .25, .022, d[1] * .25); g.add(a); } });
-    for (let k = 0; k < 2; k++) { const f = ball(.03, C.white, (rnd(i + k) - .5) * .4, .05, (rnd(i * 3 + k) - .5) * .4); f.scale.y = .3; g.add(f); }
+    // 3D-Ufer: an Seiten ohne Fluss-Nachbarn eine erhöhte Böschung mit Steinen, Gras und Schilf
+    const deep = new THREE.Mesh(new THREE.CylinderGeometry(w * .28, w * .28, .047, 14), waterMat2); deep.position.y = .023; g.add(deep);
+    DIRS.forEach(d => { if (!isRoad(nbr(i, d))) return; const dp = new THREE.Mesh(new THREE.BoxGeometry(d[0] ? .5 : w * .56, .047, d[0] ? w * .56 : .5), waterMat2); dp.position.set(d[0] * .25, .023, d[1] * .25); g.add(dp); });
+    DIRS.forEach((d, di) => { if (isRoad(nbr(i, d))) return; const across = d[0] ? [0, 1] : [1, 0];
+      const bankM = new THREE.Mesh(new THREE.CylinderGeometry(.07, .09, 1.04, 8, 1), M(0xb89a6a)); bankM.rotation.set(d[0] ? Math.PI / 2 : 0, 0, d[0] ? 0 : Math.PI / 2); bankM.position.set(d[0] * .46, .05, d[1] * .46); bankM.scale.set(1, 1, 1); g.add(bankM);
+      const lip = new THREE.Mesh(new THREE.BoxGeometry(d[0] ? .1 : 1.04, .04, d[0] ? 1.04 : .1), M(GROUND_COL.grass || 0x8ac85a)); lip.position.set(d[0] * .5, .11, d[1] * .5); g.add(lip);
+      for (let k = 0; k < 3; k++) { const t = (rnd(i * 7 + di * 3 + k) - .5) * .8, r = .05 + rnd(i + k + di) * .04; const st = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), M(k % 2 ? 0x9a9488 : 0xb8b2a6)); st.position.set(d[0] * .38 + across[0] * t, .05, d[1] * .38 + across[1] * t); st.scale.y = .7; st.rotation.y = k; g.add(st);
+        const foam = new THREE.Mesh(new THREE.RingGeometry(r * .9, r * 1.4, 10), foamRingMat); foam.rotation.x = -Math.PI / 2; foam.position.set(st.position.x, .048, st.position.z); foam.userData.foamRing = k + i; g.add(foam); }
+      if (rnd(i * 5 + di) < .45) for (let k = 0; k < 4; k++) { const t = (rnd(i * 11 + di + k) - .5) * .7, hh = .12 + rnd(i + k * 3) * .1; g.add(at(cyl(.006, .008, hh, 0x7fae5a, 4, 0), d[0] * .43 + across[0] * t, hh / 2 + .04, d[1] * .43 + across[1] * t)); if (k % 2 === 0) g.add(at(cyl(.014, .014, .05, 0x8a5a3a, 6, 0), d[0] * .43 + across[0] * t, hh + .04, d[1] * .43 + across[1] * t)); } });
   } else if (type === "street") { // Autostraße mit Mittelstreifen
     g.add(box(1, .03, 1, col, .015)); const conn = DIRS.filter(d => isRoad(nbr(i, d)));
     if (!conn.length || conn.length > 2 || (conn.length === 2 && conn[0][0] !== -conn[1][0])) { if (conn.length > 2) g.add(at(box(.5, .002, .5, 0x666874, 0), 0, .032, 0)); }
@@ -768,9 +777,20 @@ function addRiverFall(g, i, d) {
   const [x, z] = cell(i), R = HALF * 1.3, ax = d[0] ? 0 : 1; // ax: Querachse
   const q = d[0] ? z : x, far = Math.sqrt(Math.max(R * R - q * q, (HALF + .1) ** 2)), sx = d[0] * HALF, sz = d[1] * HALF, ex = d[0] ? d[0] * far : x, ez = d[1] ? d[1] * far : z;
   const len = Math.hypot(ex - (d[0] ? sx : x), ez - (d[1] ? sz : z)), mx = d[0] ? (sx + ex) / 2 : x, mz = d[1] ? (sz + ez) / 2 : z;
-  const ch = new THREE.Mesh(new THREE.BoxGeometry(d[0] ? len : CS * .8, .045, d[0] ? CS * .8 : len), M(C.sky)); ch.position.set(mx, TOP + .022, mz); g.add(ch);
+  const ch = new THREE.Mesh(new THREE.BoxGeometry(d[0] ? len : CS * .8, .045, d[0] ? CS * .8 : len), waterMat); ch.position.set(mx, TOP + .022, mz); g.add(ch);
+  { const dp = new THREE.Mesh(new THREE.BoxGeometry(d[0] ? len : CS * .45, .047, d[0] ? CS * .45 : len), waterMat2); dp.position.set(mx, TOP + .023, mz); g.add(dp);
+    [-1, 1].forEach(sd => { const ox = d[0] ? 0 : sd * CS * .46, oz = d[0] ? sd * CS * .46 : 0;
+      const bk2 = new THREE.Mesh(new THREE.CylinderGeometry(.035, .045, len, 8), M(0xb89a6a)); bk2.rotation.set(d[1] ? Math.PI / 2 : 0, 0, d[0] ? Math.PI / 2 : 0); bk2.position.set(mx + ox, TOP + .05, mz + oz); g.add(bk2);
+      const lp = new THREE.Mesh(new THREE.BoxGeometry(d[0] ? len : .05, .04, d[0] ? .05 : len), M(GROUND_COL.grass || 0x8ac85a)); lp.position.set(mx + ox * 1.08, TOP + .11, mz + oz * 1.08); g.add(lp); }); }
+  // gebogene Kante: das Wasser fließt sichtbar über den Rand
+  const rot = Math.atan2(d[0], d[1]), lipG = new THREE.Group(); lipG.position.set(ex, TOP + .045, ez); lipG.rotation.y = rot; g.add(lipG);
+  const curve = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, CS * .8, 12, 1, true, 0, Math.PI / 2), fallMat); curve.rotation.z = Math.PI / 2; curve.rotation.y = 0; curve.position.set(0, -.09, -.0); curve.rotation.set(0, 0, Math.PI / 2); lipG.add(curve);
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(CS * .8, .12), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .7, depthWrite: false })); glow.rotation.x = -Math.PI / 2; glow.position.set(0, .004, -.05); lipG.add(glow);
+  [-1, 1].forEach(sd => { for (let k = 0; k < 2; k++) { const st = new THREE.Mesh(new THREE.DodecahedronGeometry(.07 + k * .03, 0), M(k ? 0x9a9488 : 0xb8b2a6)); st.position.set(sd * (CS * .45 + k * .05), .02 - k * .06, -.04 - k * .05); st.scale.y = .8; lipG.add(st); } });
+  for (let k = 0; k < 10; k++) { const dr = new THREE.Mesh(new THREE.SphereGeometry(.018 + rnd(k) * .015, 5, 4), mistMat); dr.userData.drop = { k, x: (rnd(k * 3) - .5) * CS * .7 }; lipG.add(dr); }
   const bk = new THREE.Mesh(new THREE.BoxGeometry(d[0] ? len : CS * .9, .03, d[0] ? CS * .9 : len), M(0xd9c79a)); bk.position.set(mx, TOP + .012, mz); g.add(bk);
-  const sheet = new THREE.Mesh(new THREE.PlaneGeometry(CS * .8, 7.5), fallMat); sheet.position.set(ex + d[0] * .03, TOP - 3.75, ez + d[1] * .03); sheet.rotation.y = Math.atan2(d[0], d[1]); g.add(sheet);
+  const sheet = new THREE.Mesh(new THREE.PlaneGeometry(CS * .8, 7.5, 1, 12), fallMat); { const P = sheet.geometry.attributes.position; for (let v = 0; v < P.count; v++) { const yy = P.getY(v), u = (3.75 - yy) / 7.5; P.setX(v, P.getX(v) * (1 + u * .9)); P.setZ(v, Math.sqrt(u) * .5); } P.needsUpdate = true; }
+  sheet.position.set(ex + d[0] * .1, TOP - 3.75 - .03, ez + d[1] * .1); sheet.rotation.y = Math.atan2(d[0], d[1]); g.add(sheet);
   for (let k = 0; k < 4; k++) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(.25 + k * .06, 0), mistMat); m.position.set(ex + (ax ? (k - 1.5) * .18 : 0), TOP - 7.4 + (k % 2) * .2, ez + (ax ? 0 : (k - 1.5) * .18)); m.userData.mist = k; g.add(m); }
 }
 // Pflanzen passen sich der Jahreszeit an
@@ -1671,7 +1691,9 @@ function animateBuilds(dt, t) { const min = new Date().getMinutes(), ring = min 
     else if (u.frog !== undefined) { const k = u.frog, ph = (t * .5 + k * .37) % 3; o.position.y = .03 + (ph < .4 ? Math.sin(ph / .4 * Math.PI) * .1 : 0); }
     else if (u.bell) o.rotation.z = ring ? Math.sin(t * 6) * .5 : 0;
     else if (u.blink) o.material.emissiveIntensity = Math.sin(t * 8) > 0 ? 1.4 : .1;
-    else if (u.bob) { o.position.y = Math.sin(t * 1.4) * .012; o.rotation.z = Math.sin(t * 1.1) * .05; } }); }
+    else if (u.bob) { o.position.y = Math.sin(t * 1.4) * .012; o.rotation.z = Math.sin(t * 1.1) * .05; } });
+  baseG.parent && cityG.traverse(o => { const u = o.userData; if (u.foamRing !== undefined) { const s = 1 + ((t * .8 + u.foamRing * .37) % 1) * .6; o.scale.set(s, s, 1); }
+    else if (u.drop) { const p = (t * .9 + u.drop.k * .1) % 1; o.position.set(u.drop.x * (1 + p * .5), -p * p * 1.6, .05 + p * .35); o.scale.setScalar(1 - p * .5); } }); }
 function animateFx(dt, t) {
   const kind = env.weather ? env.weather.kind : "clear", day = env.dark < .45, outside = !inRoom && !isMini;
   if (kind === "rain" || kind === "storm") lastWet = Date.now();
@@ -2287,5 +2309,5 @@ function nearby() {
   return { water: Math.max(0, 1 - dw / (walkMode ? 2.2 : 4)) * near, crowd: Math.max(0, 1 - dc / (walkMode ? 1.8 : 4)) * near };
 }
 function freeSpot() { const occ = covered(curCity); for (let n = 0; n < 60; n++) { const i = Math.floor(Math.random() * SIZE * SIZE); if (!occ.has(i) && !waterCells.has(i)) { const [x, z] = cell(i); return { x: +x.toFixed(2), z: +z.toFixed(2) }; } } return { x: 0, z: HALF - .6 }; }
-window.World = { riverDebug: () => ({ cells: rivCells.length, fx: rivFx.length, dist: rivCells.map(c => rivDist[c]) }), stargaze: () => showConstellation(), puddles: () => puddleG.children.map(p => [p.position.x, p.position.z]), resName: (isl, i) => resName(isl, i), resAvatarThumb: (isl, i) => avatarThumb(randAvatar(resSeed(isl, i))), isOpen: id => isOpen(id), randAvatar: k => randAvatar(k), fest: () => festToday(), visitor: () => todaysVisitor(), emote, setGifts, freeSpot, nearby, show, petThumb, showRoom, leaveRoom, drawBoard, setWalk, thumb, avatarThumb, setGuests, walkerPos, walkToIsland, isWalking: () => walkMode, env: () => ({ ...env }) };
+window.World = { _cam: (a, b) => { camera.position.set(...a); controls.target.set(...b); controls.update(); }, riverDebug: () => ({ cells: rivCells.length, fx: rivFx.length, dist: rivCells.map(c => rivDist[c]) }), stargaze: () => showConstellation(), puddles: () => puddleG.children.map(p => [p.position.x, p.position.z]), resName: (isl, i) => resName(isl, i), resAvatarThumb: (isl, i) => avatarThumb(randAvatar(resSeed(isl, i))), isOpen: id => isOpen(id), randAvatar: k => randAvatar(k), fest: () => festToday(), visitor: () => todaysVisitor(), emote, setGifts, freeSpot, nearby, show, petThumb, showRoom, leaveRoom, drawBoard, setWalk, thumb, avatarThumb, setGuests, walkerPos, walkToIsland, isWalking: () => walkMode, env: () => ({ ...env }) };
 if (window.render) window.render();
