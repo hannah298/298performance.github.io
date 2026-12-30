@@ -98,6 +98,11 @@
   .prow .goals{width:100%}
   #wxfx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:30}
   #confetti{position:fixed;inset:0;pointer-events:none;z-index:40}
+  .resList{display:flex;flex-direction:column;gap:8px}.resRow{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:14px;background:#ffffff40}
+  .resRow img{width:42px;height:42px;border-radius:50%;background:#ffffff80}.resRow b{display:block}.resRow small{opacity:.75}.hearts{margin-left:auto;font-size:12px;opacity:.8;white-space:nowrap}
+  #widget{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:linear-gradient(160deg,#7fb4ec,#9f8fe0);color:#fff;padding:20px}
+  #widget .wTime{font-weight:200;font-size:min(34vw,40vh);line-height:1;font-variant-numeric:tabular-nums;text-shadow:0 6px 30px #3b3f7850}
+  #widget .wPhase{font-size:18px;letter-spacing:.12em;text-transform:uppercase;opacity:.9}#widget .wInfo{opacity:.85;font-size:15px;margin-bottom:8px}
   #tut{position:fixed;inset:0;z-index:45;display:grid;place-items:end center;padding-bottom:110px;background:#3b3f7840;backdrop-filter:blur(2px)}
   #tut .box{background:linear-gradient(180deg,#fff,#f3eeff);color:var(--deep);border-radius:26px;padding:20px 20px 16px;width:min(360px,90vw);box-shadow:0 20px 60px #3b3f7860;animation:pop .4s cubic-bezier(.2,1.6,.4,1)}
   .tutHi{position:relative;z-index:46;box-shadow:0 0 0 4px #ffd66b,0 0 24px #ffd66b !important;border-radius:14px}
@@ -270,6 +275,7 @@
         <button class="btn big" id="btnStart">Start</button>
         <button class="btn ghost" id="btnStop">Beenden</button>
       </div>
+      <div class="row" style="justify-content:center;margin-top:6px"><button class="btn ghost" id="btnMini" style="font-size:13px;padding:6px 12px">Mini-Timer</button></div>
       <div class="setup" id="setup">
         <div class="slabel">Kurs</div>
         <div class="chips scroll" id="courseChips"></div>
@@ -311,6 +317,7 @@
       <button id="wReset" title="Ansicht zurücksetzen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
     </div></div>
     <p class="muted" id="cityHint" style="text-align:center">Ziehen zum Drehen · Zwei Finger / Mausrad zum Zoomen</p>
+    <div class="card" id="resCard"><h2 id="resTitle">Einwohner</h2><div id="resList" class="resList"></div></div>
     <div class="card"><h2 id="pinTitle">Pinnwand</h2><div class="cork" id="cork"></div>
       <div id="pinForm" class="hidden" style="margin-top:10px"><textarea id="pinText" maxlength="140" rows="2" placeholder="Schreib was Liebes, z.B. Du schaffst das!" style="width:100%;border-radius:14px;padding:10px;border:0;font:inherit"></textarea>
       <div class="row" style="justify-content:space-between;margin-top:6px"><div class="swrow" id="pinCols"></div><button class="btn" id="btnPin">Anpinnen</button></div></div></div>
@@ -415,6 +422,8 @@
 <div class="toast" id="toast"></div>
 <div id="sky"><div id="horizon"></div><div id="orb"></div></div><canvas id="wxfx"></canvas>
 <canvas id="confetti" class="hidden"></canvas>
+<div id="widget" class="hidden"><div class="wPhase" id="wPhase"></div><div class="wTime" id="wTime">25:00</div><div class="wInfo" id="wInfo"></div>
+  <div class="row" style="justify-content:center;gap:10px"><button class="btn" id="wPause">Pause</button><button class="btn ghost" id="wClose">Schließen</button></div></div>
 <div id="tut" class="hidden"><div class="box"><div id="tutStep" class="muted" style="font-size:12px;letter-spacing:.08em"></div><h2 id="tutH" style="margin:6px 0 8px"></h2><p id="tutP" style="margin:0 0 18px;line-height:1.5"></p>
   <div class="row" style="justify-content:space-between"><button class="btn ghost" id="tutSkip" style="color:var(--deep);background:#3b3f7812">Überspringen</button><button class="btn" id="tutNext">Weiter</button></div></div></div>
 <div id="celebrate" class="hidden"><div class="box" id="celebrateBox"></div></div>
@@ -1005,6 +1014,7 @@ function tileClick(i,fx,fz){
   let sr=-1;if(sel==="riverbridge"){const x=at%SIZE,R=j=>me.ground[curIsland+":"+j]==="river";sr=(x>0&&R(at-1))||(x<SIZE-1&&R(at+1))?0:1}
   if(sel==="stairs"||sel==="ladder"){sr=stairDir(at);if(sr<0)return toast(`${s.n} muss direkt neben einen Hügel, der eine Stufe höher ist`)}
   me.coins-=s.p;c[at]=sel;delete me.rot[curIsland+":"+at];if(sr>=0)me.rot[curIsland+":"+at]=sr;setOff(at,sel,fx,fz);if(CROP[sel]){me.crops=me.crops||{};me.crops[curIsland+":"+at]=me.totalMin}sfx("place");save();checkWish(curIsland);
+  if(s.c==="house"&&window.World&&World.resName)setTimeout(()=>toast(`${World.resName(curIsland,at)} ist in ${s.n==="Iglu"||s.n==="Zelt"?"das":"das"} ${s.n} eingezogen!`),400);
 }
 
 // ---------- Läden von innen ----------
@@ -1079,7 +1089,7 @@ function drawWardrobe(){
 $("#btnRename").onclick=()=>{const n=prompt("Wie soll deine Welt heißen?",me.worldName||"");if(n===null)return;me.worldName=n.trim().slice(0,30);save();toast("Name gespeichert")};
 
 // ---------- Inseln ----------
-const ISLANDS=[{n:"Wiesen-Insel"},{n:"Blüten-Insel",lv:5,p:200},{n:"Strand-Insel",lv:10,p:500},{n:"Schnee-Insel",lv:15,p:1000},{n:"Wolken-Insel",lv:20,p:1500},{n:"Lavendel-Insel",lv:25,p:2500},{n:"Kristall-Insel",lv:30,p:4000}];
+const ISLANDS=[{n:"Wiesen-Insel"},{n:"Blüten-Insel",lv:5,p:200},{n:"Strand-Insel",lv:10,p:500},{n:"Schnee-Insel",lv:15,p:1000},{n:"Wolken-Insel",lv:20,p:1500},{n:"Lavendel-Insel",lv:25,p:2500},{n:"Kristall-Insel",lv:30,p:4000},{n:"Unterwasser-Insel",lv:35,p:6000}];
 let curIsland=0;
 function getCity(u,k){return k===0?u.city:(u.islands||{})[k]}
 function ownedIslands(u){return ISLANDS.map((_,k)=>k).filter(k=>getCity(u,k))}
@@ -1110,7 +1120,7 @@ function drawBridgeBar(u){
     me.bridge=id;save()});
 }
 window.onWalkIsland=j=>{curIsland=j;moveFrom=null;render()};
-function drawGrid(u){setTimeout(checkFest,300);drawIslandBar(u);drawBridgeBar(u);const wv=!viewing&&wishFor(curIsland);if(window.World)World.show({...u,avatar:avatarOf(u),wishText:wv?shopById[wv.id].n+"?":""},{myAvatar:avatarOf(me),pet:petView(u),mount:"#worldBox",editable:!viewing,moveFrom,island:curIsland,highlight:mode!=="build"||sel,neighbors:neighborsOf(viewing||myId())})}
+function drawGrid(u){setTimeout(checkFest,300);drawResidents(u);drawIslandBar(u);drawBridgeBar(u);const wv=!viewing&&wishFor(curIsland);if(window.World)World.show({...u,avatar:avatarOf(u),wishText:wv?shopById[wv.id].n+"?":""},{myAvatar:avatarOf(me),pet:petView(u),mount:"#worldBox",editable:!viewing,moveFrom,island:curIsland,highlight:mode!=="build"||sel,neighbors:neighborsOf(viewing||myId())})}
 function drawShop(){
   $("#catBar").innerHTML=CATS.map(([k,n])=>`<span class="chip ${k===shopCat?"on":""}" data-cat="${k}">${n}</span>`).join("");
   $$("#catBar .chip").forEach(c=>c.onclick=()=>{shopCat=c.dataset.cat;drawShop();$("#shop").scrollLeft=0});
@@ -1119,6 +1129,10 @@ function drawShop(){
   $$("#shop .item").forEach(it=>it.onclick=()=>{if(it.classList.contains("locked"))return toast("Gesperrt: "+lockReason(shopById[it.dataset.s]));
     sel=sel===it.dataset.s?null:it.dataset.s;if(mode!=="build"){mode="build";$$("#shopCard [data-mode]").forEach(x=>x.classList.toggle("on",x.dataset.mode==="build"));drawPaint()}render()});
 }
+function drawResidents(u){if(!window.World||!World.resName)return;const c=getCity(u,curIsland)||[],F=u.friends||{},rows=[];
+  c.forEach((id,i)=>{const s=shopById[id];if(!s||s.c!=="house")return;const nm=World.resName(curIsland,i),f=(F[curIsland+":h"+i+":"+nm]||{}).n||0;
+    rows.push(`<div class="resRow"><img alt="" src="${World.resAvatarThumb(curIsland,i)}"><div><b>${esc(nm)}</b><small>wohnt im ${esc(s.n)}</small></div><span class="hearts">Freundschaft ${Math.min(f,15)}/15</span></div>`)});
+  $("#resTitle").textContent=`Einwohner (${rows.length})`;$("#resList").innerHTML=rows.length?rows.join(""):`<p class="muted" style="margin:0">Noch niemand wohnt hier. Bau ein Haus – dann zieht jemand ein.</p>`}
 function neighborsOf(cur){const A=allUsers();return Object.keys(A).filter(id=>id!==cur&&(A[id].city||[]).some(Boolean)).sort((a,b)=>(A[b].totalMin||0)-(A[a].totalMin||0)).slice(0,3).map(id=>({id,name:A[id].name,city:A[id].city,rot:A[id].rot,ground:A[id].ground,paint:A[id].paint,height:A[id].height}))}
 window.onNeighborTap=id=>{if(id===myId()){viewing=null;curIsland=0;show("stadt");render();return}const u=allUsers()[id];if(!u)return;toast("Du gehst über die Brücke zu "+u.name+" …");setTimeout(()=>visit(id),500)};
 function visit(id){curIsland=0;viewing=id;show("stadt");viewing=id;render()}
@@ -1548,6 +1562,20 @@ function checkLeague(){const wk=dayKey(new Date(weekStart()));if(me.leagueWeek==
   else save()}
 setInterval(()=>{if(me&&view==="battle")drawRace()},5000);
 function weekMinOf(u,ws){const D=daily(u);let t=0;for(let i=0;i<7;i++)t+=D[dayKey(new Date(ws+i*864e5+3600e3))]||0;return t}
+// ---------- Mini-Timer (Widget) ----------
+let pipWin=null,wTick=null;
+function wUpdate(){const tm=$("#timer").textContent,ph=$("#phase").textContent,inf=$("#runInfo").textContent,ps=T&&T.paused?"Weiter":"Pause";
+  $("#wTime").textContent=tm;$("#wPhase").textContent=ph;$("#wInfo").textContent=inf;$("#wPause").textContent=ps;$("#wPause").classList.toggle("hidden",!T);
+  if(pipWin&&!pipWin.closed){const d=pipWin.document;d.getElementById("t").textContent=tm;d.getElementById("p").textContent=ph;d.getElementById("b").textContent=ps;d.getElementById("b").style.display=T?"":"none"}}
+async function openMini(){clearInterval(wTick);wTick=setInterval(wUpdate,500);
+  if(window.documentPictureInPicture&&!pipWin){try{pipWin=await documentPictureInPicture.requestWindow({width:280,height:170});const d=pipWin.document;
+    d.body.innerHTML=`<div id="p" style="font:600 12px system-ui;letter-spacing:.12em;text-transform:uppercase;opacity:.9"></div><div id="t" style="font:200 64px system-ui;font-variant-numeric:tabular-nums;line-height:1"></div><button id="b" style="margin-top:8px;border:0;border-radius:999px;padding:6px 16px;font:600 14px system-ui;background:#fff;color:#3b3f78;cursor:pointer">Pause</button>`;
+    Object.assign(d.body.style,{margin:0,height:"100vh",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",background:"linear-gradient(160deg,#7fb4ec,#9f8fe0)",color:"#fff"});
+    d.getElementById("b").onclick=()=>$("#btnStart").click();pipWin.addEventListener("pagehide",()=>{pipWin=null});wUpdate();return}catch(e){pipWin=null}}
+  $("#widget").classList.remove("hidden");wUpdate();try{await (navigator.wakeLock&&navigator.wakeLock.request("screen"))}catch(e){}}
+$("#btnMini").onclick=openMini;$("#wClose").onclick=()=>{$("#widget").classList.add("hidden");if(!pipWin)clearInterval(wTick)};$("#wPause").onclick=()=>{$("#btnStart").click();wUpdate()};
+if(new URLSearchParams(location.search).has("mini"))setTimeout(()=>{if(me)openMini()},2500);
+
 // ---------- Einführung ----------
 const TUT=[
  {v:"lernen",h:"Willkommen bei Huss!",p:"Hier lernt ihr zusammen und baut nebenbei eure eigene kleine Insel. Jede Lernminute bringt Münzen – damit wächst deine Welt."},
