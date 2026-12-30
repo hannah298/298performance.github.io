@@ -396,7 +396,7 @@
 
   <!-- PROFIL -->
   <section id="v-profil" class="hidden">
-    <div class="card"><h2 id="pName"></h2><div id="pStats"></div><button class="btn ghost" id="btnTut" style="margin-top:10px">Einführung nochmal ansehen</button></div>
+    <div class="card"><h2 id="pName"></h2><div id="pStats"></div><label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="optOutline"> Umrisslinien in der Welt (Bilderbuch-Look)</label><button class="btn ghost" id="btnTut" style="margin-top:10px">Einführung nochmal ansehen</button></div>
     <div class="card">
       <h2>Meine Figur</h2>
       <div style="text-align:center"><img id="avPrev" alt="" style="width:160px;height:160px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#ffffffd0,#ffffff50)"></div>
@@ -1847,6 +1847,7 @@ function toast(t){if(/gekauft|gehört jetzt dir/.test(t))sfx("coin");const e=$("
 renderTech();autoLogin();
 </script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<script>addEventListener("DOMContentLoaded",()=>{const c=document.getElementById("optOutline");if(!c)return;c.checked=localStorage.getItem("huss_outline")!=="0";c.onchange=()=>{localStorage.setItem("huss_outline",c.checked?"1":"0");if(typeof render==="function")render()}});</script>
 <script type="module" src="world.js"></script>
 </body>
 </html>

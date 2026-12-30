@@ -72,8 +72,13 @@ const THEMES = [
   { top: 0xbfe8ef, deco: [0x8fd8e8, 0xd6c8ff] },   // Kristall-Insel
   { top: 0xe9dcb0, deco: [0xff8a7a, 0xffb0d0] },   // Unterwasser-Insel
 ];
-function makeBase(g, theme = 0) {
+function makeBase(g, theme = 0, lobes = 0) {
   const T = THEMES[theme] || THEMES[0];
+  for (let k = 0; k < lobes; k++) { const a = k * 2.39 + .6, r = HALF * 1.32, rr = .9 + rnd(k + 40) * .5, cx = Math.cos(a) * (r + rr * .25), cz = Math.sin(a) * (r + rr * .25);
+    const lt = new THREE.Mesh(new THREE.CylinderGeometry(rr, rr * .92, .5, 14), MT(T.top, theme === 2 || theme === 7 ? TEX_STONE : TEX_GRASS)); lt.position.set(cx, TOP - .25 - .01, cz); lt.receiveShadow = true; g.add(lt);
+    const ll = new THREE.Mesh(jitter(new THREE.CylinderGeometry(rr * .95, rr * .6, .6, 12, 1), .12), M(C.dirt)); ll.position.set(cx, TOP - .8, cz); g.add(ll);
+    const lu = new THREE.Mesh(jitter(new THREE.ConeGeometry(rr * .6, 1.6 + rnd(k) * .8, 8, 2), .2, .7), M(C.dirt2)); lu.rotation.x = Math.PI; lu.position.set(cx * .97, TOP - 1.7 - rnd(k) * .3, cz * .97); g.add(lu);
+    for (let j = 0; j < 4; j++) { const b = j / 4 * Math.PI * 2 + k, x = cx + Math.cos(b) * rr * .55, z = cz + Math.sin(b) * rr * .55; if (j % 2) g.add(at(cyl(.02, .03, .12, 0x7a5a3a, 5, 0), x, TOP + .06, z), ball(.13, theme === 3 ? 0xeef4fb : C.leaf, x, TOP + .2, z)); else g.add(ball(.035, [C.pink, C.yellow, C.white][j % 3], x, TOP + .03, z)); } }
   const top = new THREE.Mesh(new THREE.CylinderGeometry(HALF * 1.32, HALF * 1.25, .5, 12), MT(T.top, theme === 2 || theme === 7 ? TEX_STONE : TEX_GRASS));
   top.position.y = TOP - .25; top.receiveShadow = true; g.add(top);
   const lip = new THREE.Mesh(jitter(new THREE.CylinderGeometry(HALF * 1.28, HALF * 1.05, .7, 12, 1), .25), M(C.dirt));
@@ -211,7 +216,7 @@ function pond(lily) {
 function shop(wall, roofC, awning, h = .6) {
   const g = grp(box(.78, h, .7, wall), roof(.62, .38, roofC, h + .19), box(.05, .28, .02, C.wood, .14));
   g.children[2].position.z = .36; g.children[2].scale.x = 4; // Tür
-  const aw = box(.8, .06, .25, awning, h * .72); aw.position.z = .44; aw.rotation.x = .35; g.add(aw);
+  const aw = box(.8, .06, .25, awning, h * .72); aw.position.z = .44; aw.rotation.x = .35; aw.userData.flutter = .35; g.add(aw);
   const win = box(.5, .18, .02, C.win, h * .45); win.position.z = .36; g.add(win);
   return g;
 }
@@ -734,15 +739,22 @@ function makeGround(type, i, isRoad) {
     const hub = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, .03, 12), M(0x8a8a98)); hub.position.y = .05; hub.scale.set(1, 1, 1); if (conn.length > 1 && !(conn.length === 2 && conn[0][0] === -conn[1][0])) g.add(hub);
   } else if (type === "steps") { // Trittsteine
     [[-.2, -.22], [.18, -.05], [-.12, .2], [.22, .28]].forEach(([a, b], k) => { const st = new THREE.Mesh(new THREE.CylinderGeometry(.15 + rnd(i + k) * .04, .17, .04, 9), M(0xbdb6aa)); st.position.set(a, .02, b); g.add(st); });
-  } else if (type === "path" || type === "cobble" || type === "sidewalk" || type === "boardwalk" || type === "flowerpath") {
-    const w = .62, c = new THREE.Mesh(new THREE.CylinderGeometry(w / 2, w / 2, .03, 12), M(col)); c.position.y = .015; g.add(c);
-    DIRS.forEach(d => { if (isRoad(nbr(i, d))) { const arm = new THREE.Mesh(new THREE.BoxGeometry(d[0] ? .52 : w, .03, d[0] ? w : .52), M(col)); arm.position.set(d[0] * .25, .015, d[1] * .25); g.add(arm); } });
+  } else if (type === "path" || type === "sidewalk" || type === "boardwalk" || type === "flowerpath") {
+    const w = .62, conn = DIRS.filter(d => isRoad(nbr(i, d))), bend = conn.length === 2 && conn[0][0] !== -conn[1][0];
+    if (bend) { const [d1, d2] = conn, cx = (d1[0] + d2[0]) * .5, cz = (d1[1] + d2[1]) * .5, th = v => Math.atan2(-v[1], v[0]); let a1 = th([-d1[0], -d1[1]]), a2 = th([-d2[0], -d2[1]]); if (a2 < a1) [a1, a2] = [a2, a1]; if (a2 - a1 > Math.PI) { a1 += Math.PI * 2; [a1, a2] = [a2, a1]; }
+      const sh = new THREE.Shape(); sh.absarc(0, 0, .5 + w / 2, a1, a2, false); sh.absarc(0, 0, .5 - w / 2, a2, a1, true); const rg = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: .03, bevelEnabled: false, curveSegments: 16 }), M(col)); rg.rotation.x = -Math.PI / 2; rg.position.set(cx, 0, cz); g.add(rg); }
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(w / 2, w / 2, .03, 12), M(col)); c.position.y = .015; if (!bend) g.add(c);
+    DIRS.forEach(d => { if (!bend && isRoad(nbr(i, d))) { const arm = new THREE.Mesh(new THREE.BoxGeometry(d[0] ? .52 : w, .03, d[0] ? w : .52), M(col)); arm.position.set(d[0] * .25, .015, d[1] * .25); g.add(arm); } });
     if (type === "cobble") for (let k = 0; k < 6; k++) { const st = ball(.06, 0xb3aa9c, (rnd(i * 7 + k) - .5) * .4, .03, (rnd(i * 11 + k) - .5) * .4); st.scale.y = .3; g.add(st); }
     if (type === "sidewalk") for (let k = -1; k <= 1; k++) { g.add(at(box(.64, .004, .012, 0xb8b6b2, 0), 0, .032, k * .2)); }
     if (type === "boardwalk") g.children.forEach(o => { o.material = M(0xb07a4a); }), [-.2, 0, .2].forEach(k => g.add(at(box(.012, .004, .64, 0x7a5232, 0), k, .032, 0)));
     if (type === "flowerpath") for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; g.add(ball(.035, [C.pink, C.yellow, C.white, C.purple][k % 4], Math.cos(a) * .42, .05, Math.sin(a) * .42)); }
   } else {
-    g.add(box(.98, .025, .98, col, .0125));
+    const same = d => isRoad(nbr(i, d)), mt = M(col), hgt = .025;
+    const disk = new THREE.Mesh(new THREE.CylinderGeometry(.5, .5, hgt, 20), mt); disk.position.y = hgt / 2; g.add(disk);
+    DIRS.forEach(d => { if (same(d)) { const a = new THREE.Mesh(new THREE.BoxGeometry(d[0] ? .5 : 1, hgt, d[0] ? 1 : .5), mt); a.position.set(d[0] * .25, hgt / 2, d[1] * .25); g.add(a); } });
+    [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([dx, dz]) => { if (same([dx, 0]) && same([0, dz]) && isRoad(nbr(i, [dx, dz]))) { const q = new THREE.Mesh(new THREE.BoxGeometry(.5, hgt, .5), mt); q.position.set(dx * .25, hgt / 2, dz * .25); g.add(q); } });
+    if (type === "cobble") for (let k = 0; k < 7; k++) { const st = ball(.06, 0xb3aa9c, (rnd(i * 7 + k) - .5) * .7, .03, (rnd(i * 11 + k) - .5) * .7); st.scale.y = .3; g.add(st); }
     if (type === "meadow") for (let k = 0; k < 7; k++) g.add(ball(.035, [C.pink, C.yellow, C.white, C.purple][k % 4], (rnd(i + k * 3) - .5) * .8, .05, (rnd(i * 5 + k) - .5) * .8));
     if (type === "soil") for (let k = 0; k < 3; k++) g.add(at(box(.86, .04, .1, 0x7a5232, 0), 0, .03, (k - 1) * .28));
     if (type === "sand") for (let k = 0; k < 3; k++) { const p = ball(.04, [0xfff4e6, 0xf7c59f, 0xffffff][k], (rnd(i + k) - .5) * .7, .03, (rnd(i * 3 + k) - .5) * .7); p.scale.y = .5; g.add(p); }
@@ -882,7 +894,14 @@ function paintModel(m, pt) { // Wand- und Dachfarbe
 }
 
 // ---------- Blick durchs Fenster: nachts sieht man Möbel und Leute drinnen ----------
-const peekCache = {}, PEEK_MATS = [];
+const peekCache = {}, PEEK_MATS = [], GLOW_PADS = [];
+const padTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"); const g = x.createRadialGradient(32, 32, 2, 32, 32, 31); g.addColorStop(0, "rgba(255,214,140,1)"); g.addColorStop(1, "rgba(255,214,140,0)"); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+function addGlowPad(g, x, y, z, rotY, w) { const mat = new THREE.MeshBasicMaterial({ map: padTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }); const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * .7), mat); m.rotation.x = -Math.PI / 2;
+  const p = new THREE.Group(); p.add(m); m.position.set(0, .02, w * .55); p.position.set(x, y, z); p.rotation.y = rotY; g.add(p); GLOW_PADS.push(mat); }
+const outlineMat = new THREE.MeshBasicMaterial({ color: 0x3a2f4a, side: THREE.BackSide });
+const OUTLINE = () => { try { return localStorage.getItem("huss_outline") !== "0"; } catch (e) { return true; } };
+function addOutline(m) { const list = []; m.traverse(o => { if (o.isMesh && !o.userData.peek && o.material && !o.material.transparent && o.material.type !== "MeshBasicMaterial" && o.geometry.boundingSphere !== undefined) list.push(o); });
+  list.forEach(o => { o.geometry.computeBoundingSphere(); const r = o.geometry.boundingSphere.radius; if (r < .03) return; const ol = new THREE.Mesh(o.geometry, outlineMat); const k = 1 + Math.min(.08, .012 / r); ol.scale.setScalar(k); ol.position.copy(o.geometry.boundingSphere.center).multiplyScalar(1 - k); ol.userData.outline = 1; o.add(ol); }); }
 const hx = c => "#" + (c >>> 0).toString(16).padStart(6, "0");
 function peekTex(seed, av) { const k = seed % 6 + "|" + (av ? JSON.stringify(av) : ""); if (peekCache[k]) return peekCache[k];
   const cv = document.createElement("canvas"); cv.width = 96; cv.height = 64; const x = cv.getContext("2d");
@@ -912,7 +931,7 @@ function houseDetails(g, x, y, z, i, rotY) { const d = new THREE.Group(), pick =
   for (let k = 0; k < 4; k++) { const fx = -.36 + k * .24 + (pick(k) - .5) * .05; if (Math.abs(fx) < .12) continue; d.add(ball(.035, [C.pink, C.yellow, C.purple, C.red, C.white][(i + k) % 5], fx, .04, .4), at(cyl(.006, .006, .04, C.leaf, 4, 0), fx, .02, .4)); }
   if (pick(1) < .7) d.add(grp(at(cyl(.008, .008, .16, 0x6a6a78, 5, 0), 0, .08, 0), rbox(.06, .045, .08, [C.red, C.blue, C.yellow][i % 3], 0, .18, 0)).translateX(-.42).translateZ(.42));
   if (pick(2) < .55) { const l = new THREE.Group(); l.add(at(cyl(.008, .008, .28, 0x8a6a4a, 4, 0), -.2, .14, 0), at(cyl(.008, .008, .28, 0x8a6a4a, 4, 0), .2, .14, 0), at(box(.4, .004, .004, 0xffffff, 0), 0, .26, 0));
-    [[-.12, C.pink], [-.02, C.blue], [.1, C.yellow]].forEach(([lx, c]) => l.add(at(box(.07, .08, .005, c, 0), lx, .21, 0))); l.position.set(.45, 0, -.1); l.rotation.y = Math.PI / 2; d.add(l); }
+    [[-.12, C.pink], [-.02, C.blue], [.1, C.yellow]].forEach(([lx, c]) => { const w = at(box(.07, .08, .005, c, 0), lx, .21, 0); w.geometry.translate(0, -.04, 0); w.position.y = .25; w.userData.flutter = 0; l.add(w); }); l.position.set(.45, 0, -.1); l.rotation.y = Math.PI / 2; d.add(l); }
   if (pick(3) < .4) { const b = bike([C.coral, C.mint, C.blue][i % 3], 1.3); b.position.set(-.45, 0, -.15); b.rotation.y = Math.PI / 2; d.add(b); }
   if (pick(4) < .4) d.add(grp(at(cyl(.035, .03, .06, 0x6a9ac8, 8, 0), 0, .03, 0), at(cyl(.006, .006, .07, 0x6a9ac8, 4, 0), .05, .06, 0)).translateX(.3).translateZ(.42));
   d.position.set(x, y, z); d.rotation.y = rotY; d.traverse(o => { if (o.isMesh) o.castShadow = true; }); g.add(d); }
@@ -964,7 +983,14 @@ function fillCity(g, city, isl = 0, user = {}, full = true) {
     if (rnd(i * 2.3 + isl) < .25) { const st = new THREE.Mesh(new THREE.DodecahedronGeometry(.05, 0), M(C.rock)); st.position.set(x + (rnd(i) - .5) * CS * .9, TOP + h * HH * .4, z + CS / 2); g.add(st); } }
   for (let i = 0; i < SIZE * SIZE; i++) { const t = gOf(i); if (!t) continue; const gr = makeGround(t, i, t === "river" ? isRiv : isRoadFor(t)); gr.position.y += hl(i) * HH; g.add(gr);
     if (t === "river") { const rn = DIRS.filter(d => { const j = nbr(i, d); return j >= 0 && isRiv(j); }).length;
-      DIRS.forEach(d => { if (nbr(i, d) !== -1) return; const inw = nbr(i, [-d[0], -d[1]]); if (rn <= 1 || (inw >= 0 && isRiv(inw))) addRiverFall(g, i, d); }); if (full) rivCells.push(i); } }
+      DIRS.forEach(d => { if (nbr(i, d) !== -1) return; const inw = nbr(i, [-d[0], -d[1]]); if (rn <= 1 || (inw >= 0 && isRiv(inw))) addRiverFall(g, i, d); }); if (full) rivCells.push(i);
+      DIRS.forEach(d => { const j = nbr(i, d); if (j < 0 || gOf(j) !== "river" || hl(j) >= hl(i)) return; const [x0, z0] = cell(i), dh = (hl(i) - hl(j)) * HH, ex = x0 + d[0] * CS * .5, ez = z0 + d[1] * CS * .5;
+        const sh = new THREE.Mesh(new THREE.PlaneGeometry(CS * .78, dh + .05), fallMat); sh.position.set(ex + d[0] * .01, TOP + hl(j) * HH + dh / 2 + .03, ez + d[1] * .01); sh.rotation.y = Math.atan2(d[0], d[1]); g.add(sh);
+        for (let k = 0; k < 3; k++) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(.07 + k * .02, 0), mistMat); m.position.set(ex + d[0] * .08 + (d[0] ? 0 : (k - 1) * .1), TOP + hl(j) * HH + .06, ez + d[1] * .08 + (d[1] ? 0 : (k - 1) * .1)); m.userData.mist = k; g.add(m); } }); } }
+  if (full) { const tm = user.totalMin || 0, dens = Math.min(.35, .06 + tm / 6000), T0 = THEMES[isl] || THEMES[0];
+    for (let i = 0; i < SIZE * SIZE; i++) { if (occ0.has(i) || gOf(i) || hl(i)) continue; const [x, z] = cell(i), y = TOP + .012;
+      if (rnd(i * 1.7 + isl) < .045) { const b = new THREE.Mesh(new THREE.SphereGeometry(.34, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), bankMat()); b.scale.set(1, .1, 1); b.position.set(x + (rnd(i) - .5) * .1, TOP - .005, z + (rnd(i + 2) - .5) * .1); b.receiveShadow = true; g.add(b); }
+      if (isl !== 3 && isl !== 7 && SEASON !== "winter" && rnd(i * 2.3 + 5) < dens) for (let k = 0; k < 3; k++) { const fx = x + (rnd(i * 3 + k) - .5) * .4, fz = z + (rnd(i * 5 + k) - .5) * .4; g.add(at(cyl(.003, .003, .04, C.leaf, 3, 0), fx, y + .02, fz), ball(.016, [C.pink, C.yellow, C.white, C.purple, 0xff8a5a][(i + k) % 5], fx, y + .045, fz)); } } }
   if (full && rivCells.length) { rivH = {}; rivCells.forEach(c => rivH[c] = hl(c)); setupRiverFx(g, isRiv); }
   city.forEach((id, i) => {
     if (!id || id === "road" || !MODELS[id]) return;
@@ -980,6 +1006,7 @@ function fillCity(g, city, isl = 0, user = {}, full = true) {
       if (cat0 === "house") houseDetails(g, x, TOP + hl(i) * HH, z, i, m.rotation.y);
       if (cat0 === "plant" && !/^(water|lilypond|mossstone|reeds)$/.test(id)) { m.userData.wind = i * 1.7; m.userData.windH = DECID.has(id) || /pine|palm|birch|oak|willow|maple|cherry|apple|tree|bamboo/.test(id) ? 1 : .6; }
       if (prev && prev.isl === isl && !prev.set.has(key + id)) popIn(m, g); }
+    if (full) { const c1 = catOf(id); if ((c1 === "house" || c1 === "shop") && FPF(id) === 2) addGlowPad(g, x, TOP + hl(i) * HH, z, m.rotation.y, .9); if (OUTLINE() && (c1 === "house" || c1 === "shop" || c1 === "special")) addOutline(m); }
     if (catOf(id) === "shop" && full) { const cs = closedSign(); cs.visible = !isOpen(id); m.add(cs); }
     if (SEASON === "winter" && !NOCAP.has(id)) snowCap(g, m);
   });
@@ -998,7 +1025,7 @@ function fillCity(g, city, isl = 0, user = {}, full = true) {
   }
   return g;
 }
-let curTheme = -1;
+let curTheme = -1, curLobes = -1;
 let lampTex = null;
 function glowTexture() { if (lampTex) return lampTex; const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
   gr.addColorStop(0, "rgba(255,226,150,1)"); gr.addColorStop(.35, "rgba(255,200,110,.45)"); gr.addColorStop(1, "rgba(255,190,90,0)"); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return lampTex = new THREE.CanvasTexture(c); }
@@ -1020,8 +1047,9 @@ function buildCity(city, theme, user = {}) {
   (city || []).forEach((id, i) => { if (id === "riverbridge") waterCells.delete(i); });
   (city || []).forEach((id, i) => { if (id === "stairs" || id === "ladder") stairInfo[i] = { d: ROT_DIR[((user.rot || {})[theme + ":" + i] || 0) % 4], h: hOf(i) }; });
   gridG.children.forEach(t => { t.position.y = TOP + .012 + hOf(t.userData.i) * HH; });
-  navSetup(city || [], theme, user); PEEK_MATS.length = 0; cityG.clear(); fillCity(cityG, city, theme, user); spawnLife(city || [], theme, user); collectFx(); spawnRiverFlies(); buildFest(theme);
-  if (theme !== curTheme) { curTheme = theme; baseG.clear(); makeBase(baseG, theme); }
+  const lobes = Math.min(6, Math.floor((user.totalMin || 0) / 600));
+  if (theme !== curTheme || lobes !== curLobes) { curTheme = theme; curLobes = lobes; baseG.clear(); makeBase(baseG, theme, lobes); }
+  navSetup(city || [], theme, user); PEEK_MATS.length = 0; GLOW_PADS.length = 0; cityG.clear(); fillCity(cityG, city, theme, user); spawnLife(city || [], theme, user); collectFx(); spawnRiverFlies(); buildFest(theme);
 }
 // andere Inseln rund um die aktive verteilen
 let ghostKey = "";
@@ -1566,7 +1594,7 @@ function animateLife(dt, t) {
         const hr = hourNow(), goal = routineGoal(hr); let tgt = null; c.goHome = false;
         if (goal === "home" && c.home) { tgt = c.home; c.goHome = true; }
         else { const open = c.shopDoors.filter(d => isOpen(d[2], hr)), pref = Array.isArray(goal) ? open.filter(d => goal.includes(d[2])) : [];
-          const pool = pref.length && Math.random() < .7 ? pref : open.length && Math.random() < .75 ? open : c.doors.filter(d => !isShop(d[2]) || isOpen(d[2], hr));
+          const pool = pref.length && Math.random() < .7 ? pref : open.length && Math.random() < .75 ? open : c.doors.filter(d => catOf(d[2]) !== "shop" || isOpen(d[2], hr));
           tgt = pool.length ? pool[Math.floor(Math.random() * pool.length)] : c.doors[Math.floor(Math.random() * c.doors.length)]; }
         const [x, z] = tgt; c.tx = x + (Math.random() - .5) * .2; c.tz = z; c.goIn = true; c.wait = .5 + Math.random(); c.path = findPath(o.position.x, o.position.z, c.tx, c.tz);
       } else { const st = Math.min(d, dt * (night ? .32 : .45)); o.position.x += dx / d * st; o.position.z += dz / d * st; o.rotation.y = Math.atan2(dx, dz); o.position.y = TOP + yAt(o.position.x, o.position.z);
@@ -1695,13 +1723,19 @@ function animateSky(dt, t) { seaG.visible = !inRoom && !isMini; const night = en
   const kind = env.weather ? env.weather.kind : "clear"; if (flockT < 0 && Math.random() < dt / 40 && env.dark < .4 && kind !== "storm") flockT = 0;
   flockG.visible = flockT >= 0 && !inRoom && !isMini; if (flockT >= 0) { flockT += dt; const p = flockT / 14, x = -26 + p * 52, y = 3.5 + Math.sin(p * 3) * .6, z = -6 + Math.sin(p * 2) * 3;
     flockG.children.forEach((b, k) => { b.position.set(x + b.userData.off[1], y + Math.sin(t * 2 + k) * .08, z + b.userData.off[0]); b.rotation.y = Math.PI / 2; b.children.forEach((w, j) => w.rotation.z = (j ? -1 : 1) * Math.sin(t * 9 + k) * .6); }); if (p > 1) flockT = -1; } }
+const wispG = new THREE.Group(); root.add(wispG); for (let k = 0; k < 9; k++) { const w = new THREE.Group(); for (let j = 0; j < 3; j++) { const p = new THREE.Mesh(new THREE.IcosahedronGeometry(.16 + rnd(k * 3 + j) * .12, 1), cloudMat); p.position.set(j * .18 - .18, rnd(j + k) * .05, (rnd(j * 7 + k) - .5) * .1); p.scale.y = .6; w.add(p); } w.userData.k = k; wispG.add(w); }
+function animateWisps(dt, t) { wispG.visible = !inRoom && !isMini; wispG.children.forEach(w => { const k = w.userData.k, a = t * (.04 + (k % 3) * .012) + k * .7, r = HALF * 1.42 + (k % 2) * .35 + (curLobes > 0 ? .5 : 0);
+  w.position.set(Math.cos(a) * r, TOP - .25 - (k % 3) * .22 + Math.sin(t * .5 + k) * .05, Math.sin(a) * r); w.rotation.y = -a; });
+  waterMat.emissiveIntensity = .12 + env.dark * .55; waterMat2.emissive.setHex(0x3a6aa8); waterMat2.emissiveIntensity = env.dark * .5;
+  for (const m of GLOW_PADS) m.opacity += ((env.dark > .5 ? .55 : 0) - m.opacity) * Math.min(1, dt * 1.2); }
 function animateBuilds(dt, t) { const min = new Date().getMinutes(), ring = min === 0 && new Date().getSeconds() < 20;
   cityG.traverse(o => { const u = o.userData;
     if (u.bee !== undefined) { const k = u.bee, a = t * (2 + k * .2) + k; o.position.set(Math.cos(a) * (.15 + (k % 3) * .1) + (k % 2 ? .2 : -.2), .3 + Math.sin(t * 5 + k) * .06, Math.sin(a * 1.3) * (.15 + (k % 3) * .08)); }
     else if (u.frog !== undefined) { const k = u.frog, ph = (t * .5 + k * .37) % 3; o.position.y = .03 + (ph < .4 ? Math.sin(ph / .4 * Math.PI) * .1 : 0); }
     else if (u.bell) o.rotation.z = ring ? Math.sin(t * 6) * .5 : 0;
     else if (u.blink) o.material.emissiveIntensity = Math.sin(t * 8) > 0 ? 1.4 : .1;
-    else if (u.bob) { o.position.y = Math.sin(t * 1.4) * .012; o.rotation.z = Math.sin(t * 1.1) * .05; } });
+    else if (u.bob) { o.position.y = Math.sin(t * 1.4) * .012; o.rotation.z = Math.sin(t * 1.1) * .05; }
+    else if (u.flutter !== undefined) { const st = env.weather && env.weather.kind === "storm" ? 3 : env.weather && env.weather.kind === "rain" ? 1.8 : 1; o.rotation.x = u.flutter + Math.sin(t * 4 * Math.sqrt(st) + o.id) * .05 * st; } });
   baseG.parent && cityG.traverse(o => { const u = o.userData; if (u.foamRing !== undefined) { const s = 1 + ((t * .8 + u.foamRing * .37) % 1) * .6; o.scale.set(s, s, 1); }
     else if (u.drop) { const p = (t * .9 + u.drop.k * .1) % 1; o.position.set(u.drop.x * (1 + p * .5), -p * p * 1.6, .05 + p * .35); o.scale.setScalar(1 - p * .5); } }); }
 function animateFx(dt, t) {
@@ -1719,7 +1753,7 @@ function animateFx(dt, t) {
 
   const night = env.dark;
   fx.forEach(f => {
-    if (f.type === "smoke") f.g.children.forEach(s => { const p = (t * .3 + s.userData.ph) % 1; s.position.set(Math.sin(p * 4 + s.userData.ph * 9) * .06 + p * .15, p * 1.1, 0); s.scale.setScalar(.6 + p * 2.2); s.material.opacity = .5 * (1 - p); });
+    if (f.type === "smoke") f.g.children.forEach(s => { const p = (t * .3 + s.userData.ph) % 1; s.position.set(Math.sin(p * 4 + s.userData.ph * 9) * .06 + p * .15 * (env.weather && env.weather.kind === "storm" ? 4 : env.weather && env.weather.kind === "rain" ? 2.2 : 1), p * 1.1 * (env.weather && env.weather.kind === "storm" ? .6 : 1), 0); s.scale.setScalar(.6 + p * 2.2); s.material.opacity = .5 * (1 - p); });
     if (f.type === "drops") f.g.children.forEach(d => { const p = (t * .9 + d.userData.ph) % 1, r = .32 * p; d.position.set(Math.cos(d.userData.a) * r, .5 + .9 * p - 1.25 * p * p, Math.sin(d.userData.a) * r); });
     if (f.type === "fire") f.g.intensity = (.4 + night * 1.6) * (.8 + Math.sin(t * 13) * .1 + Math.sin(t * 7.3) * .1);
     if (f.type === "beam") { f.g.visible = night > .3; f.g.rotation.y = t * .8; }
@@ -1754,7 +1788,7 @@ function loop() {
       const pa = m.geometry.attributes.position; for (let v = 0; v < pa.count; v++) { const x = pa.getX(v); pa.setZ(v, Math.sin(x * 1.8 + t * .5 + m.userData.wave) * .25); } pa.needsUpdate = true; }); } });
   if (resident.userData.body) resident.userData.body.position.y = .22 + Math.abs(Math.sin(t * 2)) * .02;
   guestG.visible = !isMini; if (!isMini) moveGuests(dt, t);
-  animateLife(dt, t); animFest(dt, t); animateWeatherFx(dt, t); animateNight(dt, t); animateWind(dt, t); animateRays(dt, t); animateSky(dt, t); animatePop(dt); animateBuilds(dt, t); animateRiver(dt, t); waterTex.offset.x = (t * .035) % 1; waterTex.offset.y = Math.sin(t * .2) * .03; animateLegs(t); animateSeason(dt, t); animateRide(dt, t); animateFx(dt, t); animatePet(dt, t); animateRoom(t);
+  animateLife(dt, t); animFest(dt, t); animateWeatherFx(dt, t); animateNight(dt, t); animateWind(dt, t); animateRays(dt, t); animateSky(dt, t); animatePop(dt); animateBuilds(dt, t); animateRiver(dt, t); animateWisps(dt, t); waterTex.offset.x = (t * .035) % 1; waterTex.offset.y = Math.sin(t * .2) * .03; animateLegs(t); animateSeason(dt, t); animateRide(dt, t); animateFx(dt, t); animatePet(dt, t); animateRoom(t);
   fallTex.offset.y -= dt * .9;
   if (rain.visible) { const p = rainGeo.attributes.position.array; for (let i = 0; i < RAIN_N; i++) { const o = i * 6; p[o + 1] -= dt * 14; p[o + 4] -= dt * 14; if (p[o + 4] < -6) { p[o + 1] += 16; p[o + 4] += 16; } } rainGeo.attributes.position.needsUpdate = true; }
   if (snow.visible) { const p = snowGeo.attributes.position.array; for (let i = 0; i < SNOW_N; i++) { p[i * 3 + 1] -= dt * .9; p[i * 3] += Math.sin(t + i) * dt * .2; if (p[i * 3 + 1] < -6) p[i * 3 + 1] += 16; } snowGeo.attributes.position.needsUpdate = true; }
