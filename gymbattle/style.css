@@ -343,3 +343,9 @@ body.loading::after{content:"";position:fixed;left:50%;top:45%;width:34px;height
 @keyframes rise{from{opacity:0;transform:translateY(60px)}}
 .cer .pd.medal .pn{animation:pop .6s ease}
 @keyframes pop{40%{transform:scale(1.25);color:#fbbf24}}
+nav button svg *{transition:fill .2s,stroke .2s}
+nav button.on svg{color:var(--acc)}
+nav button.on svg path,nav button.on svg circle:not(.in),nav button.on svg .w{fill:currentColor}
+nav button.on svg .in{fill:currentColor;stroke:#0e1014;stroke-width:2.6}
+nav button.on[data-v=lift] svg path{fill:none}
+nav button.on::before{content:"";position:absolute;top:0;left:30%;right:30%;height:2px;border-radius:2px;background:var(--acc);box-shadow:0 0 8px var(--acc)}
