@@ -965,7 +965,15 @@ function animateRiver(dt, t) { if (!rivFx.length) return; rivFx = rivFx.filter(f
     f.m.position.set(ax + dx * f.u - dz / L * (f.side + wob), TOP + (rivH[f.cell] || 0) * HH + .052, az + dz * f.u + dx / L * (f.side + wob));
     if (f.kind === "leaf") f.m.rotation.z = t * .8 + f.k; else if (f.kind === "spark") { const s = Math.max(0, Math.sin(t * 5 + f.k * 1.7)); f.m.material.opacity = (1 - env.dark * .7) * s * s; f.m.rotation.z = t; }
     else { f.m.rotation.z = Math.atan2(dx, dz); f.m.material.opacity = (.35 + .35 * Math.sin(Math.min(1, f.u) * Math.PI)) * (1 - env.dark * .5); } }); }
+// ---------- Bau-Vorschau ----------
+const buildG = new THREE.Group(); root.add(buildG); let ghostHL = () => 0;
+const ghostPad = new THREE.MeshBasicMaterial({ color: 0x5ad18a, transparent: true, opacity: .45, depthWrite: false });
+function ghost(i, id, rot = 0) { buildG.clear(); if (i == null || !MODELS[id]) return; const m = MODELS[id](); seasonize(m, id);
+  m.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = .62; o.material.depthWrite = false; o.castShadow = false; } });
+  const [x, z] = cen(i, id), y = TOP + ghostHL(i) * HH, F = FPF(id); m.position.set(x, y + .06, z); m.scale.setScalar(VSF(id)); m.rotation.y = rot * Math.PI / 2; m.userData.y0 = y + .06; buildG.add(m);
+  const pad = new THREE.Mesh(new THREE.PlaneGeometry(F * CS * .96, F * CS * .96), ghostPad); pad.rotation.x = -Math.PI / 2; pad.position.set(x, y + .03, z); buildG.add(pad); }
 function fillCity(g, city, isl = 0, user = {}, full = true) {
+  if (full) ghostHL = j => (user.height || {})[isl + ":" + j] || 0;
   if (full) { rivCells = []; rivFx = []; }
   const built = new Set(), prev = full ? prevBuilt : null; if (full) prevBuilt = { isl, set: built };
   const ownHome = city.findIndex(id => id && catOf(id) === "house");
@@ -1788,7 +1796,7 @@ function loop() {
       const pa = m.geometry.attributes.position; for (let v = 0; v < pa.count; v++) { const x = pa.getX(v); pa.setZ(v, Math.sin(x * 1.8 + t * .5 + m.userData.wave) * .25); } pa.needsUpdate = true; }); } });
   if (resident.userData.body) resident.userData.body.position.y = .22 + Math.abs(Math.sin(t * 2)) * .02;
   guestG.visible = !isMini; if (!isMini) moveGuests(dt, t);
-  animateLife(dt, t); animFest(dt, t); animateWeatherFx(dt, t); animateNight(dt, t); animateWind(dt, t); animateRays(dt, t); animateSky(dt, t); animatePop(dt); animateBuilds(dt, t); animateRiver(dt, t); animateWisps(dt, t); waterTex.offset.x = (t * .035) % 1; waterTex.offset.y = Math.sin(t * .2) * .03; animateLegs(t); animateSeason(dt, t); animateRide(dt, t); animateFx(dt, t); animatePet(dt, t); animateRoom(t);
+  animateLife(dt, t); animFest(dt, t); animateWeatherFx(dt, t); animateNight(dt, t); animateWind(dt, t); animateRays(dt, t); animateSky(dt, t); animatePop(dt); animateBuilds(dt, t); animateRiver(dt, t); animateWisps(dt, t); buildG.children.forEach(o => { if (o.userData.y0 !== undefined) o.position.y = o.userData.y0 + Math.abs(Math.sin(t * 3)) * .05; }); ghostPad.opacity = .3 + Math.sin(t * 4) * .15; buildG.visible = !inRoom; waterTex.offset.x = (t * .035) % 1; waterTex.offset.y = Math.sin(t * .2) * .03; animateLegs(t); animateSeason(dt, t); animateRide(dt, t); animateFx(dt, t); animatePet(dt, t); animateRoom(t);
   fallTex.offset.y -= dt * .9;
   if (rain.visible) { const p = rainGeo.attributes.position.array; for (let i = 0; i < RAIN_N; i++) { const o = i * 6; p[o + 1] -= dt * 14; p[o + 4] -= dt * 14; if (p[o + 4] < -6) { p[o + 1] += 16; p[o + 4] += 16; } } rainGeo.attributes.position.needsUpdate = true; }
   if (snow.visible) { const p = snowGeo.attributes.position.array; for (let i = 0; i < SNOW_N; i++) { p[i * 3 + 1] -= dt * .9; p[i * 3] += Math.sin(t + i) * dt * .2; if (p[i * 3 + 1] < -6) p[i * 3 + 1] += 16; } snowGeo.attributes.position.needsUpdate = true; }
@@ -2353,5 +2361,5 @@ function nearby() {
   return { water: Math.max(0, 1 - dw / (walkMode ? 2.2 : 4)) * near, crowd: Math.max(0, 1 - dc / (walkMode ? 1.8 : 4)) * near };
 }
 function freeSpot() { const occ = covered(curCity); for (let n = 0; n < 60; n++) { const i = Math.floor(Math.random() * SIZE * SIZE); if (!occ.has(i) && !waterCells.has(i)) { const [x, z] = cell(i); return { x: +x.toFixed(2), z: +z.toFixed(2) }; } } return { x: 0, z: HALF - .6 }; }
-window.World = { _cam: (a, b) => { camera.position.set(...a); controls.target.set(...b); controls.update(); }, riverDebug: () => ({ cells: rivCells.length, fx: rivFx.length, dist: rivCells.map(c => rivDist[c]) }), stargaze: () => showConstellation(), puddles: () => puddleG.children.map(p => [p.position.x, p.position.z]), resName: (isl, i) => resName(isl, i), resAvatarThumb: (isl, i) => avatarThumb(randAvatar(resSeed(isl, i))), isOpen: id => isOpen(id), randAvatar: k => randAvatar(k), fest: () => festToday(), visitor: () => todaysVisitor(), emote, setGifts, freeSpot, nearby, show, petThumb, showRoom, leaveRoom, drawBoard, setWalk, thumb, avatarThumb, setGuests, walkerPos, walkToIsland, isWalking: () => walkMode, env: () => ({ ...env }) };
+window.World = { viewShift: f => { const el = renderer.domElement, W0 = el.clientWidth || 1, H0 = el.clientHeight || 1; if (f > 0) camera.setViewOffset(W0, H0, W0 * f / 2, 0, W0, H0); else camera.clearViewOffset(); camera.updateProjectionMatrix(); }, ghost, _cam: (a, b) => { camera.position.set(...a); controls.target.set(...b); controls.update(); }, riverDebug: () => ({ cells: rivCells.length, fx: rivFx.length, dist: rivCells.map(c => rivDist[c]) }), stargaze: () => showConstellation(), puddles: () => puddleG.children.map(p => [p.position.x, p.position.z]), resName: (isl, i) => resName(isl, i), resAvatarThumb: (isl, i) => avatarThumb(randAvatar(resSeed(isl, i))), isOpen: id => isOpen(id), randAvatar: k => randAvatar(k), fest: () => festToday(), visitor: () => todaysVisitor(), emote, setGifts, freeSpot, nearby, show, petThumb, showRoom, leaveRoom, drawBoard, setWalk, thumb, avatarThumb, setGuests, walkerPos, walkToIsland, isWalking: () => walkMode, env: () => ({ ...env }) };
 if (window.render) window.render();

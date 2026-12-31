@@ -119,6 +119,28 @@
   #worldBox{position:relative;width:100%;aspect-ratio:1/1;max-height:62vh;border-radius:28px;overflow:hidden;touch-action:none}
   #miniBox{position:relative;width:100%;height:clamp(240px,48vw,340px);margin:-6px 0 0;touch-action:pan-y}
   #worldBox canvas,#miniBox canvas{display:block;width:100%;height:100%}
+  #buildFab{position:absolute;left:12px;bottom:12px;z-index:3;border:0;border-radius:999px;padding:12px 18px;font:inherit;font-weight:800;background:var(--acc);color:#fff;box-shadow:0 6px 18px #3b3f7844;cursor:pointer}
+  #buildDrawer{position:absolute;top:0;right:0;bottom:0;width:min(320px,64%);z-index:4;background:#ffffffee;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:-8px 0 24px #3b3f7833;transform:translateX(105%);transition:transform .28s ease;display:flex;flex-direction:column;border-radius:28px 0 0 28px}
+  #buildDrawer.open{transform:none}
+  #buildDrawer .dhead{display:flex;justify-content:space-between;align-items:center;padding:12px 14px 4px}
+  #buildDrawer .dhead b{font-size:17px}
+  #buildDrawer .dclose{border:0;background:#3b3f7814;border-radius:50%;width:34px;height:34px;font:inherit;font-weight:800;cursor:pointer}
+  #buildDrawer .dbody{overflow-y:auto;padding:0 10px 14px;flex:1;touch-action:pan-y}
+  #buildDrawer #shopCard{background:none;box-shadow:none;padding:0;margin:0}
+  #buildDrawer .chips{flex-wrap:wrap;justify-content:flex-start;gap:6px}
+  #buildDrawer .chip{font-size:13px;padding:6px 10px}
+  #buildDrawer .shop{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));overflow:visible;gap:8px;padding:4px 0}
+  #buildDrawer .item{flex:none;font-size:12px}
+  #buildDrawer .item .e{width:60px;height:60px;margin:0 auto 4px}
+  #buildDrawer,#buildDrawer *{color:#3b3f78}
+  #buildDrawer .chip.on{color:#fff;background:#3b3f78}
+  #buildDrawer .item small{display:block;font-weight:500;opacity:.75}
+  #confirmBar{color:#3b3f78;position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:5;display:flex;gap:6px;align-items:center;background:#fffffff2;border-radius:999px;padding:6px 6px 6px 14px;box-shadow:0 6px 18px #3b3f7844;font-weight:700;font-size:14px;white-space:nowrap}
+  #confirmBar button{border:0;border-radius:999px;padding:9px 13px;font:inherit;font-weight:800;cursor:pointer;background:#3b3f7814;color:#3b3f78}
+  #confirmBar button.ok{background:var(--acc);color:#fff}
+  #worldBox.drawer-open .worldTools{right:calc(min(320px,64%) + 12px)}
+  #worldBox.drawer-open #confirmBar{left:12px;transform:none;max-width:calc(100% - min(320px,64%) - 24px);flex-wrap:wrap;border-radius:20px;white-space:normal}
+  #worldBox.drawer-open #cfText{flex-basis:100%;padding:4px 2px}
   .worldTools{position:absolute;right:12px;bottom:12px;display:flex;flex-direction:column;gap:8px;z-index:2}
   .worldTools button{width:46px;height:46px;border-radius:50%;border:0;background:#ffffffe0;display:grid;place-items:center;color:#3b3f78;cursor:pointer;box-shadow:0 4px 14px #3b3f7833}
   .worldTools button.on{background:var(--acc);color:#fff}
@@ -317,7 +339,11 @@
       <button id="wSit" class="hidden" title="Hinsetzen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v9h10l1 7M6 13l-1 7M10 9h7"/></svg></button>
       <button id="wWalk" title="Spazieren gehen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="13" cy="4" r="2"/><path d="M9 21l3-6 3 3v3M12 15l-1-5 4 2 3 1M11 10l-3 2-1 3"/></svg></button>
       <button id="wReset" title="Ansicht zurücksetzen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
-    </div></div>
+    </div>
+      <button id="buildFab">Bauen</button>
+      <div id="confirmBar" class="hidden"><span id="cfText"></span><button id="cfRot">Drehen</button><button id="cfNo">Abbrechen</button><button id="cfOk" class="ok">Bauen</button></div>
+      <aside id="buildDrawer"><div class="dhead"><b>Bauen</b><button class="dclose" id="dClose" title="Schließen">×</button></div><div class="dbody" id="dBody"></div></aside>
+    </div>
     <p class="muted" id="cityHint" style="text-align:center">Ziehen zum Drehen · Zwei Finger / Mausrad zum Zoomen</p>
     <div class="card" id="resCard"><h2 id="resTitle">Einwohner</h2><div id="resList" class="resList"></div></div>
     <div class="card"><h2 id="pinTitle">Pinnwand</h2><div class="cork" id="cork"></div>
@@ -948,7 +974,19 @@ function afterProgress(minBefore){ // nach Lernen / Duell / Kauf: Level & Abzeic
 
 // ---------- Stadt ----------
 let sel=null, mode="build", moveFrom=null;
-$$("#shopCard [data-mode]").forEach(c=>c.onclick=()=>{mode=c.dataset.mode;moveFrom=null;sel=null;$$("#shopCard [data-mode]").forEach(x=>x.classList.toggle("on",x===c));drawPaint();render()});
+// ---------- Bau-Leiste und Vorschau ----------
+$("#dBody").appendChild($("#shopCard"));
+let pending=null;
+function setDrawer(o){$("#buildDrawer").classList.toggle("open",o);if(window.World&&World.viewShift)World.viewShift(o?Math.min(320,$("#worldBox").clientWidth*.64)/$("#worldBox").clientWidth:0);$("#worldBox").classList.toggle("drawer-open",o);$("#buildFab").textContent=o?"Fertig":"Bauen";if(!o){sel=null;clearPending();mode="build";$$("#shopCard [data-mode]").forEach(x=>x.classList.toggle("on",x.dataset.mode==="build"));render()}}
+$("#buildFab").onclick=()=>setDrawer(!$("#buildDrawer").classList.contains("open"));$("#dClose").onclick=()=>setDrawer(false);
+function clearPending(){pending=null;$("#confirmBar").classList.add("hidden");if(window.World&&World.ghost)World.ghost(null)}
+function showPending(){const s=shopById[pending.sel];$("#cfText").textContent=`${s.n} · ${s.p?s.p+" Münzen":"gratis"}`;$("#confirmBar").classList.remove("hidden");
+  if(window.World&&World.ghost)World.ghost(pending.at,pending.sel,pending.rot)}
+$("#cfNo").onclick=()=>clearPending();
+$("#cfRot").onclick=()=>{if(!pending)return;pending.rot=(pending.rot+1)%4;showPending()};
+$("#cfOk").onclick=()=>{if(!pending)return;const p=pending;clearPending();window.__cf=1;const before=getCity(me,curIsland).slice();try{tileClick(p.i,p.fx,p.fz)}finally{window.__cf=0}
+  const c=getCity(me,curIsland),at=c.findIndex((id,j)=>id===p.sel&&before[j]!==p.sel);if(at>=0&&p.rot&&!["stairs","ladder","riverbridge"].includes(p.sel)){me.rot[curIsland+":"+at]=p.rot;save();render()}};
+$$("#shopCard [data-mode]").forEach(c=>c.onclick=()=>{mode=c.dataset.mode;moveFrom=null;sel=null;clearPending();$$("#shopCard [data-mode]").forEach(x=>x.classList.toggle("on",x===c));drawPaint();render()});
 const NOOFF=new Set(["fence","hedge","road","stairs","ladder","riverbridge","water","lilypond"]);
 function setOff(at,id,fx,fz){me.off=me.off||{};const k=curIsland+":"+at;delete me.off[k];
   if(fx==null||fpOf(id)!==1||NOOFF.has(id))return;const q=v=>Math.round((v-.5)*.6*100)/100;const o=[q(fx),q(fz)];if(o[0]||o[1])me.off[k]=o}
@@ -1022,6 +1060,9 @@ function tileClick(i,fx,fz){
   if(s.layer==="ground"){const g=sel.slice(2);
     if(g==="grass"){if(!me.ground[k])return;delete me.ground[k]}else{if(me.ground[k]===g)return;me.ground[k]=g}
     me.coins-=s.p;sfx("place");save();return}
+  if(!window.__cf){const a0=anchorFor(c,sel,i),ok=a0>=0||(fpOf(sel)===1&&A!==undefined&&fpOf(c[A])===1);
+    const needSide=(sel==="stairs"||sel==="ladder")&&ok&&stairDir(a0>=0?a0:A)<0;
+    if(ok&&!needSide){pending={i,fx,fz,sel,at:a0>=0?a0:A,rot:pending&&pending.sel===sel?pending.rot:0};showPending();return}}
   let at=anchorFor(c,sel,i);
   if(at<0&&fpOf(sel)===1&&A!==undefined&&fpOf(c[A])===1){const old=shopById[c[A]];me.coins+=Math.floor((old?old.p:0)/2);c[A]=null;at=A}
   if(at<0&&CROP[sel])return toast("Gemüse wächst nur auf Beet-Erde (Laden: Boden)");
@@ -1142,7 +1183,7 @@ function drawShop(){
   $("#shop").innerHTML=SHOP.filter(s=>s.c===shopCat&&!s.h&&(!s.rare||(me.rare||[]).includes(s.id))).map(s=>{const lr=lockReason(s),lock=!!lr;
     return `<div class="item ${sel===s.id?"on":""} ${lock?"locked":""}" data-s="${s.id}"><div class="e">${window.World?`<img alt="" src="${World.thumb(s.id)}">`:""}</div>${s.n}<small>${lock?lr:s.ml?s.p+" · "+s.ml:s.p?s.p+" Münzen":"gratis"}${!lock&&!s.layer?` · ${fpOf(s.id)===2?"2×2":"1"} Feld${fpOf(s.id)===2?"er":""}`:""}</small></div>`}).join("");
   $$("#shop .item").forEach(it=>it.onclick=()=>{if(it.classList.contains("locked"))return toast("Gesperrt: "+lockReason(shopById[it.dataset.s]));
-    sel=sel===it.dataset.s?null:it.dataset.s;if(mode!=="build"){mode="build";$$("#shopCard [data-mode]").forEach(x=>x.classList.toggle("on",x.dataset.mode==="build"));drawPaint()}render()});
+    sel=sel===it.dataset.s?null:it.dataset.s;clearPending();if(sel)toast("Tippe in der Welt, wohin es soll");if(mode!=="build"){mode="build";$$("#shopCard [data-mode]").forEach(x=>x.classList.toggle("on",x.dataset.mode==="build"));drawPaint()}render()});
 }
 function drawResidents(u){if(!window.World||!World.resName)return;const c=getCity(u,curIsland)||[],F=u.friends||{},rows=[];
   c.forEach((id,i)=>{const s=shopById[id];if(!s||s.c!=="house")return;const nm=World.resName(curIsland,i),f=(F[curIsland+":h"+i+":"+nm]||{}).n||0;
@@ -1304,7 +1345,7 @@ function render(){
     $("#todayBox").innerHTML=today.length?today.map(s=>`${new Date(s.at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})} · ${[s.course,s.subject].filter(Boolean).map(esc).join(" – ")||"Lernen"} · ${s.min} Min · ${s.tech}`).join("<br>")+`<br><b>Summe: ${today.reduce((a,s)=>a+s.min,0)} Min</b>`:"Noch nichts gelernt heute – starte eine Session!"}
   if(view==="stadt"){const u=viewing?allUsers()[viewing]:me;
     $("#cityTitle").textContent=u.worldName||(viewing?`Welt von ${u.name}`:"Meine Welt");$("#btnRename").classList.toggle("hidden",!!viewing);
-    $("#btnBack").classList.toggle("hidden",!viewing);$("#shopCard").classList.toggle("hidden",!!viewing);
+    $("#btnBack").classList.toggle("hidden",!viewing);$("#shopCard").classList.toggle("hidden",!!viewing);$("#buildFab").classList.toggle("hidden",!!viewing);if(viewing&&$("#buildDrawer").classList.contains("open"))setDrawer(false);
     drawHomeBar(u);drawPins();drawWish();drawGrid(u);if(!viewing)drawShop()}
   if(view==="battle"){const us=Object.entries(allUsers()).sort((a,b)=>weekMin(b[1])-weekMin(a[1]));const max=Math.max(1,...us.map(x=>weekMin(x[1])));
     $("#weekInfo").textContent="Wer lernt diese Woche am meisten? Reset jeden Montag. Tippe auf einen Namen, um die Stadt anzusehen.";
