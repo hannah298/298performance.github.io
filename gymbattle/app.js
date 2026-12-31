@@ -636,12 +636,36 @@ setInterval(() => { if (view === 'home' && $('sheet').hidden && Object.keys(D.me
 // ---------- Sheet ----------
 let sheetStop = null;
 function openSheet(html, bind) {
-  $('sheet-card').innerHTML = html; $('sheet').hidden = false;
+  $('sheet-card').style.transform = ''; $('sheet-card').innerHTML = html; $('sheet').hidden = false; $('sheet-card').scrollTop = 0;
   $('sheet-card').querySelectorAll('[data-close]').forEach(b => b.onclick = closeSheet);
   bind?.($('sheet-card'));
 }
 function closeSheet() { $("sheet").hidden = true; sheetStop?.(); sheetStop = null; setTimeout(render, 0); }
 $('sheet').onclick = e => e.target === $('sheet') && closeSheet();
+// Nach unten wischen zum Schließen (nicht bei Vollbild-Ansichten wie Ruhmeshalle/Jahresrückblick)
+(() => {
+  const card = $('sheet-card'); let y0 = null, dy = 0, t0 = 0;
+  const full = () => card.querySelector('.hall, .wrap');
+  card.addEventListener('touchstart', e => {
+    if (full() || card.scrollTop > 0 || e.touches.length > 1 || e.target.closest('input, textarea, select, svg.fg, svg.av3d, .chips')) { y0 = null; return; }
+    y0 = e.touches[0].clientY; dy = 0; t0 = Date.now(); card.style.transition = 'none';
+  }, { passive: true });
+  card.addEventListener('touchmove', e => {
+    if (y0 == null) return;
+    dy = e.touches[0].clientY - y0;
+    if (dy < 0 || card.scrollTop > 0) { dy = 0; card.style.transform = ''; return; }
+    if (e.cancelable) e.preventDefault();
+    card.style.transform = `translateY(${dy}px)`;
+  }, { passive: false });
+  const end = () => {
+    if (y0 == null) return; y0 = null;
+    const fast = dy > 40 && dy / Math.max(1, Date.now() - t0) > 0.6;
+    card.style.transition = 'transform .22s ease';
+    if (dy > 110 || fast) { card.style.transform = 'translateY(100%)'; setTimeout(() => { closeSheet(); card.style.transition = card.style.transform = ''; }, 200); }
+    else { card.style.transform = ''; setTimeout(() => { card.style.transition = ''; }, 230); }
+  };
+  card.addEventListener('touchend', end); card.addEventListener('touchcancel', end);
+})();
 const chip = (t, sel) => `<button type="button" class="chip ${t === sel ? 'on' : ''}" data-t="${t}">${t}${factor(t) > 1 ? '<i class="plus"></i>' : ''}</button>`;
 const recentTypes = () => [...new Set(wl(me()).sort((a, b) => b.d - a.d).map(w => w.type))].filter(t => ACTS[t] != null).slice(0, 6);
 const typeChips = sel => { const rec = recentTypes();

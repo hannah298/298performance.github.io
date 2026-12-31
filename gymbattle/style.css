@@ -314,3 +314,5 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;op
 body.loading .view.on>*{opacity:0}
 body.loading::after{content:"";position:fixed;left:50%;top:45%;width:34px;height:34px;margin:-17px;border-radius:50%;border:3px solid #a78bfa33;border-top-color:#a78bfa;animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
+.sheet-card:not(:has(.hall,.wrap))::before{content:"";display:block;width:40px;height:5px;border-radius:3px;background:#ffffff33;margin:-10px auto 14px}
+.sheet-card{overscroll-behavior:contain}
