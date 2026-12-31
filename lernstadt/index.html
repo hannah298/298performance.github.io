@@ -977,6 +977,7 @@ function clearPending(){pending=null;$("#confirmBar").classList.add("hidden");if
 function showPending(){const s=shopById[pending.sel];$("#cfText").textContent=`${s.n} · ${s.p?s.p+" Münzen":"gratis"}`;$("#confirmBar").classList.remove("hidden");
   if(window.World&&World.ghost)World.ghost(pending.at,pending.sel,pending.rot)}
 $("#cfNo").onclick=()=>clearPending();
+window.onGhostDrag=(i,fx,fz)=>{if(!pending)return;const c=getCity(me,curIsland),A=occMap(c)[i],a0=anchorFor(c,pending.sel,i),ok=a0>=0||(fpOf(pending.sel)===1&&A!==undefined&&fpOf(c[A])===1);if(!ok)return;pending.i=i;pending.fx=fx;pending.fz=fz;pending.at=a0>=0?a0:A;showPending()};
 $("#cfRot").onclick=()=>{if(!pending)return;pending.rot=(pending.rot+1)%4;showPending()};
 $("#cfOk").onclick=()=>{if(!pending)return;const p=pending;clearPending();window.__cf=1;const before=getCity(me,curIsland).slice();try{tileClick(p.i,p.fx,p.fz)}finally{window.__cf=0}
   const c=getCity(me,curIsland),at=c.findIndex((id,j)=>id===p.sel&&before[j]!==p.sel);if(at>=0&&p.rot&&!["stairs","ladder","riverbridge"].includes(p.sel)){me.rot[curIsland+":"+at]=p.rot;save();render()}};

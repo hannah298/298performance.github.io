@@ -970,7 +970,7 @@ const buildG = new THREE.Group(); root.add(buildG); let ghostHL = () => 0;
 const ghostPad = new THREE.MeshBasicMaterial({ color: 0x5ad18a, transparent: true, opacity: .45, depthWrite: false });
 function ghost(i, id, rot = 0) { buildG.clear(); if (i == null || !MODELS[id]) return; const m = MODELS[id](); seasonize(m, id);
   m.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = .62; o.material.depthWrite = false; o.castShadow = false; } });
-  const [x, z] = cen(i, id), y = TOP + ghostHL(i) * HH, F = FPF(id); m.position.set(x, y + .06, z); m.scale.setScalar(VSF(id)); m.rotation.y = rot * Math.PI / 2; m.userData.y0 = y + .06; buildG.add(m);
+  const [x, z] = cen(i, id), y = TOP + ghostHL(i) * HH, F = FPF(id); m.position.set(x, y + .06, z); m.scale.setScalar(VSF(id)); m.rotation.y = rot * Math.PI / 2; m.userData.y0 = y + .06; m.userData.id = id; buildG.add(m);
   const pad = new THREE.Mesh(new THREE.PlaneGeometry(F * CS * .96, F * CS * .96), ghostPad); pad.rotation.x = -Math.PI / 2; pad.position.set(x, y + .03, z); buildG.add(pad); }
 function fillCity(g, city, isl = 0, user = {}, full = true) {
   if (full) ghostHL = j => (user.height || {})[isl + ":" + j] || 0;
@@ -1219,9 +1219,19 @@ document.getElementById("wWalk").onclick = () => setWalk(!walkMode);
 document.getElementById("wReset").onclick = () => { setWalk(false); };
 
 // Tippen vs. Ziehen unterscheiden
-let down = null;
-renderer.domElement.addEventListener("pointerdown", e => { down = { x: e.clientX, y: e.clientY }; });
+let down = null, gDrag = null;
+function planeHit(e) { const r = renderer.domElement.getBoundingClientRect(); ptr.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(ptr, camera);
+  const hit = new THREE.Vector3(); for (let h = 2; h >= 0; h--) { if (!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -(TOP + h * HH) - root.position.y), hit)) continue; const ci = cellAt(hit.x, hit.z); if (h === 0 || (ci >= 0 && hOf(ci) >= h)) return hit; } return null; }
+renderer.domElement.addEventListener("pointerdown", e => { down = { x: e.clientX, y: e.clientY };
+  if (buildG.children.length && !inRoom && !walkMode) { const m = buildG.children[0]; const hit = planeHit(e); const near = hit && Math.hypot(hit.x - m.position.x, hit.z - m.position.z) < Math.max(.45, FPF(m.userData.id || "") * CS * .75);
+    const onModel = ray.intersectObjects(buildG.children, true).length > 0; if (near || onModel) { gDrag = { last: -1 }; controls.enabled = false; } } });
+renderer.domElement.addEventListener("pointermove", e => { if (!gDrag) return; const hit = planeHit(e); if (!hit) return;
+  const cx = Math.floor((hit.x + HALF) / CS), cz = Math.floor((hit.z + HALF) / CS); if (cx < 0 || cz < 0 || cx >= SIZE || cz >= SIZE) return; const ci = cz * SIZE + cx;
+  if (ci !== gDrag.last) { gDrag.last = ci; window.onGhostDrag && window.onGhostDrag(ci, (hit.x + HALF) / CS - cx, (hit.z + HALF) / CS - cz); } });
+const endDrag = () => { if (gDrag) { gDrag = null; controls.enabled = true; return true; } return false; };
+renderer.domElement.addEventListener("pointercancel", endDrag);
 renderer.domElement.addEventListener("pointerup", e => {
+  if (endDrag()) { down = null; return; }
   if (!down || isMini) return; const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y); down = null;
   if (moved > 6) return;
   if (inRoom) return roomPick(e);
@@ -2361,5 +2371,5 @@ function nearby() {
   return { water: Math.max(0, 1 - dw / (walkMode ? 2.2 : 4)) * near, crowd: Math.max(0, 1 - dc / (walkMode ? 1.8 : 4)) * near };
 }
 function freeSpot() { const occ = covered(curCity); for (let n = 0; n < 60; n++) { const i = Math.floor(Math.random() * SIZE * SIZE); if (!occ.has(i) && !waterCells.has(i)) { const [x, z] = cell(i); return { x: +x.toFixed(2), z: +z.toFixed(2) }; } } return { x: 0, z: HALF - .6 }; }
-window.World = { viewShift: f => { const el = renderer.domElement, W0 = el.clientWidth || 1, H0 = el.clientHeight || 1; if (f > 0) camera.setViewOffset(W0, H0, W0 * f / 2, 0, W0, H0); else camera.clearViewOffset(); camera.updateProjectionMatrix(); }, ghost, _cam: (a, b) => { camera.position.set(...a); controls.target.set(...b); controls.update(); }, riverDebug: () => ({ cells: rivCells.length, fx: rivFx.length, dist: rivCells.map(c => rivDist[c]) }), stargaze: () => showConstellation(), puddles: () => puddleG.children.map(p => [p.position.x, p.position.z]), resName: (isl, i) => resName(isl, i), resAvatarThumb: (isl, i) => avatarThumb(randAvatar(resSeed(isl, i))), isOpen: id => isOpen(id), randAvatar: k => randAvatar(k), fest: () => festToday(), visitor: () => todaysVisitor(), emote, setGifts, freeSpot, nearby, show, petThumb, showRoom, leaveRoom, drawBoard, setWalk, thumb, avatarThumb, setGuests, walkerPos, walkToIsland, isWalking: () => walkMode, env: () => ({ ...env }) };
+window.World = { _ghostXY: () => { const m = buildG.children[0]; if (!m) return null; const v = m.getWorldPosition(new THREE.Vector3()).project(camera), el = renderer.domElement; return [(v.x + 1) / 2 * el.clientWidth, (1 - v.y) / 2 * el.clientHeight]; }, viewShift: f => { const el = renderer.domElement, W0 = el.clientWidth || 1, H0 = el.clientHeight || 1; if (f > 0) camera.setViewOffset(W0, H0, W0 * f / 2, 0, W0, H0); else camera.clearViewOffset(); camera.updateProjectionMatrix(); }, ghost, _cam: (a, b) => { camera.position.set(...a); controls.target.set(...b); controls.update(); }, riverDebug: () => ({ cells: rivCells.length, fx: rivFx.length, dist: rivCells.map(c => rivDist[c]) }), stargaze: () => showConstellation(), puddles: () => puddleG.children.map(p => [p.position.x, p.position.z]), resName: (isl, i) => resName(isl, i), resAvatarThumb: (isl, i) => avatarThumb(randAvatar(resSeed(isl, i))), isOpen: id => isOpen(id), randAvatar: k => randAvatar(k), fest: () => festToday(), visitor: () => todaysVisitor(), emote, setGifts, freeSpot, nearby, show, petThumb, showRoom, leaveRoom, drawBoard, setWalk, thumb, avatarThumb, setGuests, walkerPos, walkToIsland, isWalking: () => walkMode, env: () => ({ ...env }) };
 if (window.render) window.render();
