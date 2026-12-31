@@ -422,7 +422,7 @@ function renderPodium(el, rows, girls = false) {
   if (key !== podiumKey || !el.querySelector('svg')) {
     podiumStops.forEach(f => f()); podiumStops = []; podiumKey = key;
     el.style.gridTemplateColumns = [1, 0, 2].map(i => ((places[i]?.length || 1) * (i === 0 ? 1.12 : 1)).toFixed(2) + 'fr').join(' ');
-    el.innerHTML = [1, 0, 2].map(i => places[i] ? `<div class="pd p${i + 1} ${places[i].length > 1 ? 'tie' : ''}"><div class="pgrp">${places[i].map(r => `<div class="pm" data-pts="${r.u}"><svg class="av3d" data-u="${r.u}"></svg><div class="pn">${esc(mem(r.u).name)}</div><div class="pp" data-pp="${r.u}"></div>${dancing(r.u) ? '<div class="plive"><i></i>im Gym</div>' : ''}</div>`).join('')}</div></div>` : `<div class="pd"></div>`).join('');
+    el.innerHTML = [1, 0, 2].map(i => places[i] ? `<div class="pd p${i + 1} ${places[i].length > 1 ? 'tie' : ''}"><div class="pgrp">${places[i].map(r => `<div class="pm${dancing(r.u) ? ' live' : ''}" data-pts="${r.u}">${dancing(r.u) ? '<span class="spark s1"></span><span class="spark s2"></span><span class="spark s3"></span>' : ''}<svg class="av3d" data-u="${r.u}"></svg><div class="pn">${esc(mem(r.u).name)}</div><div class="pp" data-pp="${r.u}"></div>${dancing(r.u) ? '<div class="plive"><i></i>im Gym</div>' : ''}</div>`).join('')}</div></div>` : `<div class="pd"></div>`).join('');
     el.querySelectorAll('svg.av3d').forEach(sv => podiumStops.push(avatar(sv, mem(sv.dataset.u).color, placeOf(sv.dataset.u), dancing(sv.dataset.u), gear(sv.dataset.u))));
   }
   top.forEach(r => { const x = el.querySelector(`[data-pp="${r.u}"]`); if (x) x.textContent = r.p + ' P'; });
@@ -632,6 +632,7 @@ function renderInner() {
   }
 
   if (view === 'me') {
+    $('p-cer').hidden = (mem(me()).name || '').trim().toLowerCase() !== 'hannah';
     $('p-code').textContent = D.meta.name || L.group || L.crew;
     const all = wl(me());
     $('p-stats').innerHTML = `<div><b>${all.length}</b><span>Workouts</span></div><div><b>${Math.round(all.reduce((a, w) => a + w.min, 0) / 60)}</b><span>Stunden</span></div><div><b>${streak(me())}</b><span>Tage-Streak</span></div>`;
@@ -918,6 +919,7 @@ $('h-newduel').onclick = duelSheet;
 $('h-hall').onclick = openHall;
 $('p-hall').onclick = openHall;
 $('p-tour').onclick = () => startTour();
+$('p-cer').onclick = () => showSeason(seasonIdx(), true);
 $('p-wrap').onclick = () => showWrapped(new Date().getMonth() === 0 ? new Date().getFullYear() - 1 : new Date().getFullYear());
 $('p-season').onclick = () => seasonIdx() > 0 ? showSeason(seasonIdx() - 1) : toast('Die erste Saison läuft noch');
 $('p-add').onclick = () => workoutSheet({ title: 'Workout nachtragen', showDate: true, when: Date.now() - 36e5 });
@@ -1031,23 +1033,26 @@ function showRecap(w0) {
     </div>
     <button class="btn primary" data-close>Neue Woche, neues Glück</button></div>`);
 }
-function showSeason(i) {
-  const rows = seasonRank(i), win = seasonWinner(i);
+function showSeason(i, preview = false) {
+  const rows = seasonRank(i), win = preview ? rows[0]?.u : seasonWinner(i);
   const fmt = d => new Date(d).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
   openSheet(`<div class="recap">
-    <p class="eyebrow">Saison ${i + 1} ist vorbei · ${fmt(seasonWeeks(i)[0])} – ${fmt(seasonEnd(i) - DAY)}</p>
-    <div class="podium big" id="s-podium"></div>
+    <p class="eyebrow">${preview ? `Vorschau · Saison ${i + 1} läuft noch` : `Saison ${i + 1} ist vorbei · ${fmt(seasonWeeks(i)[0])} – ${fmt(seasonEnd(i) - DAY)}`}</p>
+    <div class="stage cer"><div class="podium big" id="s-podium"></div></div>
     <h3 class="rc-title">${win ? `${esc(mem(win).name)} gewinnt die Saison!` : 'Unentschieden!'}</h3>
     <p class="muted rc-sub">${win ? `mit ${rows[0].p} Punkten` : 'Diesmal gibt es keinen alleinigen Sieg.'}</p>
     ${win ? `<div class="card reward">${ic('trophy')}<div><div class="s">Ihr Preis</div><div class="t">${esc(reward(i))}</div></div></div>` : ''}
     ${isGirl(me()) && seasonWinner(i, isGirl) ? `<div class="card reward girls">${ic('crown')}<div><div class="s">Girls-Wertung · ${esc(mem(seasonWinner(i, isGirl)).name)} gewinnt</div><div class="t">${esc(reward('g' + i))}</div></div></div>` : ''}
     <div class="card list">${rows.map((r, k) => `<div class="item"><span class="rank">${k + 1}</span>${av(r.u, 1)}<div class="grow"><div class="t">${esc(mem(r.u).name)}</div></div><span class="v">${r.p}</span></div>`).join('')}</div>
-    <p class="muted" style="text-align:center;font-size:13px">Alle Punkte stehen wieder auf 0 – Saison ${i + 2} läuft. Neuer Preis: ${esc(reward(i + 1))}</p>
-    <button class="btn primary" data-close>Auf in die nächste Saison</button></div>`, c => {
+    ${preview ? '<p class="muted" style="text-align:center;font-size:13px">So sieht die Siegerehrung am Saisonende aus – mit dem aktuellen Zwischenstand.</p><button class="btn primary" data-close>Schließen</button></div>`' : `<p class="muted" style="text-align:center;font-size:13px">Alle Punkte stehen wieder auf 0 – Saison ${i + 2} läuft. Neuer Preis: ${esc(reward(i + 1))}</p>
+    <button class="btn primary" data-close>Auf in die nächste Saison</button></div>`}`, c => {
     const el = c.querySelector('#s-podium'), top = rows.slice(0, 3), stops = [];
     el.innerHTML = [1, 0, 2].map(k => top[k] ? `<div class="pd p${k + 1}"><svg class="av3d" data-u="${top[k].u}"></svg><div class="pn">${esc(mem(top[k].u).name)}</div><div class="pp">${top[k].p} P</div></div>` : '<div class="pd"></div>').join('');
-    el.querySelectorAll('svg.av3d').forEach(sv => stops.push(avatar(sv, mem(sv.dataset.u).color, top.findIndex(r => r.u === sv.dataset.u) + 1, false, gearOf(sv.dataset.u, sv.dataset.u === win))));
-    sheetStop = () => stops.forEach(f => f());
+    // Siegerehrung: Platz 3, dann 2, dann 1 steigen aufs Podest; danach bekommt Platz 1 die Medaille
+    const draw = (sv, medal) => stops.push(avatar(sv, mem(sv.dataset.u).color, top.findIndex(r => r.u === sv.dataset.u) + 1, false, gearOf(sv.dataset.u, medal)));
+    el.querySelectorAll('svg.av3d').forEach(sv => draw(sv, false));
+    const tm = setTimeout(() => { const sv = win && el.querySelector(`svg.av3d[data-u="${win}"]`); if (!sv) return; draw(sv, true); sv.closest('.pd').classList.add('medal'); confetti(160); }, 2700);
+    sheetStop = () => { clearTimeout(tm); stops.forEach(f => f()); };
   });
 }
 // ---------- Kommentare ----------
