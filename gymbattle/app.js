@@ -463,6 +463,45 @@ function confetti(n = 120) {
     if (el < 2600) requestAnimationFrame(f); else c.remove();
   })(t0);
 }
+// ---------- Einführung (einmal pro Person) ----------
+const TOUR_V = 1;
+const TOUR = [
+  { v: 'home', t: 'Willkommen bei GymBattle', x: 'Hier trainiert ihr zusammen, seht euch live und battlet euch um Punkte. Ich zeig dir kurz, wo was ist.' },
+  { v: 'home', sel: '#h-session', t: 'Workout starten', x: 'Tipp auf „Workout starten“, wenn du loslegst. Die anderen sehen dich dann live im Gym, und deine Punkte wachsen mit jeder Minute. Pausieren geht auch.' },
+  { v: 'home', sel: '#h-podium', t: 'Podest & Ranking', x: 'Die Besten der Saison stehen hier als 3D-Figuren. Tipp auf einen Namen, um genau zu sehen, wofür es Punkte gab.' },
+  { v: 'home', sel: '#h-newdate', t: 'Gym-Dates', x: 'Verabredet euch zum Training. Wer zusagt und an dem Tag trainiert, bekommt +15 Bonuspunkte.' },
+  { v: 'home', sel: '#h-newduel', t: '1-gegen-1-Duelle', x: 'Fordere jemanden heraus: Wer schafft mehr Minuten, Punkte oder Workouts? Gern mit Einsatz.' },
+  { v: 'feed', sel: 'nav button[data-v=feed]', t: 'Aktivität', x: 'Hier siehst du, was die anderen machen. Du kannst reagieren, kommentieren und anfeuern.' },
+  { v: 'lift', sel: 'nav button[data-v=lift]', t: 'Kraft', x: 'Übungen mit 3D-Figur und Technik-Tipps. Trag Gewicht und Wiederholungen ein und jag deine Rekorde.' },
+  { v: 'chal', sel: 'nav button[data-v=chal]', t: 'Challenges', x: 'Jede Woche 6 neue Challenges. Wer zuerst fertig ist, bekommt +25 Punkte.' },
+  { v: 'me', sel: '#p-gear', t: 'Dein Profil', x: 'Gestalte deine Figur, sammle Abzeichen und trag vergessene Workouts nach.' },
+  { v: 'home', t: 'Los geht’s!', x: 'Kleiner Tipp: Fenster schließt du, indem du sie nach unten wischst. Viel Spaß beim Battlen!' }
+];
+function tourDone() { return (mem(me()).tour || 0) >= TOUR_V || L.tour >= TOUR_V; }
+function startTour() {
+  let i = 0; const ov = document.createElement('div'); ov.className = 'tour'; document.body.appendChild(ov);
+  const finish = () => { ov.remove(); document.querySelectorAll('.tour-hl').forEach(e => e.classList.remove('tour-hl')); L.tour = TOUR_V; saveL(); db.set(P(`members/${me()}/tour`), TOUR_V).catch(() => {}); go('home'); };
+  const show = () => {
+    const st = TOUR[i]; if (view !== st.v) go(st.v);
+    document.querySelectorAll('.tour-hl').forEach(e => e.classList.remove('tour-hl'));
+    setTimeout(() => {
+      const el = st.sel && document.querySelector(st.sel);
+      let pos = 'mid'; ov.classList.toggle('dim', !(el && el.offsetParent !== null));
+      if (el && el.offsetParent !== null) {
+        const inNav = !!el.closest('nav');
+        if (!inNav) { el.style.scrollMarginTop = '70px'; el.scrollIntoView({ block: 'start', behavior: 'instant' }); }
+        el.classList.add('tour-hl'); pos = inNav ? 'top' : 'bottom';
+      }
+      ov.innerHTML = `<div class="tour-card ${pos}"><div class="tour-step">${i + 1} / ${TOUR.length}</div><h3>${st.t}</h3><p>${st.x}</p>
+        <div class="row">${i ? '<button class="btn" data-tb>Zurück</button>' : '<button class="btn ghost" data-tskip>Überspringen</button>'}<button class="btn primary" data-tn>${i === TOUR.length - 1 ? 'Fertig' : 'Weiter'}</button></div></div>`;
+      ov.querySelector('[data-tn]').onclick = () => { if (++i >= TOUR.length) finish(); else show(); };
+      ov.querySelector('[data-tb]')?.addEventListener('click', () => { i--; show(); });
+      ov.querySelector('[data-tskip]')?.addEventListener('click', finish);
+    }, 120);
+  };
+  show();
+}
+function maybeTour() { if (tourDone() || !$('sheet').hidden) return false; startTour(); return true; }
 function go(v) {
   view = v;
   document.querySelectorAll('.view').forEach(e => e.classList.toggle('on', e.id === 'v-' + v));
@@ -878,6 +917,7 @@ $('p-recap').onclick = () => showRecap(weekStart(weekStart() - 3 * DAY));
 $('h-newduel').onclick = duelSheet;
 $('h-hall').onclick = openHall;
 $('p-hall').onclick = openHall;
+$('p-tour').onclick = () => startTour();
 $('p-wrap').onclick = () => showWrapped(new Date().getMonth() === 0 ? new Date().getFullYear() - 1 : new Date().getFullYear());
 $('p-season').onclick = () => seasonIdx() > 0 ? showSeason(seasonIdx() - 1) : toast('Die erste Saison läuft noch');
 $('p-add').onclick = () => workoutSheet({ title: 'Workout nachtragen', showDate: true, when: Date.now() - 36e5 });
@@ -1164,7 +1204,7 @@ function connect() {
   });
   setTimeout(() => { if (!ready()) { loadTimeout = true; render(); } }, 8000);
   setTimeout(cleanFeed, 4000);
-  const boot = () => { if (!ready()) return setTimeout(boot, 300); booted = true; stillMember(); checkForgotten(); checkBadges(); if (!maybeWrapped()) maybeRecap(); }; setTimeout(boot, 1500);
+  const boot = () => { if (!ready()) return setTimeout(boot, 300); booted = true; stillMember(); checkForgotten(); checkBadges(); if (!maybeTour() && !maybeWrapped()) maybeRecap(); }; setTimeout(boot, 1500);
   go('home');
   finishStrava();
 }
